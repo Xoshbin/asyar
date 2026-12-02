@@ -1226,6 +1226,54 @@ describe('launcherKeyboard characterization tests', () => {
       }
     });
 
+    it('ignores Enter when keyCode is 229 even if isComposing is false', () => {
+      const deps = createMockDeps({
+        getSearchResultsLength: vi.fn(() => 5),
+        handleActionShortcut: vi.fn(() => false),
+      });
+      const handlers = createKeyboardHandlers(deps);
+      const event = createKeyEvent('Enter', { isComposing: false, keyCode: 229 } as any);
+
+      handlers.handleGlobalKeydown(event);
+      handlers.handleKeydown(event);
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(deps.handleEnterKey).not.toHaveBeenCalled();
+      expect(deps.handleActionShortcut).not.toHaveBeenCalled();
+    });
+
+    it('ignores WebKit Enter keydown immediately following compositionend, then allows subsequent Enter', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(1000);
+      try {
+        const deps = createMockDeps({
+          getSearchResultsLength: vi.fn(() => 5),
+          handleActionShortcut: vi.fn(() => false),
+        });
+        const handlers = createKeyboardHandlers(deps);
+
+        handlers.handleCompositionStart();
+        handlers.handleCompositionEnd();
+        vi.advanceTimersByTime(5);
+
+        const commitEnter = createKeyEvent('Enter', { isComposing: false, keyCode: 13 } as any);
+        handlers.handleGlobalKeydown(commitEnter);
+        handlers.handleKeydown(commitEnter);
+
+        expect(commitEnter.preventDefault).not.toHaveBeenCalled();
+        expect(deps.handleEnterKey).not.toHaveBeenCalled();
+        expect(deps.handleActionShortcut).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(60);
+        const submitEnter = createKeyEvent('Enter', { isComposing: false, keyCode: 13 } as any);
+        handlers.handleKeydown(submitEnter);
+
+        expect(deps.handleEnterKey).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     describe('Search Navigation (no active view)', () => {
       it('ArrowDown increments selectedIndex', () => {
         searchStores.selectedIndex = 0;
