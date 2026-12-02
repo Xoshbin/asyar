@@ -99,8 +99,6 @@ curl -fsSL https://raw.githubusercontent.com/Xoshbin/asyar/main/install.sh | sh
 **macOS, via Homebrew:**
 
 ```bash
-brew tap Xoshbin/asyar
-brew trust --tap xoshbin/asyar   # one-time — Homebrew 6+ requires trusting third-party taps
 brew install --cask asyar
 ```
 
