@@ -53,13 +53,43 @@ function globToRegex(pattern: string): RegExp {
   return new RegExp(`^${escaped}$`);
 }
 
-function stripHtmlToText(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** Strips HTML tags, scripts, and styles into plain text without regex tag filters. */
+export function stripHtmlToText(html: string): string {
+  const lower = html.toLowerCase();
+  const out: string[] = [];
+  let i = 0;
+
+  while (i < html.length) {
+    if (html[i] === '<') {
+      const rest = lower.slice(i);
+      const blockTag = rest.startsWith('<script')
+        ? 'script'
+        : rest.startsWith('<style')
+          ? 'style'
+          : null;
+
+      if (blockTag && /[\s>/]/.test(lower[i + blockTag.length + 1] ?? '>')) {
+        const closeMarker = `</${blockTag}`;
+        const closeStart = lower.indexOf(closeMarker, i + blockTag.length + 1);
+        if (closeStart === -1) break;
+        const closeEnd = html.indexOf('>', closeStart + closeMarker.length);
+        i = closeEnd === -1 ? html.length : closeEnd + 1;
+        out.push(' ');
+        continue;
+      }
+
+      const tagEnd = html.indexOf('>', i + 1);
+      if (tagEnd === -1) break;
+      i = tagEnd + 1;
+      out.push(' ');
+      continue;
+    }
+
+    out.push(html[i]);
+    i += 1;
+  }
+
+  return out.join('').replace(/\s+/g, ' ').trim();
 }
 
 /** Executes one of the sandboxed builder tools for the provider-agnostic API loop. */

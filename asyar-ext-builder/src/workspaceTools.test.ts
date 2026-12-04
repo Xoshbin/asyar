@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'bun:test';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { executeWorkspaceTool, resolveAllowedPath } from './workspaceTools';
+import { executeWorkspaceTool, resolveAllowedPath, stripHtmlToText } from './workspaceTools';
 
 let tmpRoot: string;
 let baseDir: string;
@@ -85,5 +85,13 @@ describe('executeWorkspaceTool', () => {
       ctx,
     );
     expect(res).toBe('secret:API Key?');
+  });
+});
+
+describe('stripHtmlToText', () => {
+  it('removes script/style blocks including spaced end tags and html tags', () => {
+    const html =
+      '<div>Hello <script>alert(1)</script > <style type="text/css">body{}</style\n> <b>World</b></div>';
+    expect(stripHtmlToText(html)).toBe('Hello World');
   });
 });
