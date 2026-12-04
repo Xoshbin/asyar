@@ -386,9 +386,24 @@ pub(crate) enum StartOutcome {
 /// succeeds) rather than in `start_checking_runtimes_ensuring`, since
 /// `RuntimeManager` needs no `AppHandle` and this keeps the registration
 /// unit-testable without spawning a real subprocess.
+#[cfg(test)]
 pub(crate) async fn start_checking_runtimes<F, Fut>(
     state: Arc<Mutex<Option<BuildHandle>>>,
     missing: Vec<MissingRuntime>,
+    runtime_manager: &crate::runtimes::RuntimeManager,
+    spawn: F,
+) -> Result<StartOutcome, String>
+where
+    F: FnOnce(Arc<Mutex<Option<BuildHandle>>>) -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
+    start_checking_runtimes_for(state, missing, true, runtime_manager, spawn).await
+}
+
+pub(crate) async fn start_checking_runtimes_for<F, Fut>(
+    state: Arc<Mutex<Option<BuildHandle>>>,
+    missing: Vec<MissingRuntime>,
+    needs_claude: bool,
     runtime_manager: &crate::runtimes::RuntimeManager,
     spawn: F,
 ) -> Result<StartOutcome, String>
@@ -401,8 +416,7 @@ where
     }
 
     runtime_manager.add_consumer("bun", "builtin:ext-builder");
-    if missing.is_empty() {
-        // Note: `claude` consumer is registered when the Anthropic runtime is used.
+    if needs_claude {
         runtime_manager.add_consumer("claude", "builtin:ext-builder");
     }
 
@@ -435,16 +449,22 @@ pub(crate) async fn start_checking_runtimes_ensuring(
     let missing = missing_runtimes_for(&app, runtime_manager, needs_claude)
         .await
         .map_err(|e| e.to_string())?;
-    start_checking_runtimes(state, missing, runtime_manager, move |state| {
-        spawn_build(
-            app,
-            state,
-            prompt,
-            target_dir,
-            capability_spec_dir,
-            provider,
-        )
-    })
+    start_checking_runtimes_for(
+        state,
+        missing,
+        needs_claude,
+        runtime_manager,
+        move |state| {
+            spawn_build(
+                app,
+                state,
+                prompt,
+                target_dir,
+                capability_spec_dir,
+                provider,
+            )
+        },
+    )
     .await
 }
 
@@ -806,6 +826,29 @@ mod tests {
             runtime_manager.consumers_of("claude"),
             vec!["builtin:ext-builder".to_string()]
         );
+    }
+
+    #[tokio::test]
+    async fn start_checking_runtimes_for_non_claude_does_not_register_claude_consumer() {
+        let state: Arc<Mutex<Option<BuildHandle>>> = Arc::new(Mutex::new(None));
+        let runtime_manager = crate::runtimes::RuntimeManager::new();
+
+        let outcome = start_checking_runtimes_for(
+            state,
+            Vec::new(),
+            false,
+            &runtime_manager,
+            |_state| async { Ok(()) },
+        )
+        .await
+        .expect("must succeed when nothing is missing");
+
+        assert!(matches!(outcome, StartOutcome::Started));
+        assert_eq!(
+            runtime_manager.consumers_of("bun"),
+            vec!["builtin:ext-builder".to_string()]
+        );
+        assert!(runtime_manager.consumers_of("claude").is_empty());
     }
 
     #[tokio::test]

@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { errMessage, isAllowedBashCommand } from './utils';
 
@@ -8,7 +16,20 @@ export interface WorkspaceToolContext {
   askUser: (prompt: string, inputKind: 'text' | 'confirm' | 'secret') => Promise<string>;
 }
 
-/** Resolves a path and ensures it stays inside one of `allowedRoots`. */
+function canonicalizeWithExistingAncestor(target: string): string {
+  let current = resolve(target);
+  const trailing: string[] = [];
+  while (!existsSync(current)) {
+    const parent = dirname(current);
+    if (parent === current) break;
+    trailing.unshift(current.slice(parent.length + (parent.endsWith(sep) ? 0 : 1)));
+    current = parent;
+  }
+  const realBase = existsSync(current) ? realpathSync(current) : current;
+  return trailing.length > 0 ? join(realBase, ...trailing) : realBase;
+}
+
+/** Resolves a path and ensures its canonical filesystem location stays inside `allowedRoots`. */
 export function resolveAllowedPath(
   rawPath: string,
   allowedRoots: string[],
@@ -19,14 +40,48 @@ export function resolveAllowedPath(
   const candidate = isAbsolute(trimmed)
     ? resolve(trimmed)
     : resolve(defaultBase ?? allowedRoots[0], trimmed);
+  const canonicalCandidate = canonicalizeWithExistingAncestor(candidate);
 
   for (const root of allowedRoots) {
     const resolvedRoot = resolve(root);
-    if (candidate === resolvedRoot || candidate.startsWith(resolvedRoot + sep)) {
-      return candidate;
+    const canonicalRoot = existsSync(resolvedRoot) ? realpathSync(resolvedRoot) : resolvedRoot;
+    if (
+      canonicalCandidate === canonicalRoot ||
+      canonicalCandidate.startsWith(canonicalRoot + sep)
+    ) {
+      return canonicalCandidate;
     }
   }
   throw new Error(`Access denied: path "${rawPath}" is outside allowed directories`);
+}
+
+/**
+ * Extra workspace-containment check on top of `isAllowedBashCommand`:
+ * blocks shell redirections and path arguments (`cd`/`mkdir`/`ls`) that
+ * escape `baseDir`.
+ */
+export function isWorkspaceSafeBashCommand(command: string, baseDir: string): boolean {
+  if (/[<>]/.test(command)) return false;
+  const segments = command.split(/(?:&&|\|\||;|\||\r|\n)+/);
+  for (const seg of segments) {
+    const tokens = seg.trim().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) continue;
+    const prog = tokens[0];
+    if (prog === 'cd' || prog === 'mkdir' || prog === 'ls') {
+      for (const arg of tokens.slice(1)) {
+        if (arg.startsWith('-')) continue;
+        if (arg.includes('..')) return false;
+        if (isAbsolute(arg)) {
+          try {
+            resolveAllowedPath(arg, [baseDir], baseDir);
+          } catch {
+            return false;
+          }
+        }
+      }
+    }
+  }
+  return true;
 }
 
 function walkFiles(dir: string, out: string[] = [], maxFiles = 500): string[] {
@@ -218,6 +273,9 @@ export async function executeWorkspaceTool(
         const cwd = rawArgs.cwd
           ? resolveAllowedPath(String(rawArgs.cwd), [ctx.baseDir], ctx.baseDir)
           : ctx.baseDir;
+        if (!isWorkspaceSafeBashCommand(command, ctx.baseDir)) {
+          return 'Blocked by Asyar: command may not write or navigate outside the workspace.';
+        }
         const shell = process.platform === 'win32' ? ['cmd', '/c', command] : ['sh', '-c', command];
         const proc = Bun.spawn(shell, {
           cwd,
