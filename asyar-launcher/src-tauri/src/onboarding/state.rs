@@ -4,16 +4,16 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub enum OnboardingStep {
     Welcome,
-    SummonSearch,
-    Clipboard,
-    Portals,
     AiSetup,
-    HiddenCommands,
-    Emoji,
+    Features,
+    Clipboard,
     Snippets,
-    FeaturedExtensions,
-    PickTheme,
-    PrivacyConsent,
+    Emoji,
+    Ai,
+    Files,
+    Window,
+    Personalize,
+    Permissions,
     CheatSheet,
 }
 
@@ -26,21 +26,25 @@ pub struct OnboardingState {
     pub is_macos: bool,
 }
 
-pub fn step_order(_is_macos: bool) -> Vec<OnboardingStep> {
-    vec![
+pub fn step_order(is_macos: bool) -> Vec<OnboardingStep> {
+    let mut order = vec![
         OnboardingStep::Welcome,
-        OnboardingStep::SummonSearch,
-        OnboardingStep::Clipboard,
-        OnboardingStep::Portals,
         OnboardingStep::AiSetup,
-        OnboardingStep::HiddenCommands,
-        OnboardingStep::Emoji,
+        OnboardingStep::Features,
+        OnboardingStep::Clipboard,
         OnboardingStep::Snippets,
-        OnboardingStep::FeaturedExtensions,
-        OnboardingStep::PickTheme,
-        OnboardingStep::PrivacyConsent,
-        OnboardingStep::CheatSheet,
-    ]
+        OnboardingStep::Emoji,
+        OnboardingStep::Ai,
+        OnboardingStep::Files,
+        OnboardingStep::Window,
+        OnboardingStep::Personalize,
+    ];
+    // Accessibility is the only permission the tour asks for, and only macOS gates it.
+    if is_macos {
+        order.push(OnboardingStep::Permissions);
+    }
+    order.push(OnboardingStep::CheatSheet);
+    order
 }
 
 pub fn initial(is_macos: bool) -> OnboardingState {
@@ -81,58 +85,33 @@ pub fn go_back(state: OnboardingState) -> OnboardingState {
 mod tests {
     use super::*;
 
-    const EXPECTED: [OnboardingStep; 12] = [
+    const EXPECTED_MACOS: [OnboardingStep; 12] = [
         OnboardingStep::Welcome,
-        OnboardingStep::SummonSearch,
-        OnboardingStep::Clipboard,
-        OnboardingStep::Portals,
         OnboardingStep::AiSetup,
-        OnboardingStep::HiddenCommands,
-        OnboardingStep::Emoji,
+        OnboardingStep::Features,
+        OnboardingStep::Clipboard,
         OnboardingStep::Snippets,
-        OnboardingStep::FeaturedExtensions,
-        OnboardingStep::PickTheme,
-        OnboardingStep::PrivacyConsent,
+        OnboardingStep::Emoji,
+        OnboardingStep::Ai,
+        OnboardingStep::Files,
+        OnboardingStep::Window,
+        OnboardingStep::Personalize,
+        OnboardingStep::Permissions,
         OnboardingStep::CheatSheet,
     ];
 
     #[test]
-    fn order_is_platform_uniform() {
-        assert_eq!(step_order(true), EXPECTED.to_vec());
-        assert_eq!(step_order(false), EXPECTED.to_vec());
+    fn macos_order_has_permissions_before_the_last_step() {
+        assert_eq!(step_order(true), EXPECTED_MACOS.to_vec());
     }
 
     #[test]
-    fn order_has_twelve_steps() {
-        assert_eq!(step_order(true).len(), 12);
-    }
-
-    #[test]
-    fn ai_setup_precedes_hidden_commands() {
-        let order = step_order(false);
-        let ai = order
-            .iter()
-            .position(|s| *s == OnboardingStep::AiSetup)
-            .unwrap();
-        let hidden = order
-            .iter()
-            .position(|s| *s == OnboardingStep::HiddenCommands)
-            .unwrap();
-        assert!(ai < hidden);
-    }
-
-    #[test]
-    fn text_expansion_cluster_is_contiguous() {
-        let order = step_order(false);
-        let emoji = order
-            .iter()
-            .position(|s| *s == OnboardingStep::Emoji)
-            .unwrap();
-        let snippets = order
-            .iter()
-            .position(|s| *s == OnboardingStep::Snippets)
-            .unwrap();
-        assert_eq!(snippets, emoji + 1);
+    fn other_platforms_skip_permissions() {
+        let expected: Vec<_> = EXPECTED_MACOS
+            .into_iter()
+            .filter(|s| *s != OnboardingStep::Permissions)
+            .collect();
+        assert_eq!(step_order(false), expected);
     }
 
     #[test]
@@ -147,7 +126,7 @@ mod tests {
     #[test]
     fn advance_moves_one_step() {
         let s = advance(initial(true));
-        assert_eq!(s.current, OnboardingStep::SummonSearch);
+        assert_eq!(s.current, OnboardingStep::AiSetup);
         assert_eq!(s.position, 2);
     }
 

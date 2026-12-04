@@ -1,3 +1,4 @@
+import { onboardingCommands, type OnboardingStepKind } from '../../lib/ipc/commands';
 import { onboardingService } from '../../services/onboarding/onboardingService.svelte';
 import { fetchAllStoreItems } from '../../built-in-features/store/storeFetch';
 import {
@@ -12,6 +13,18 @@ export async function advanceStep(): Promise<void> {
 
 export async function goBackStep(): Promise<void> {
   await onboardingService.goBack();
+}
+
+// shortcut: walks the Rust cursor back one call at a time, add a jump command if hops get long.
+export async function goBackToStep(step: OnboardingStepKind): Promise<void> {
+  let state = onboardingService.state;
+  try {
+    while (state && state.current !== step && state.position > 1) {
+      state = await onboardingCommands.goBack();
+    }
+  } finally {
+    onboardingService.state = state;
+  }
 }
 
 export async function completeStep(): Promise<void> {
