@@ -5,6 +5,13 @@ import { emit, type BuilderCommand } from './protocol';
 import { buildGatePrompt, parseVerdict, type Capabilities } from './feasibilityGate';
 import { runBuilder } from './builder';
 import { isBuilderError, errMessage, claudeExecutablePath } from './utils';
+import {
+  readProviderConfigFromEnv,
+  validateProviderConfig,
+  type BuilderProviderConfig,
+} from './providerConfig';
+import { apiCompleteText } from './apiBackend';
+import { cliCompleteText } from './cliBackend';
 
 export interface ParsedArgs {
   prompt: string;
@@ -70,13 +77,25 @@ export function takeLines(buffer: string): { lines: string[]; rest: string } {
  * Concatenates the streamed assistant text. ANTHROPIC_API_KEY is read from env
  * by the SDK automatically; we guard for its absence in run().
  */
-export async function modelComplete(prompt: string): Promise<string> {
+export async function modelComplete(
+  prompt: string,
+  provider: BuilderProviderConfig = readProviderConfigFromEnv(),
+  cwd: string = process.cwd(),
+): Promise<string> {
+  if (provider.engine !== 'anthropic') {
+    if (provider.mode === 'cli') {
+      return cliCompleteText(provider, prompt, cwd);
+    }
+    return apiCompleteText(provider, prompt);
+  }
+
   // `tools: []` fully removes built-in tools from the model's context, so a
   // stray tool_use can't trigger a permission prompt that would corrupt the
   // JSON event stream on stdout. (allowedTools:[] alone keeps them in context.)
   const options: Options = {
     maxTurns: 1,
     tools: [],
+    ...(provider.model ? { model: provider.model } : {}),
     ...(claudeExecutablePath() !== undefined
       ? { pathToClaudeCodeExecutable: claudeExecutablePath() }
       : {}),
@@ -104,11 +123,12 @@ export async function modelComplete(prompt: string): Promise<string> {
 
 export async function run(argv: string[]): Promise<void> {
   const args = parseArgs(argv);
+  const provider = readProviderConfigFromEnv();
 
-  // Fail fast & gracefully if the key is missing — never crash.
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key || key.trim().length === 0) {
-    emit({ kind: 'fail', step: 'config', error: 'ANTHROPIC_API_KEY missing', log: '' });
+  // Fail fast & gracefully if required credentials / CLI path are missing — never crash.
+  const configError = validateProviderConfig(provider);
+  if (configError) {
+    emit({ kind: 'fail', step: 'config', error: configError, log: '' });
     process.exit(1);
   }
 
@@ -160,7 +180,7 @@ export async function run(argv: string[]): Promise<void> {
 
     // ---- feasibility gate ----
     const gatePrompt = buildGatePrompt(args.prompt, caps);
-    const raw = await modelComplete(gatePrompt);
+    const raw = await modelComplete(gatePrompt, provider, args.targetDir || process.cwd());
     const verdict = parseVerdict(raw);
     emit({
       kind: 'verdict',
@@ -181,6 +201,7 @@ export async function run(argv: string[]): Promise<void> {
       authoringGuide,
       askUser,
       abortController,
+      provider,
     });
 
     emit({

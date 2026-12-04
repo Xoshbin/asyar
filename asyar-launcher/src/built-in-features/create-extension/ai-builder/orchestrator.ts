@@ -14,6 +14,8 @@ import { aiGetCredentialStatus } from '../../../lib/ipc/commands';
 import { extBuilderRuntimeConsentStore } from './runtimeConsentStore.svelte';
 import { runtimeService } from '../../../services/runtime/runtimeService.svelte';
 import { feedbackService } from '../../../services/feedback/feedbackService.svelte';
+import { settingsService } from '../../../services/settings/settingsService.svelte';
+import { listReadyBuilderProviders, pickDefaultBuilderProviderId } from './providerSelection';
 
 const CALLER_EXT_ID = 'create-extension';
 
@@ -125,11 +127,13 @@ export async function stopListening(): Promise<void> {
   }
 }
 
-/** Checks bun/claude, prompts once for combined consent, downloads
+/** Checks bun (and claude when needed), prompts once for combined consent, downloads
  * sequentially (not `Promise.all`) since progress events carry no
  * per-runtime discriminator to track which of N is active. */
-async function ensureRuntimesReady(): Promise<{ ok: true } | { ok: false; reason: string }> {
-  const missing = await extBuilderCheckRuntimes();
+async function ensureRuntimesReady(
+  needsClaude: boolean,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const missing = await extBuilderCheckRuntimes(needsClaude);
   if (!missing || missing.length === 0) return { ok: true };
 
   const approved = await extBuilderRuntimeConsentStore.request(missing);
@@ -155,7 +159,10 @@ async function ensureRuntimesReady(): Promise<{ ok: true } | { ok: false; reason
   return { ok: true };
 }
 
-export async function startBuild(prompt: string): Promise<StartResult> {
+export async function startBuild(
+  prompt: string,
+  selectedProviderId?: string,
+): Promise<StartResult> {
   let credStatus;
   try {
     credStatus = await aiGetCredentialStatus();
@@ -165,14 +172,40 @@ export async function startBuild(prompt: string): Promise<StartResult> {
       reason: 'Failed to verify AI credential status. Please check Settings → AI.',
     };
   }
-  if (credStatus.providers['anthropic'] !== 'configured') {
-    return {
-      ok: false,
-      reason: 'This feature needs an Anthropic API key. Add one in Settings → AI → Anthropic.',
-    };
+
+  const aiSettings = settingsService.getSettings()?.ai;
+  const readyProviders = listReadyBuilderProviders(aiSettings?.providers, credStatus);
+
+  // If no providers are explicitly configured in settings yet, keep the legacy
+  // Anthropic credential check as a fallback.
+  let chosen = selectedProviderId
+    ? readyProviders.find((p) => p.id === selectedProviderId)
+    : undefined;
+  if (!chosen && !selectedProviderId) {
+    const defaultId = pickDefaultBuilderProviderId(readyProviders, aiSettings?.defaultAgentId);
+    if (defaultId) {
+      chosen = readyProviders.find((p) => p.id === defaultId);
+    }
   }
 
-  const runtimesReady = await ensureRuntimesReady();
+  let providerId = chosen?.id;
+  let providerConfig = chosen?.config;
+  let needsClaude = chosen?.needsClaudeRuntime ?? true;
+
+  if (!chosen) {
+    if (credStatus.providers['anthropic'] === 'configured' && !selectedProviderId) {
+      providerId = 'anthropic';
+      needsClaude = true;
+    } else {
+      return {
+        ok: false,
+        reason:
+          'No AI provider is configured. Connect a CLI tool or add an API key in Settings → AI.',
+      };
+    }
+  }
+
+  const runtimesReady = await ensureRuntimesReady(needsClaude);
   if (!runtimesReady.ok) {
     return { ok: false, reason: runtimesReady.reason };
   }
@@ -187,6 +220,8 @@ export async function startBuild(prompt: string): Promise<StartResult> {
       prompt,
       targetDir: baseDir,
       capabilitySpecDir,
+      ...(providerId ? { providerId } : {}),
+      ...(providerConfig ? { providerConfig } : {}),
     });
   } catch (error) {
     buildJobStore.finishFailed({
