@@ -152,17 +152,15 @@ export async function showSettingsWindow(tab?: string, extensionId?: string): Pr
   const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
   const settingsWindow = await WebviewWindow.getByLabel('settings');
   if (settingsWindow) {
+    if (tab) {
+      // Navigate while still hidden so the window opens on the target page
+      // instead of flashing the last one. The settings window is created
+      // hidden at startup, so its listener is already registered.
+      const { emit } = await import('@tauri-apps/api/event');
+      await emit('asyar:navigate-settings-tab', { tab, extensionId: extensionId ?? null });
+    }
     await settingsWindow.show();
     await settingsWindow.setFocus();
-    if (tab) {
-      const { emit } = await import('@tauri-apps/api/event');
-      // Delay ensures the settings window's onMount listener is registered
-      // before the event fires (relevant when the window was hidden/just shown).
-      setTimeout(
-        () => emit('asyar:navigate-settings-tab', { tab, extensionId: extensionId ?? null }),
-        50,
-      );
-    }
   }
 }
 
@@ -178,18 +176,25 @@ export interface WindowBoundsUpdate {
   y?: number;
   width?: number;
   height?: number;
+  windowId?: string;
 }
 
-export async function windowGetBounds(): Promise<WindowBounds> {
-  return invokeSafe<WindowBounds>('window_management_get_bounds');
+export async function windowGetBounds(windowId?: string): Promise<WindowBounds> {
+  return invokeSafe<WindowBounds>('window_management_get_bounds', {
+    windowId: windowId ?? null,
+  });
 }
 
-export async function windowSetBounds(update: WindowBoundsUpdate): Promise<void> {
+export async function windowSetBounds(
+  update: WindowBoundsUpdate,
+  windowId?: string,
+): Promise<void> {
   await invokeSafe('window_management_set_bounds', {
     x: update.x ?? null,
     y: update.y ?? null,
     width: update.width ?? null,
     height: update.height ?? null,
+    windowId: windowId ?? update.windowId ?? null,
   });
 }
 
@@ -220,6 +225,8 @@ export async function windowCloseWindow(id: string): Promise<void> {
 // ── HUD ───────────────────────────────────────────────────────────────────────
 
 export interface HudContent {
+  maxWidth: number;
+  maxHeight: number;
   title: string;
   spinning: boolean;
   /** Monotonic reveal generation; echo back via hudMarkShown after the
@@ -232,27 +239,30 @@ export async function getHudState(): Promise<HudContent | null> {
   return invokeSafe<HudContent | null>('get_hud_state');
 }
 
-/** Tells Rust the HUD content for `revealGen` is painted, so the window's
- * alpha can flip to 1. Safe to call redundantly; stale generations are
- * dropped Rust-side. No-op on non-macOS. */
-export async function hudMarkShown(revealGen: number): Promise<void> {
-  await invokeSafe('hud_mark_shown', { revealGen });
+/** Fit the native window to the painted card and complete the macOS reveal. */
+export async function hudMarkShown(
+  revealGen: number,
+  width: number,
+  height: number,
+): Promise<void> {
+  await invokeSafe('hud_mark_shown', { revealGen, width, height });
 }
 
 export async function showHud(args: {
   title: string;
   durationMs: number;
   spinning: boolean;
-}): Promise<void> {
-  await invokeSafe('show_hud', {
-    title: args.title,
-    durationMs: args.durationMs,
-    spinning: args.spinning,
-  });
+  anchor?: [number, number] | null;
+}): Promise<[number, number] | null> {
+  return invokeSafe('show_hud', args);
 }
 
 export async function hideHud(): Promise<void> {
   await invokeSafe('hide_hud');
+}
+
+export async function hudSetReading(revealGen: number, reading: boolean): Promise<void> {
+  await invokeSafe('hud_set_reading', { revealGen, reading });
 }
 
 // ── Snap guides ───────────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ import {
   extBuilderCancel,
   type ExtBuilderStartResult,
 } from '../../../lib/ipc/extensionBuilderCommands';
+import type { ProviderConfig } from '../../../services/ai/IProviderPlugin';
 import { serializeBuilderCommand, type BuilderCommand } from './buildProtocol';
 
 export const sidecarClient = {
@@ -11,6 +12,8 @@ export const sidecarClient = {
     prompt: string;
     targetDir: string;
     capabilitySpecDir: string;
+    providerId?: string;
+    providerConfig?: ProviderConfig;
   }): Promise<ExtBuilderStartResult> {
     return extBuilderStart(opts);
   },

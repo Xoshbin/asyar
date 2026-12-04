@@ -5,7 +5,20 @@
   import { submitAnswer } from './questionBridge';
   import { aiBuildUiState } from './aiBuildUiState.svelte';
   import { settingsService } from '../../../services/settings/settingsService.svelte';
-  import { Button, FormField, Input, KeyboardHint, WarningBanner } from '../../../components';
+  import {
+    Button,
+    FormField,
+    Input,
+    KeyboardHint,
+    Select,
+    WarningBanner,
+  } from '../../../components';
+  import { aiGetCredentialStatus } from '../../../lib/ipc/commands';
+  import {
+    listReadyBuilderProviders,
+    pickDefaultBuilderProviderId,
+    type ReadyBuilderProvider,
+  } from './providerSelection';
   import { actionService } from '../../../services/action/actionService.svelte';
   import { ActionContext } from 'asyar-sdk/contracts';
   import { sidecarClient } from './sidecarClient';
@@ -20,6 +33,28 @@
   let answer = $state('');
   let startError = $state<string | null>(null);
   let isStarting = $state(false);
+  let readyProviders = $state<ReadyBuilderProvider[]>([]);
+  let selectedProviderId = $state('');
+
+  $effect(() => {
+    let cancelled = false;
+    void aiGetCredentialStatus()
+      .then((credStatus) => {
+        if (cancelled) return;
+        const ai = settingsService.getSettings()?.ai;
+        const list = listReadyBuilderProviders(ai?.providers, credStatus);
+        readyProviders = list;
+        if (!selectedProviderId || !list.some((p) => p.id === selectedProviderId)) {
+          selectedProviderId = pickDefaultBuilderProviderId(list, ai?.defaultAgentId) ?? '';
+        }
+      })
+      .catch(() => {
+        if (!cancelled) readyProviders = [];
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
 
   // ── store binding ─────────────────────────────────────────────────────────
   const job = $derived(buildJobStore.job);
@@ -227,7 +262,7 @@
     startError = null;
     isStarting = true;
     try {
-      const result = await startBuild(trimmed);
+      const result = await startBuild(trimmed, selectedProviderId || undefined);
       if (!result.ok) {
         startError = result.reason ?? 'Build could not start.';
       }
@@ -271,6 +306,16 @@
       </p>
 
       <div class="fields">
+        {#if readyProviders.length > 0}
+          <FormField label={t('features.create_extension.view.provider_label')}>
+            <Select
+              bind:value={selectedProviderId}
+              options={readyProviders.map((p) => ({ value: p.id, label: p.label }))}
+              disabled={isStarting}
+            />
+          </FormField>
+        {/if}
+
         <FormField
           label={t('features.create_extension.view.prompt_label')}
           hint={t('features.create_extension.view.prompt_hint')}

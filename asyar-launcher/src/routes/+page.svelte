@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { LauncherController } from '../lib/launcher/launcherController.svelte';
   import ExtensionViewContainer from '../components/extension/ExtensionViewContainer.svelte';
   import WorkerIframes from '../components/extension/WorkerIframes.svelte';
@@ -185,6 +185,7 @@
   $effect(() => {
     const handleBlur = () => {
       compactSync.compactExpanded = false;
+      keyboard.handleCompositionCancel();
     };
     const handleFocus = () => {
       if (!isAnyModalOpen(document) && !isActionPanelOpen) {
@@ -192,6 +193,8 @@
       }
     };
     document.addEventListener('click', keyboard.maintainSearchFocus, true);
+    window.addEventListener('compositionstart', keyboard.handleCompositionStart, true);
+    window.addEventListener('compositionend', keyboard.handleCompositionEnd, true);
     window.addEventListener('keydown', keyboard.handleGlobalKeydown, true);
     window.addEventListener('blur', handleBlur);
     window.addEventListener('focus', handleFocus);
@@ -239,6 +242,8 @@
       .catch((e) => logService.debug(`[+page] listen become-key failed: ${e}`));
 
     return () => {
+      window.removeEventListener('compositionstart', keyboard.handleCompositionStart, true);
+      window.removeEventListener('compositionend', keyboard.handleCompositionEnd, true);
       window.removeEventListener('keydown', keyboard.handleGlobalKeydown, true);
       document.removeEventListener('click', keyboard.maintainSearchFocus, true);
       window.removeEventListener('blur', handleBlur);
@@ -591,6 +596,12 @@
         localSearchValue={controller.localSearchValue}
         showSections={controller.localSearchValue.trim() === ''}
         bind:listContainer
+        onopenactions={async (index) => {
+          searchStores.selectedIndex = index;
+          // Let the selection effects register this row's actions before opening the panel.
+          await tick();
+          actionService.openActionPanel();
+        }}
         onselect={(detail) => {
           if (isCompactIdle) return;
           const clickedIndex = controller.searchResultItemsMapped.findIndex(
@@ -624,8 +635,7 @@
       if (isActionPanelOpen) {
         handleActionPanelClose();
       } else {
-        actionService.refreshFiltered();
-        isActionPanelOpen = true;
+        actionService.openActionPanel();
       }
     }}
     onactionListClosed={handleActionPanelClose}

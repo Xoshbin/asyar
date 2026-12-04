@@ -202,39 +202,60 @@ pub(crate) async fn missing_runtimes_with(
     .await
 }
 
-/// Production entry point: checks `resolve_bun`/`resolve_claude` (cheap, local,
-/// includes the downloaded-runtime tier) and only for whichever is still
-/// unresolved, makes a single `RuntimeManager::ensure` network call.
-pub(crate) async fn missing_runtimes(
+/// Resolved AI provider settings and credentials passed to the sidecar process.
+#[derive(Debug, Clone)]
+pub struct ResolvedBuilderProvider {
+    pub engine: String,
+    pub mode: String, // "api" | "cli"
+    pub api_key: Option<zeroize::Zeroizing<String>>,
+    pub model: Option<String>,
+    pub base_url: Option<String>,
+    pub cli_path: Option<PathBuf>,
+    pub codex_home: Option<PathBuf>,
+}
+
+/// Checks `bun` (always required for the sidecar) and optionally `claude`
+/// (only required when using Anthropic/Claude without a system CLI binary).
+pub(crate) async fn missing_runtimes_for(
     app: &AppHandle,
     manager: &crate::runtimes::RuntimeManager,
+    needs_claude: bool,
 ) -> Result<Vec<MissingRuntime>, crate::error::AppError> {
     let lookup = crate::runtimes::RuntimeManagerSizeLookup { app, manager };
-    missing_runtimes_with(|| resolve_bun(app), || resolve_claude(app), &lookup).await
+    if needs_claude {
+        missing_runtimes_with(|| resolve_bun(app), || resolve_claude(app), &lookup).await
+    } else {
+        let names = vec!["bun".to_string()];
+        crate::runtimes::missing_of_with(&names, |_| resolve_bun(app), &lookup).await
+    }
 }
 
 /// Spawn the sidecar; stream stdout lines as Tauri events; store stdin for answers.
-/// Runs as `bun <sidecar.js> --prompt ... --target-dir ... --capability-spec ...`
-/// so the Agent SDK can spawn subprocess `claude` and host its in-process MCP server.
+/// Runs as `bun <sidecar.js> --prompt ... --target-dir ... --capability-spec ...`.
 pub async fn spawn_build(
     app: AppHandle,
     state: Arc<Mutex<Option<BuildHandle>>>,
     prompt: String,
     target_dir: String,
     capability_spec_dir: String,
-    anthropic_key: zeroize::Zeroizing<String>,
+    provider: ResolvedBuilderProvider,
 ) -> Result<(), String> {
     let bun = resolve_bun(&app).ok_or_else(|| "bundled bun runtime not found".to_string())?;
     let sidecar_js = resolve_sidecar_js(&app).ok_or_else(|| {
         "ext-builder sidecar.js not found (run `pnpm build:js` in asyar-ext-builder)".to_string()
     })?;
 
-    let claude_path = resolve_claude(&app);
-    if claude_path.is_none() {
+    let claude_path = if provider.engine == "anthropic" {
+        provider.cli_path.clone().or_else(|| resolve_claude(&app))
+    } else {
+        None
+    };
+    if provider.engine == "anthropic" && claude_path.is_none() {
         log::warn!("resolve_claude: bundled claude runtime not found; the build will fail at SDK binary resolution");
     }
 
     let mut cmd = Command::new(&bun);
+    crate::ai::cli::hide_console_window(&mut cmd);
     cmd.arg(&sidecar_js)
         .arg("--prompt")
         .arg(&prompt)
@@ -242,7 +263,42 @@ pub async fn spawn_build(
         .arg(&target_dir)
         .arg("--capability-spec")
         .arg(&capability_spec_dir)
-        .env("ANTHROPIC_API_KEY", anthropic_key.as_str());
+        .env("ASYAR_BUILDER_ENGINE", &provider.engine)
+        .env("ASYAR_BUILDER_MODE", &provider.mode);
+
+    // Clear any inherited builder env vars before applying this build's provider config.
+    cmd.env_remove("ASYAR_BUILDER_MODEL")
+        .env_remove("ASYAR_BUILDER_BASE_URL")
+        .env_remove("ASYAR_BUILDER_CLI_PATH")
+        .env_remove("ASYAR_BUILDER_API_KEY")
+        .env_remove("ANTHROPIC_API_KEY")
+        .env_remove("CLAUDE_CODE_EXECUTABLE_PATH");
+
+    if let Some(ref model) = provider.model {
+        if !model.trim().is_empty() {
+            cmd.env("ASYAR_BUILDER_MODEL", model.trim());
+        }
+    }
+    if let Some(ref base_url) = provider.base_url {
+        if !base_url.trim().is_empty() {
+            cmd.env("ASYAR_BUILDER_BASE_URL", base_url.trim());
+        }
+    }
+    if let Some(ref cli_path) = provider.cli_path {
+        cmd.env("ASYAR_BUILDER_CLI_PATH", cli_path);
+    }
+    if let Some(ref codex_home) = provider.codex_home {
+        cmd.env("CODEX_HOME", codex_home);
+    }
+
+    if provider.mode != "cli" {
+        if let Some(ref api_key) = provider.api_key {
+            cmd.env("ASYAR_BUILDER_API_KEY", api_key.as_str());
+            if provider.engine == "anthropic" {
+                cmd.env("ANTHROPIC_API_KEY", api_key.as_str());
+            }
+        }
+    }
 
     if let Some(ref claude) = claude_path {
         cmd.env("CLAUDE_CODE_EXECUTABLE_PATH", claude);
@@ -330,9 +386,24 @@ pub(crate) enum StartOutcome {
 /// succeeds) rather than in `start_checking_runtimes_ensuring`, since
 /// `RuntimeManager` needs no `AppHandle` and this keeps the registration
 /// unit-testable without spawning a real subprocess.
+#[cfg(test)]
 pub(crate) async fn start_checking_runtimes<F, Fut>(
     state: Arc<Mutex<Option<BuildHandle>>>,
     missing: Vec<MissingRuntime>,
+    runtime_manager: &crate::runtimes::RuntimeManager,
+    spawn: F,
+) -> Result<StartOutcome, String>
+where
+    F: FnOnce(Arc<Mutex<Option<BuildHandle>>>) -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
+    start_checking_runtimes_for(state, missing, true, runtime_manager, spawn).await
+}
+
+pub(crate) async fn start_checking_runtimes_for<F, Fut>(
+    state: Arc<Mutex<Option<BuildHandle>>>,
+    missing: Vec<MissingRuntime>,
+    needs_claude: bool,
     runtime_manager: &crate::runtimes::RuntimeManager,
     spawn: F,
 ) -> Result<StartOutcome, String>
@@ -345,7 +416,9 @@ where
     }
 
     runtime_manager.add_consumer("bun", "builtin:ext-builder");
-    runtime_manager.add_consumer("claude", "builtin:ext-builder");
+    if needs_claude {
+        runtime_manager.add_consumer("claude", "builtin:ext-builder");
+    }
 
     {
         let mut guard = state.lock().await;
@@ -370,21 +443,28 @@ pub(crate) async fn start_checking_runtimes_ensuring(
     prompt: String,
     target_dir: String,
     capability_spec_dir: String,
-    anthropic_key: zeroize::Zeroizing<String>,
+    provider: ResolvedBuilderProvider,
 ) -> Result<StartOutcome, String> {
-    let missing = missing_runtimes(&app, runtime_manager)
+    let needs_claude = provider.engine == "anthropic" && provider.cli_path.is_none();
+    let missing = missing_runtimes_for(&app, runtime_manager, needs_claude)
         .await
         .map_err(|e| e.to_string())?;
-    start_checking_runtimes(state, missing, runtime_manager, move |state| {
-        spawn_build(
-            app,
-            state,
-            prompt,
-            target_dir,
-            capability_spec_dir,
-            anthropic_key,
-        )
-    })
+    start_checking_runtimes_for(
+        state,
+        missing,
+        needs_claude,
+        runtime_manager,
+        move |state| {
+            spawn_build(
+                app,
+                state,
+                prompt,
+                target_dir,
+                capability_spec_dir,
+                provider,
+            )
+        },
+    )
     .await
 }
 
@@ -746,6 +826,29 @@ mod tests {
             runtime_manager.consumers_of("claude"),
             vec!["builtin:ext-builder".to_string()]
         );
+    }
+
+    #[tokio::test]
+    async fn start_checking_runtimes_for_non_claude_does_not_register_claude_consumer() {
+        let state: Arc<Mutex<Option<BuildHandle>>> = Arc::new(Mutex::new(None));
+        let runtime_manager = crate::runtimes::RuntimeManager::new();
+
+        let outcome = start_checking_runtimes_for(
+            state,
+            Vec::new(),
+            false,
+            &runtime_manager,
+            |_state| async { Ok(()) },
+        )
+        .await
+        .expect("must succeed when nothing is missing");
+
+        assert!(matches!(outcome, StartOutcome::Started));
+        assert_eq!(
+            runtime_manager.consumers_of("bun"),
+            vec!["builtin:ext-builder".to_string()]
+        );
+        assert!(runtime_manager.consumers_of("claude").is_empty());
     }
 
     #[tokio::test]

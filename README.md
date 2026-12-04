@@ -3,6 +3,7 @@
   <h1>Asyar</h1>
   <p><strong>The power of Raycast. The speed of Alfred. Privacy by design.</strong></p>
   <p>A fast, native Rust & Tauri launcher for macOS, Windows, and Linux.</p>
+  <p><sub><strong>Asyar</strong> (<em>az-yar</em>) — of Kurdish origin, meaning <em>"Protector of caravans"</em>; from <em>az</em> ("I" / "me") + <em>yar</em> ("lover").</sub></p>
   <p>
     <a href="https://www.reddit.com/r/asyarapp/"><img alt="Reddit" src="https://img.shields.io/badge/Reddit-r%2Fasyarapp-FF4500?logo=reddit&logoColor=white"></a>
     <a href="https://discord.gg/vvYRXrs7Xa"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?logo=discord&logoColor=white"></a>
@@ -98,8 +99,6 @@ curl -fsSL https://raw.githubusercontent.com/Xoshbin/asyar/main/install.sh | sh
 **macOS, via Homebrew:**
 
 ```bash
-brew tap Xoshbin/asyar
-brew trust --tap xoshbin/asyar   # one-time — Homebrew 6+ requires trusting third-party taps
 brew install --cask asyar
 ```
 
