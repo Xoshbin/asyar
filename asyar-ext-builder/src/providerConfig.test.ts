@@ -22,7 +22,6 @@ describe('readProviderConfigFromEnv', () => {
       apiKey: undefined,
       model: 'gpt-5-codex',
       baseUrl: undefined,
-      openAiApiMode: undefined,
       cliPath: '/opt/homebrew/bin/codex',
     });
   });
@@ -60,5 +59,9 @@ describe('validateProviderConfig', () => {
     expect(
       validateProviderConfig({ engine: 'openai', mode: 'cli', cliPath: '/usr/local/bin/codex' }),
     ).toBeNull();
+    expect(validateProviderConfig({ engine: 'openrouter', mode: 'cli' })).toContain(
+      'not supported',
+    );
+    expect(validateProviderConfig({ engine: 'ollama', mode: 'cli' })).toContain('not supported');
   });
 });

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
 import { emit, type BuilderCommand } from './protocol';
 import { buildGatePrompt, parseVerdict, type Capabilities } from './feasibilityGate';
-import { runBuilder } from './builder';
+import { ensureBaseDir, runBuilder } from './builder';
 import { isBuilderError, errMessage, claudeExecutablePath } from './utils';
 import {
   readProviderConfigFromEnv,
@@ -179,6 +179,9 @@ export async function run(argv: string[]): Promise<void> {
     const authoringGuide = readAuthoringGuide(args.capabilitySpec);
 
     // ---- feasibility gate ----
+    if (args.targetDir) {
+      ensureBaseDir(args.targetDir);
+    }
     const gatePrompt = buildGatePrompt(args.prompt, caps);
     const raw = await modelComplete(gatePrompt, provider, args.targetDir || process.cwd());
     const verdict = parseVerdict(raw);

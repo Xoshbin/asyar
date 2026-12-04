@@ -12,6 +12,8 @@ describe('resolveApiBaseUrl & resolveDefaultModel', () => {
     expect(
       resolveApiBaseUrl({ engine: 'custom', mode: 'api', baseUrl: 'https://my.proxy/v1/' }),
     ).toBe('https://my.proxy/v1');
+    expect(() => resolveApiBaseUrl({ engine: 'custom', mode: 'api' })).toThrow();
+    expect(() => resolveDefaultModel({ engine: 'custom', mode: 'api' })).toThrow();
   });
 
   it('picks sensible default models when model is omitted', () => {

@@ -298,39 +298,44 @@ async function runClaudeSdkAgent(
   let log = '';
   let finalText = '';
 
-  const q = query({ prompt: buildInstructions(input), options });
-  for await (const message of q) {
-    if (message.type === 'assistant') {
-      const blocks = message.message.content;
-      if (Array.isArray(blocks)) {
-        for (const block of blocks) {
-          if (block.type === 'text' && typeof block.text === 'string') {
-            finalText = block.text;
-            log = appendLog(log, block.text);
-          } else if (block.type === 'tool_use') {
-            const label = describeToolUse(block.name, block.input);
-            if (label) emit({ kind: 'step', label });
+  try {
+    const q = query({ prompt: buildInstructions(input), options });
+    for await (const message of q) {
+      if (message.type === 'assistant') {
+        const blocks = message.message.content;
+        if (Array.isArray(blocks)) {
+          for (const block of blocks) {
+            if (block.type === 'text' && typeof block.text === 'string') {
+              finalText = block.text;
+              log = appendLog(log, block.text);
+            } else if (block.type === 'tool_use') {
+              const label = describeToolUse(block.name, block.input);
+              if (label) emit({ kind: 'step', label });
+            }
           }
         }
-      }
-    } else if (message.type === 'user') {
-      log = appendLog(log, extractToolResultText(message.message?.content));
-    } else if (message.type === 'system' && message.subtype === 'local_command_output') {
-      if (typeof message.content === 'string') log = appendLog(log, message.content);
-    } else if (message.type === 'result') {
-      if (message.subtype === 'success') {
-        if (typeof message.result === 'string' && message.result.length > 0) {
-          finalText = message.result;
-          log = appendLog(log, message.result);
+      } else if (message.type === 'user') {
+        log = appendLog(log, extractToolResultText(message.message?.content));
+      } else if (message.type === 'system' && message.subtype === 'local_command_output') {
+        if (typeof message.content === 'string') log = appendLog(log, message.content);
+      } else if (message.type === 'result') {
+        if (message.subtype === 'success') {
+          if (typeof message.result === 'string' && message.result.length > 0) {
+            finalText = message.result;
+            log = appendLog(log, message.result);
+          }
+        } else {
+          throw {
+            step: 'build',
+            message: `Agent ended without success (${message.subtype}).`,
+            log,
+          } as BuilderError;
         }
-      } else {
-        throw {
-          step: 'build',
-          message: `Agent ended without success (${message.subtype}).`,
-          log,
-        } as BuilderError;
       }
     }
+  } catch (e) {
+    if (isBuilderError(e)) throw e;
+    throw { step: 'build', message: errMessage(e), log } as BuilderError;
   }
 
   return { finalText, log };

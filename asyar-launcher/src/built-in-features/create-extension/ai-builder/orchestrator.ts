@@ -193,7 +193,14 @@ export async function startBuild(
   let needsClaude = chosen?.needsClaudeRuntime ?? true;
 
   if (!chosen) {
-    if (credStatus.providers['anthropic'] === 'configured' && !selectedProviderId) {
+    const hasEnabledProviders = Boolean(
+      aiSettings?.providers && Object.values(aiSettings.providers).some((p) => p?.enabled),
+    );
+    if (
+      !hasEnabledProviders &&
+      !selectedProviderId &&
+      credStatus.providers['anthropic'] === 'configured'
+    ) {
       providerId = 'anthropic';
       needsClaude = true;
     } else {

@@ -210,7 +210,6 @@ pub struct ResolvedBuilderProvider {
     pub api_key: Option<zeroize::Zeroizing<String>>,
     pub model: Option<String>,
     pub base_url: Option<String>,
-    pub open_ai_api_mode: Option<String>,
     pub cli_path: Option<PathBuf>,
     pub codex_home: Option<PathBuf>,
 }
@@ -267,6 +266,14 @@ pub async fn spawn_build(
         .env("ASYAR_BUILDER_ENGINE", &provider.engine)
         .env("ASYAR_BUILDER_MODE", &provider.mode);
 
+    // Clear any inherited builder env vars before applying this build's provider config.
+    cmd.env_remove("ASYAR_BUILDER_MODEL")
+        .env_remove("ASYAR_BUILDER_BASE_URL")
+        .env_remove("ASYAR_BUILDER_CLI_PATH")
+        .env_remove("ASYAR_BUILDER_API_KEY")
+        .env_remove("ANTHROPIC_API_KEY")
+        .env_remove("CLAUDE_CODE_EXECUTABLE_PATH");
+
     if let Some(ref model) = provider.model {
         if !model.trim().is_empty() {
             cmd.env("ASYAR_BUILDER_MODEL", model.trim());
@@ -277,11 +284,6 @@ pub async fn spawn_build(
             cmd.env("ASYAR_BUILDER_BASE_URL", base_url.trim());
         }
     }
-    if let Some(ref api_mode) = provider.open_ai_api_mode {
-        if !api_mode.trim().is_empty() {
-            cmd.env("ASYAR_BUILDER_OPENAI_API_MODE", api_mode.trim());
-        }
-    }
     if let Some(ref cli_path) = provider.cli_path {
         cmd.env("ASYAR_BUILDER_CLI_PATH", cli_path);
     }
@@ -289,13 +291,12 @@ pub async fn spawn_build(
         cmd.env("CODEX_HOME", codex_home);
     }
 
-    if provider.mode == "cli" {
-        // Ensure CLI subscription mode doesn't accidentally pick up a stale API key from the environment.
-        cmd.env_remove("ANTHROPIC_API_KEY");
-    } else if let Some(ref api_key) = provider.api_key {
-        cmd.env("ASYAR_BUILDER_API_KEY", api_key.as_str());
-        if provider.engine == "anthropic" {
-            cmd.env("ANTHROPIC_API_KEY", api_key.as_str());
+    if provider.mode != "cli" {
+        if let Some(ref api_key) = provider.api_key {
+            cmd.env("ASYAR_BUILDER_API_KEY", api_key.as_str());
+            if provider.engine == "anthropic" {
+                cmd.env("ANTHROPIC_API_KEY", api_key.as_str());
+            }
         }
     }
 

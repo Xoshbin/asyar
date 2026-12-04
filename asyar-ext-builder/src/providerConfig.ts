@@ -8,7 +8,6 @@ export interface BuilderProviderConfig {
   apiKey?: string;
   model?: string;
   baseUrl?: string;
-  openAiApiMode?: 'responses' | 'chat-completions';
   cliPath?: string;
 }
 
@@ -40,11 +39,6 @@ export function readProviderConfigFromEnv(
 
   const model = env.ASYAR_BUILDER_MODEL?.trim() || undefined;
   const baseUrl = env.ASYAR_BUILDER_BASE_URL?.trim() || undefined;
-  const rawOpenAiMode = env.ASYAR_BUILDER_OPENAI_API_MODE?.trim();
-  const openAiApiMode =
-    rawOpenAiMode === 'responses' || rawOpenAiMode === 'chat-completions'
-      ? rawOpenAiMode
-      : undefined;
   const cliPath = env.ASYAR_BUILDER_CLI_PATH?.trim() || undefined;
 
   return {
@@ -53,7 +47,6 @@ export function readProviderConfigFromEnv(
     apiKey,
     model,
     baseUrl,
-    openAiApiMode,
     cliPath,
   };
 }
@@ -61,6 +54,9 @@ export function readProviderConfigFromEnv(
 /** Validates required credentials or CLI paths for the selected provider mode. */
 export function validateProviderConfig(cfg: BuilderProviderConfig): string | null {
   if (cfg.mode === 'cli') {
+    if (cfg.engine !== 'anthropic' && cfg.engine !== 'openai' && cfg.engine !== 'google') {
+      return `CLI mode is not supported for ${cfg.engine}`;
+    }
     if (cfg.engine === 'openai' || cfg.engine === 'google') {
       if (!cfg.cliPath || cfg.cliPath.trim().length === 0) {
         return `CLI binary path is missing for ${cfg.engine} CLI mode`;

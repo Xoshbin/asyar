@@ -47,15 +47,22 @@ function walkFiles(dir: string, out: string[] = [], maxFiles = 500): string[] {
 function globToRegex(pattern: string): RegExp {
   const escaped = pattern
     .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*/g, '.*')
+    .replace(/\*\*\//g, '\0GLOBSTAR_SLASH\0')
+    .replace(/\*\*/g, '\0GLOBSTAR\0')
     .replace(/\*/g, '[^/]*')
-    .replace(/\?/g, '.');
+    .replace(/\?/g, '.')
+    .replace(/\0GLOBSTAR_SLASH\0/g, '(?:.*/)?')
+    .replace(/\0GLOBSTAR\0/g, '.*');
   return new RegExp(`^${escaped}$`);
+}
+
+function asciiLower(s: string): string {
+  return s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
 }
 
 /** Strips HTML tags, scripts, and styles into plain text without regex tag filters. */
 export function stripHtmlToText(html: string): string {
-  const lower = html.toLowerCase();
+  const lower = asciiLower(html);
   const out: string[] = [];
   let i = 0;
 
@@ -70,9 +77,18 @@ export function stripHtmlToText(html: string): string {
 
       if (blockTag && /[\s>/]/.test(lower[i + blockTag.length + 1] ?? '>')) {
         const closeMarker = `</${blockTag}`;
-        const closeStart = lower.indexOf(closeMarker, i + blockTag.length + 1);
-        if (closeStart === -1) break;
-        const closeEnd = html.indexOf('>', closeStart + closeMarker.length);
+        let searchFrom = i + blockTag.length + 1;
+        let closeEnd = -1;
+        while (searchFrom < lower.length) {
+          const closeStart = lower.indexOf(closeMarker, searchFrom);
+          if (closeStart === -1) break;
+          const afterMarker = lower[closeStart + closeMarker.length] ?? '';
+          if (afterMarker === '>' || /\s/.test(afterMarker)) {
+            closeEnd = html.indexOf('>', closeStart + closeMarker.length);
+            break;
+          }
+          searchFrom = closeStart + closeMarker.length;
+        }
         i = closeEnd === -1 ? html.length : closeEnd + 1;
         out.push(' ');
         continue;
@@ -136,11 +152,14 @@ export async function executeWorkspaceTool(
         );
         const oldStr = String(rawArgs.old_string ?? '');
         const newStr = String(rawArgs.new_string ?? '');
+        if (!oldStr) {
+          return 'Error: old_string cannot be empty';
+        }
         const current = readFileSync(filePath, 'utf8');
         if (!current.includes(oldStr)) {
           return `Error: old_string not found in ${filePath}`;
         }
-        const updated = current.replace(oldStr, newStr);
+        const updated = current.replace(oldStr, () => newStr);
         writeFileSync(filePath, updated, 'utf8');
         return `Edited ${filePath}`;
       }
@@ -221,6 +240,7 @@ export async function executeWorkspaceTool(
         }
         const res = await fetch(url, {
           headers: { 'User-Agent': 'Asyar-Extension-Builder/1.0' },
+          signal: AbortSignal.timeout(30_000),
         });
         const text = await res.text();
         const cleaned = text.trimStart().startsWith('<') ? stripHtmlToText(text) : text;

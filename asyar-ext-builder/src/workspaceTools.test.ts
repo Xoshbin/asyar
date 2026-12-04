@@ -61,6 +61,23 @@ describe('executeWorkspaceTool', () => {
 
     const readRes = await executeWorkspaceTool('Read', { file_path: targetFile }, ctx);
     expect(readRes).toContain('const x = 2;');
+
+    const emptyOld = await executeWorkspaceTool(
+      'Edit',
+      { file_path: targetFile, old_string: '', new_string: 'bad' },
+      ctx,
+    );
+    expect(emptyOld).toContain('cannot be empty');
+
+    await executeWorkspaceTool(
+      'Edit',
+      { file_path: targetFile, old_string: 'const x = 2;', new_string: "const s = '$& $1 $$';" },
+      ctx,
+    );
+    expect(readFileSync(targetFile, 'utf8')).toBe("const s = '$& $1 $$';\n");
+
+    const globRes = await executeWorkspaceTool('Glob', { pattern: '**/*.ts' }, ctx);
+    expect(globRes).toContain('com.a.b/src/index.ts');
   });
 
   it('blocks Bash commands that fail isAllowedBashCommand', async () => {
@@ -89,9 +106,9 @@ describe('executeWorkspaceTool', () => {
 });
 
 describe('stripHtmlToText', () => {
-  it('removes script/style blocks including spaced end tags and html tags', () => {
+  it('removes script/style blocks including spaced end tags, unicode offsets, and fake end tags in strings', () => {
     const html =
-      '<div>Hello <script>alert(1)</script > <style type="text/css">body{}</style\n> <b>World</b></div>';
-    expect(stripHtmlToText(html)).toBe('Hello World');
+      '<p>İ</p><div>Hello <script>const s = "</scripture>"; alert(1)</script > <style type="text/css">body{}</style\n> <b>World</b></div>';
+    expect(stripHtmlToText(html)).toBe('İ Hello World');
   });
 });

@@ -29,6 +29,8 @@ export function resolveApiBaseUrl(cfg: BuilderProviderConfig): string {
       return 'http://localhost:11434/v1';
     case 'google':
       return 'https://generativelanguage.googleapis.com/v1beta';
+    case 'custom':
+      throw new Error('Base URL is required for the custom provider');
     case 'openai':
     default:
       return 'https://api.openai.com/v1';
@@ -46,6 +48,8 @@ export function resolveDefaultModel(cfg: BuilderProviderConfig): string {
       return 'anthropic/claude-sonnet-4';
     case 'ollama':
       return 'llama3.2';
+    case 'custom':
+      throw new Error('Model is required for the custom provider');
     case 'openai':
     default:
       return 'gpt-4.1';

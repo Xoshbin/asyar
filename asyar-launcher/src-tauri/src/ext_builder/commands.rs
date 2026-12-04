@@ -139,7 +139,6 @@ pub async fn ext_builder_start(
         api_key,
         model: config.last_model_id,
         base_url: config.base_url,
-        open_ai_api_mode: config.open_ai_api_mode,
         cli_path,
         codex_home,
     };
