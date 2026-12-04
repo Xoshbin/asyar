@@ -304,12 +304,16 @@ export function registerPublish(program: Command) {
 
       // 6c. README ships inside the package, with relative links pinned to
       // this release tag so they work on asyar.org and in the launcher.
-      const packagedReadme = readPackagedReadme(cwd, {
-        owner,
-        repo,
-        ref: releaseTag,
-        subpath: useMonorepoLayout ? gitRepo?.subdir || undefined : undefined,
-      });
+      const packagedReadme = readPackagedReadme(
+        cwd,
+        {
+          owner,
+          repo,
+          ref: releaseTag,
+          subpath: useMonorepoLayout ? gitRepo?.subdir || undefined : undefined,
+        },
+        useMonorepoLayout ? gitRepo?.repoRoot : undefined,
+      );
 
       // 7. Package
       const pkgSpinner = ora('Packaging extension...').start();

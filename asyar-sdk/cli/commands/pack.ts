@@ -95,7 +95,7 @@ export function registerPack(program: Command) {
       const readmeTarget = origin
         ? { ...origin, ref, subpath: gitRepo?.subdir || undefined }
         : null;
-      const packagedReadme = readPackagedReadme(cwd, readmeTarget);
+      const packagedReadme = readPackagedReadme(cwd, readmeTarget, gitRepo?.repoRoot);
 
       const pkgSpinner = ora('Packaging extension...').start();
       const { zipPath, sizeBytes } = packageExtension(

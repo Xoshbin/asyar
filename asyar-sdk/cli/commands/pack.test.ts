@@ -242,6 +242,33 @@ describe('asyar pack', () => {
     );
   });
 
+  it('validates root-relative README images against the monorepo root', async () => {
+    const monorepoRoot = tempDir();
+    execFileSync('git', ['init', '-q'], { cwd: monorepoRoot });
+    execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:acme/asyar-extensions.git'], {
+      cwd: monorepoRoot,
+    });
+
+    const extDir = path.join(monorepoRoot, 'extensions', 'pack-fixture');
+    fs.cpSync(cwd, extDir, { recursive: true, preserveTimestamps: true });
+    fs.writeFileSync(path.join(extDir, 'README.md'), '![banner](/docs/banner.png)\n');
+    cwdSpy.mockReturnValue(extDir);
+
+    // Fails when /docs/banner.png only exists inside extDir, not at monorepoRoot.
+    fs.mkdirSync(path.join(extDir, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(extDir, 'docs', 'banner.png'), 'png');
+    await expect(pack()).rejects.toThrow('process.exit(1)');
+
+    // Passes once /docs/banner.png exists at monorepoRoot.
+    fs.mkdirSync(path.join(monorepoRoot, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(monorepoRoot, 'docs', 'banner.png'), 'png');
+    await pack();
+
+    expect(readEntry(path.join(extDir, `${ID}-${VERSION}.asyar`), 'README.md')).toBe(
+      `![banner](https://raw.githubusercontent.com/acme/asyar-extensions/${ID}@v${VERSION}/docs/banner.png)\n`,
+    );
+  });
+
   it('keeps README links as written when there is no GitHub origin', async () => {
     write('README.md', '![shot](docs/shot.png)\n');
     write('docs/shot.png', 'png');

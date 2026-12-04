@@ -20,8 +20,10 @@ export interface ReadmeLinkTarget {
 
 export interface ReadmeRewriteResult {
   markdown: string;
-  /** Repo-relative paths of the images that were rewritten, de-duplicated. */
+  /** Extension-relative paths of the images that were rewritten, de-duplicated. */
   relativeImages: string[];
+  /** Repo-root-relative paths of images (when `subpath` is set), de-duplicated. */
+  rootRelativeImages: string[];
 }
 
 type LinkKind = 'image' | 'link';
@@ -51,6 +53,7 @@ export function rewriteReadmeLinks(
   const base = `${target.owner}/${target.repo}`;
   const subpathPrefix = target.subpath ? target.subpath.replace(/^\/+|\/+$/g, '') + '/' : '';
   const relativeImages: string[] = [];
+  const rootRelativeImages: string[] = [];
 
   /** Absolute URL for a repo-relative target, or null to leave it as is. */
   const resolve = (raw: string, kind: LinkKind): string | null => {
@@ -66,7 +69,13 @@ export function rewriteReadmeLinks(
     // `../` leaves the extension directory; there is nothing reliable to point at.
     if (!repoPath || repoPath.startsWith('../')) return null;
 
-    if (kind === 'image' && !relativeImages.includes(repoPath)) relativeImages.push(repoPath);
+    if (kind === 'image') {
+      if (isRepoRootRelative && subpathPrefix) {
+        if (!rootRelativeImages.includes(repoPath)) rootRelativeImages.push(repoPath);
+      } else if (!relativeImages.includes(repoPath)) {
+        relativeImages.push(repoPath);
+      }
+    }
     const host =
       kind === 'image'
         ? `https://raw.githubusercontent.com/${base}/${target.ref}`
@@ -107,7 +116,7 @@ export function rewriteReadmeLinks(
     );
 
   text = text.replace(/\u0000(\d+)\u0000/g, (_, index: string) => parked[Number(index)]);
-  return { markdown: text, relativeImages };
+  return { markdown: text, relativeImages, rootRelativeImages };
 }
 
 /** The repo-relative paths that do not exist under `cwd`. */

@@ -91,16 +91,23 @@ describe('rewriteReadmeLinks', () => {
   });
 
   it('keeps repository-root links at the repo root in a monorepo', () => {
-    const { markdown } = rewriteReadmeLinks('[license](/LICENSE) [guide](GUIDE.md)', {
-      owner: 'acme',
-      repo: 'asyar-extensions',
-      ref: 'com.acme.timer@v1.2.0',
-      subpath: 'extensions/timer',
-    });
+    const { markdown, relativeImages, rootRelativeImages } = rewriteReadmeLinks(
+      '[license](/LICENSE) [guide](GUIDE.md) ![root](/docs/banner.png) ![local](docs/shot.png)',
+      {
+        owner: 'acme',
+        repo: 'asyar-extensions',
+        ref: 'com.acme.timer@v1.2.0',
+        subpath: 'extensions/timer',
+      },
+    );
     expect(markdown).toBe(
       '[license](https://github.com/acme/asyar-extensions/blob/com.acme.timer@v1.2.0/LICENSE) ' +
-        '[guide](https://github.com/acme/asyar-extensions/blob/com.acme.timer@v1.2.0/extensions/timer/GUIDE.md)',
+        '[guide](https://github.com/acme/asyar-extensions/blob/com.acme.timer@v1.2.0/extensions/timer/GUIDE.md) ' +
+        '![root](https://raw.githubusercontent.com/acme/asyar-extensions/com.acme.timer@v1.2.0/docs/banner.png) ' +
+        '![local](https://raw.githubusercontent.com/acme/asyar-extensions/com.acme.timer@v1.2.0/extensions/timer/docs/shot.png)',
     );
+    expect(relativeImages).toEqual(['docs/shot.png']);
+    expect(rootRelativeImages).toEqual(['docs/banner.png']);
   });
 });
 
