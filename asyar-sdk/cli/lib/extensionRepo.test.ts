@@ -5,6 +5,7 @@ import * as os from 'os';
 import { execSync } from 'child_process';
 import {
   isOwnGitRoot,
+  resolveExtensionGitRepo,
   findEnclosingParentOrigin,
   ensureInitialCommit,
   ensureExtensionGitignore,
@@ -65,6 +66,40 @@ describe('isOwnGitRoot', () => {
     fs.mkdirSync(child);
     git(child, 'init', '-b', 'main');
     expect(isOwnGitRoot(child)).toBe(true);
+  });
+});
+
+describe('resolveExtensionGitRepo', () => {
+  it('returns null outside any git repo', () => {
+    expect(resolveExtensionGitRepo(tmpRoot)).toBeNull();
+  });
+
+  it('returns isMonorepo=false at the repo root', () => {
+    git(tmpRoot, 'init', '-b', 'main');
+    expect(resolveExtensionGitRepo(tmpRoot)).toEqual({
+      repoRoot: fs.realpathSync(tmpRoot),
+      subdir: '',
+      isMonorepo: false,
+    });
+  });
+
+  it('returns isMonorepo=true and posix subdir for an unignored monorepo subdirectory', () => {
+    git(tmpRoot, 'init', '-b', 'main');
+    const sub = path.join(tmpRoot, 'extensions', 'browser');
+    fs.mkdirSync(sub, { recursive: true });
+    expect(resolveExtensionGitRepo(sub)).toEqual({
+      repoRoot: fs.realpathSync(tmpRoot),
+      subdir: 'extensions/browser',
+      isMonorepo: true,
+    });
+  });
+
+  it('returns null when the subdirectory is gitignored by the enclosing repo', () => {
+    git(tmpRoot, 'init', '-b', 'main');
+    fs.writeFileSync(path.join(tmpRoot, '.gitignore'), 'extensions/*\n');
+    const sub = path.join(tmpRoot, 'extensions', 'browser');
+    fs.mkdirSync(sub, { recursive: true });
+    expect(resolveExtensionGitRepo(sub)).toBeNull();
   });
 });
 
