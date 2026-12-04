@@ -60,6 +60,7 @@ export function rewriteReadmeLinks(
     const suffixAt = raw.search(/[?#]/);
     const suffix = suffixAt === -1 ? '' : raw.slice(suffixAt);
     let repoPath = safeDecode(suffixAt === -1 ? raw : raw.slice(0, suffixAt));
+    const isRepoRootRelative = repoPath.startsWith('/');
     while (repoPath.startsWith('./')) repoPath = repoPath.slice(2);
     repoPath = repoPath.replace(/^\/+/, '');
     // `../` leaves the extension directory; there is nothing reliable to point at.
@@ -70,7 +71,8 @@ export function rewriteReadmeLinks(
       kind === 'image'
         ? `https://raw.githubusercontent.com/${base}/${target.ref}`
         : `https://github.com/${base}/blob/${target.ref}`;
-    return `${host}/${encodeURI(subpathPrefix + repoPath)}${suffix}`;
+    const fullPath = isRepoRootRelative ? repoPath : subpathPrefix + repoPath;
+    return `${host}/${encodeURI(fullPath)}${suffix}`;
   };
 
   // Park code behind placeholders so examples in it are never rewritten.

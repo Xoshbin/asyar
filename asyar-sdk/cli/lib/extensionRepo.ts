@@ -75,7 +75,11 @@ export function resolveExtensionGitRepo(cwd: string): ExtensionGitRepo | null {
   try {
     execSync('git check-ignore --quiet .', { cwd, stdio: 'pipe' });
     return null;
-  } catch {
+  } catch (err: unknown) {
+    const status = (err as { status?: number } | null)?.status;
+    if (status !== 1) {
+      return null;
+    }
     // Exit status 1 means not ignored — proceed as a monorepo subdirectory.
   }
 

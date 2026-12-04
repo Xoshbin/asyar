@@ -89,6 +89,19 @@ describe('rewriteReadmeLinks', () => {
         '[doc](https://github.com/acme/asyar-extensions/blob/com.acme.timer@v1.2.0/extensions/timer/GUIDE.md)',
     );
   });
+
+  it('keeps repository-root links at the repo root in a monorepo', () => {
+    const { markdown } = rewriteReadmeLinks('[license](/LICENSE) [guide](GUIDE.md)', {
+      owner: 'acme',
+      repo: 'asyar-extensions',
+      ref: 'com.acme.timer@v1.2.0',
+      subpath: 'extensions/timer',
+    });
+    expect(markdown).toBe(
+      '[license](https://github.com/acme/asyar-extensions/blob/com.acme.timer@v1.2.0/LICENSE) ' +
+        '[guide](https://github.com/acme/asyar-extensions/blob/com.acme.timer@v1.2.0/extensions/timer/GUIDE.md)',
+    );
+  });
 });
 
 describe('findMissingFiles', () => {

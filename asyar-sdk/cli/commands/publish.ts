@@ -15,7 +15,11 @@ import {
   ensureInitialCommit,
   findEnclosingParentOrigin,
 } from '../lib/extensionRepo';
-import { checkPublishGitState, checkReleaseTagMatchesHead } from '../lib/publishGitGuard';
+import {
+  readOriginRepo,
+  checkPublishGitState,
+  checkReleaseTagMatchesHead,
+} from '../lib/publishGitGuard';
 import { prepareExtensionForPackaging, readPackagedReadme } from '../lib/packaging';
 
 export function registerPublish(program: Command) {
@@ -69,7 +73,7 @@ export function registerPublish(program: Command) {
 
       let repoUrl: string;
 
-      const gitRepo = resolveExtensionGitRepo(cwd);
+      let gitRepo = resolveExtensionGitRepo(cwd);
 
       if (opts.repo) {
         // Explicit --repo flag — validate it's a GitHub URL, store it, use it
@@ -240,6 +244,10 @@ export function registerPublish(program: Command) {
         }
       }
 
+      // Refresh repository metadata in case auto-create initialized a new
+      // standalone git repo inside `cwd`.
+      gitRepo = resolveExtensionGitRepo(cwd);
+
       // At this point repoUrl is guaranteed to be set
       const repoMatch = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
       if (!repoMatch) {
@@ -267,8 +275,15 @@ export function registerPublish(program: Command) {
         console.log(chalk.green('✓') + ` Commit ${targetSha.slice(0, 7)} is pushed`);
       }
 
+      const owningOrigin = gitRepo ? readOriginRepo(gitRepo.repoRoot) : null;
+      const targetMatchesLocalRepo =
+        Boolean(owningOrigin) &&
+        owningOrigin!.owner.toLowerCase() === owner.toLowerCase() &&
+        owningOrigin!.repo.toLowerCase() === repo.toLowerCase();
+      const useMonorepoLayout = Boolean(gitRepo?.isMonorepo && targetMatchesLocalRepo);
+
       // 6. Check version not already released
-      const releaseTag = gitRepo?.isMonorepo
+      const releaseTag = useMonorepoLayout
         ? `${manifest.id}@v${manifest.version}`
         : `v${manifest.version}`;
       const existingRelease = await github.getRelease(owner, repo, releaseTag);
@@ -293,7 +308,7 @@ export function registerPublish(program: Command) {
         owner,
         repo,
         ref: releaseTag,
-        subpath: gitRepo?.subdir || undefined,
+        subpath: useMonorepoLayout ? gitRepo?.subdir || undefined : undefined,
       });
 
       // 7. Package
