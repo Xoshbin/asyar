@@ -38,6 +38,51 @@ export function isOwnGitRoot(cwd: string): boolean {
   }
 }
 
+export interface ExtensionGitRepo {
+  /** Absolute realpath to the git repository root. */
+  repoRoot: string;
+  /** POSIX-style relative path from `repoRoot` to `cwd`, or `''` when at root. */
+  subdir: string;
+  /** True when `cwd` is a subdirectory of a monorepo rather than the repo root. */
+  isMonorepo: boolean;
+}
+
+/**
+ * Resolves the git repository that owns `cwd`, supporting both standalone
+ * 1-repo extensions (`isMonorepo: false`) and extensions inside a monorepo
+ * (`isMonorepo: true`, `subdir: 'extensions/foo'`).
+ *
+ * Returns `null` if `cwd` is not inside a git repo, or if `cwd` is
+ * gitignored by the enclosing repo (e.g. a dev extension inside the launcher's
+ * `extensions/` folder).
+ */
+export function resolveExtensionGitRepo(cwd: string): ExtensionGitRepo | null {
+  let toplevel: string;
+  try {
+    toplevel = execSync('git rev-parse --show-toplevel', { cwd, stdio: 'pipe' }).toString().trim();
+  } catch {
+    return null;
+  }
+
+  const repoRoot = realResolve(toplevel);
+  const resolvedCwd = realResolve(cwd);
+  if (repoRoot === resolvedCwd) {
+    return { repoRoot, subdir: '', isMonorepo: false };
+  }
+
+  // If the enclosing repo ignores `cwd` (like Asyar-Project/extensions/*),
+  // it does not own this extension.
+  try {
+    execSync('git check-ignore --quiet .', { cwd, stdio: 'pipe' });
+    return null;
+  } catch {
+    // Exit status 1 means not ignored — proceed as a monorepo subdirectory.
+  }
+
+  const subdir = path.relative(repoRoot, resolvedCwd).split(path.sep).join('/');
+  return { repoRoot, subdir, isMonorepo: subdir.length > 0 };
+}
+
 /**
  * Find the origin URL of the FIRST enclosing parent git repo above
  * `cwd`. If `cwd` is itself a git root, we start walking from its

@@ -150,6 +150,33 @@ describe('checkPublishGitState', () => {
       'unverifiable',
     );
   });
+
+  it('supports a monorepo subdirectory and scopes dirty checks to that subdirectory', () => {
+    git(bare, 'init', '--bare', '-b', 'main');
+    git(work, 'init', '-b', 'main');
+    git(work, 'config', `url.${bare}.insteadOf`, GITHUB_URL);
+    git(work, 'remote', 'add', 'origin', GITHUB_URL);
+    write('.gitignore', 'dist/\n');
+    write('extensions/timer/manifest.json', '{"id":"com.acme.timer","version":"1.0.0"}\n');
+    write('extensions/other/manifest.json', '{"id":"com.acme.other","version":"1.0.0"}\n');
+    commitAll('Initial monorepo');
+    git(work, 'push', '-u', 'origin', 'main');
+
+    const timerDir = path.join(work, 'extensions', 'timer');
+
+    // Uncommitted change in a sibling extension does NOT block timer
+    write('extensions/other/README.md', '# Dirty sibling\n');
+    expect(checkPublishGitState(timerDir, REPO)).toEqual({
+      status: 'ok',
+      headSha: git(work, 'rev-parse', 'HEAD'),
+    });
+
+    // Uncommitted change inside timer DOES block timer
+    write('extensions/timer/README.md', '# Dirty timer\n');
+    const blocked = checkPublishGitState(timerDir, REPO);
+    expect(blocked.status).toBe('blocked');
+    expect(blocked.status === 'blocked' && blocked.reason).toContain('extensions/timer/README.md');
+  });
 });
 
 describe('checkReleaseTagMatchesHead', () => {

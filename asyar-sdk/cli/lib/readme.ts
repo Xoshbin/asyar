@@ -14,6 +14,8 @@ export interface ReadmeLinkTarget {
   repo: string;
   /** The release tag, so every link shows the files of this version. */
   ref: string;
+  /** Optional monorepo subdirectory (e.g. `extensions/browser`). */
+  subpath?: string;
 }
 
 export interface ReadmeRewriteResult {
@@ -47,6 +49,7 @@ export function rewriteReadmeLinks(
   target: ReadmeLinkTarget,
 ): ReadmeRewriteResult {
   const base = `${target.owner}/${target.repo}`;
+  const subpathPrefix = target.subpath ? target.subpath.replace(/^\/+|\/+$/g, '') + '/' : '';
   const relativeImages: string[] = [];
 
   /** Absolute URL for a repo-relative target, or null to leave it as is. */
@@ -59,7 +62,7 @@ export function rewriteReadmeLinks(
     let repoPath = safeDecode(suffixAt === -1 ? raw : raw.slice(0, suffixAt));
     while (repoPath.startsWith('./')) repoPath = repoPath.slice(2);
     repoPath = repoPath.replace(/^\/+/, '');
-    // `../` leaves the repo; there is nothing on GitHub to point at.
+    // `../` leaves the extension directory; there is nothing reliable to point at.
     if (!repoPath || repoPath.startsWith('../')) return null;
 
     if (kind === 'image' && !relativeImages.includes(repoPath)) relativeImages.push(repoPath);
@@ -67,7 +70,7 @@ export function rewriteReadmeLinks(
       kind === 'image'
         ? `https://raw.githubusercontent.com/${base}/${target.ref}`
         : `https://github.com/${base}/blob/${target.ref}`;
-    return `${host}/${encodeURI(repoPath)}${suffix}`;
+    return `${host}/${encodeURI(subpathPrefix + repoPath)}${suffix}`;
   };
 
   // Park code behind placeholders so examples in it are never rewritten.
