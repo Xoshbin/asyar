@@ -1,6 +1,8 @@
 # Clipboard History
 
 > Browse, filter, favorite, and paste past copies.
+>
+> Clipboard History is provided by the **Clipboard History** (`org.asyar.clipboard-history`) extension. Install it from **Store** inside Asyar to enable clipboard history capture and the commands below.
 
 ![Clipboard list with type filter](../../images/feature-clipboard-hero.png)
 _Figure: the clipboard list with the type filter visible._

@@ -282,4 +282,8 @@ export class AiServiceProxy extends BaseServiceProxy implements IAiService {
     }
     return provider.listModels(config, signal);
   }
+
+  async openChat(prompt: string): Promise<void> {
+    await this.broker.invoke<void>('ai:openChat', { prompt });
+  }
 }

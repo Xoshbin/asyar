@@ -20,6 +20,7 @@ import {
   type ReadClipboard,
 } from 'tauri-plugin-clipboard-x-api';
 import { platform } from '@tauri-apps/plugin-os';
+import { readFile } from '@tauri-apps/plugin-fs';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { clipboardAdoptImage, clipboardForgetImage } from '../../lib/ipc/clipboardCacheCommands';
 import * as commands from '../../lib/ipc/commands';
@@ -40,9 +41,16 @@ import { searchService } from '../search/SearchService';
 import {
   ClipboardItemType,
   stripRtf,
+  type ClipboardCursor,
+  type ClipboardFilter,
   type ClipboardHistoryItem,
+  type ClipboardInitialPage,
+  type ClipboardMergePasteResult,
+  type ClipboardOlderPage,
+  type ClipboardSearchResult,
   type IClipboardHistoryService,
   type ClipboardSourceApp,
+  type SourceAppSummary,
 } from 'asyar-sdk/contracts';
 
 /**
@@ -538,27 +546,35 @@ export class ClipboardHistoryService implements IClipboardHistoryService {
   }
 
   /**
+   * macOS silently drops synthetic Cmd+V unless Accessibility is granted.
+   * Check first before touching the clipboard or hiding the window.
+   */
+  private async ensureAccessibilityForPaste(customMessage?: string): Promise<boolean> {
+    if (await commands.checkAccessibilityPermission()) {
+      return true;
+    }
+    await commands.openAccessibilityPreferences();
+    void feedbackService.report({
+      source: 'frontend',
+      kind: 'manual',
+      severity: 'warning',
+      retryable: false,
+      context: {
+        message:
+          customMessage ??
+          'Asyar needs macOS Accessibility permission to paste. Enable Asyar under ' +
+            'System Settings → Privacy & Security → Accessibility, then try again.',
+      },
+    });
+    return false;
+  }
+
+  /**
    * Write item back to clipboard and simulate paste
    */
   public async pasteItem(item: ClipboardHistoryItem): Promise<void> {
     try {
-      // macOS silently drops the synthetic Cmd+V unless Accessibility is granted.
-      // Check first, before touching the clipboard: writing then failing to paste
-      // would otherwise re-add the content as a duplicate history entry, and the
-      // window would already be hidden so the user would never see the failure.
-      if (!(await commands.checkAccessibilityPermission())) {
-        await commands.openAccessibilityPreferences();
-        void feedbackService.report({
-          source: 'frontend',
-          kind: 'manual',
-          severity: 'warning',
-          retryable: false,
-          context: {
-            message:
-              'Asyar needs macOS Accessibility permission to paste. Enable Asyar under ' +
-              'System Settings → Privacy & Security → Accessibility, then try again.',
-          },
-        });
+      if (!(await this.ensureAccessibilityForPaste())) {
         return;
       }
 
@@ -721,7 +737,7 @@ export class ClipboardHistoryService implements IClipboardHistoryService {
     try {
       await clipboardHistoryStore.loadInitial(limit);
       const items = [...clipboardHistoryStore.favorites, ...clipboardHistoryStore.recent];
-      return items as unknown as ClipboardHistoryItem[];
+      return JSON.parse(JSON.stringify(items)) as ClipboardHistoryItem[];
     } catch (err) {
       void feedbackService.report({
         source: 'frontend',
@@ -816,6 +832,102 @@ export class ClipboardHistoryService implements IClipboardHistoryService {
       logService.error(`Failed to search clipboard history: ${err}`);
       return [];
     }
+  }
+
+  public async listInitial(limit = 100, filter?: ClipboardFilter): Promise<ClipboardInitialPage> {
+    await clipboardHistoryStore.loadInitial(limit, filter as commands.ClipboardFilter | undefined);
+    return JSON.parse(
+      JSON.stringify({
+        favorites: clipboardHistoryStore.favorites,
+        recent: clipboardHistoryStore.recent,
+        nextCursor: clipboardHistoryStore.nextOlderCursor,
+      }),
+    ) as ClipboardInitialPage;
+  }
+
+  public async listOlder(
+    cursor: ClipboardCursor,
+    limit = 200,
+    filter?: ClipboardFilter,
+  ): Promise<ClipboardOlderPage> {
+    const page = filter
+      ? await commands.clipboardListOlder(cursor, limit, filter as commands.ClipboardFilter)
+      : await commands.clipboardListOlder(cursor, limit);
+    return {
+      items: page.items as unknown as ClipboardHistoryItem[],
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  public async search(
+    query: string,
+    limit = 50,
+    filter?: ClipboardFilter,
+  ): Promise<ClipboardSearchResult> {
+    const res = filter
+      ? await commands.clipboardSearch(query, limit, filter as commands.ClipboardFilter)
+      : await commands.clipboardSearch(query, limit);
+    return {
+      items: res.items as unknown as ClipboardHistoryItem[],
+      indexState: res.indexState,
+    };
+  }
+
+  public async listSourceApps(): Promise<SourceAppSummary[]> {
+    const apps = await commands.clipboardListSourceApps();
+    return apps.map((app) => ({
+      name: app.name,
+      bundleId: app.bundleId ?? undefined,
+      count: app.count,
+    }));
+  }
+
+  public async getItem(id: string): Promise<ClipboardHistoryItem | null> {
+    const item = (await clipboardHistoryStore.fetchFullItem(id)) as
+      (ClipboardHistoryItem & { content?: string }) | null;
+    if (!item) return null;
+
+    if (
+      item.type === ClipboardItemType.Image &&
+      item.content &&
+      !item.content.startsWith('data:')
+    ) {
+      try {
+        const bytes = await readFile(item.content);
+        const binary = Array.from(bytes as Uint8Array, (b) => String.fromCharCode(b)).join('');
+        const mime = item.metadata?.mimeType || 'image/png';
+        return {
+          ...item,
+          imageDataUrl: `data:${mime};base64,${btoa(binary)}`,
+        };
+      } catch (err) {
+        logService.warn(`Failed to resolve image data URL for ${id}: ${err}`);
+      }
+    }
+    return item;
+  }
+
+  public async pasteMerged(ids: string[]): Promise<ClipboardMergePasteResult> {
+    if (ids.length < 2) {
+      return { pasted: false, skippedCount: 0 };
+    }
+    if (!(await this.ensureAccessibilityForPaste())) {
+      return { pasted: false, skippedCount: 0 };
+    }
+    const merged = await commands.clipboardGetMergedText(ids);
+    const text = merged?.text ?? '';
+    const skippedCount = merged?.skippedCount ?? 0;
+    if (!text.trim()) {
+      return { pasted: false, skippedCount };
+    }
+    await this.pasteItem({
+      id: 'merged-selection',
+      type: ClipboardItemType.Text,
+      content: text,
+      createdAt: Date.now(),
+      favorite: false,
+    });
+    return { pasted: true, skippedCount };
   }
 
   /**

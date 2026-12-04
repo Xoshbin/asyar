@@ -6,7 +6,6 @@
   import FileSearchTab from './FileSearchTab.svelte';
   import BrowsersTab from './BrowsersTab.svelte';
   import ScriptsTab from './ScriptsTab.svelte';
-  import ClipboardPrivacySection from '../../../components/settings/ClipboardPrivacySection.svelte';
   import SnippetsTextExpansionCard from '../../../components/settings/SnippetsTextExpansionCard.svelte';
   import ExtensionTable from './ExtensionTable.svelte';
   import ExtensionDrillView from './ExtensionDrillView.svelte';
@@ -34,7 +33,6 @@
   const PANELS: Record<string, Component<any>> = {
     'file-search': FileSearchTab,
     scripts: ScriptsTab,
-    'clipboard-history': ClipboardPrivacySection,
     snippets: SnippetsTextExpansionCard,
     agents: AiTab,
     browsers: BrowsersTab,
