@@ -34,6 +34,7 @@ import type { Namespace } from './ipc/namespaces';
 import type { BaseServiceProxy } from './services/BaseServiceProxy';
 
 import { LogServiceProxy } from './services/LogServiceProxy';
+import { ClipboardHistoryServiceProxy } from './services/ClipboardHistoryServiceProxy';
 import { StorageServiceProxy } from './services/StorageServiceProxy';
 import { NotesServiceProxy } from './services/NotesServiceProxy';
 import { CacheServiceProxy } from './services/CacheServiceProxy';
@@ -78,6 +79,7 @@ import { ExtensionContextCore } from './ExtensionContextCore';
 function buildWorkerProxyBag(): Partial<Record<Namespace, BaseServiceProxy>> {
   return {
     log: new LogServiceProxy(),
+    clipboard: new ClipboardHistoryServiceProxy(),
     storage: new StorageServiceProxy(),
     notes: new NotesServiceProxy(),
     cache: new CacheServiceProxy(),

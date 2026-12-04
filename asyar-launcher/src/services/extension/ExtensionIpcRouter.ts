@@ -94,6 +94,7 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   // ai
   'ai:complete': ['prompt', 'options'],
   'ai:streamChat': ['prompt', 'streamId', 'options'],
+  'ai:openChat': ['prompt'],
 
   // mcp
   'mcp:listServers': [],
@@ -110,6 +111,12 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'clipboard:writeToClipboard': ['item'],
   'clipboard:getRecentItems': ['limit'],
   'clipboard:searchHistory': ['query'],
+  'clipboard:listInitial': ['limit', 'filter'],
+  'clipboard:listOlder': ['cursor', 'limit', 'filter'],
+  'clipboard:search': ['query', 'limit', 'filter'],
+  'clipboard:listSourceApps': [],
+  'clipboard:getItem': ['id'],
+  'clipboard:pasteMerged': ['ids'],
   'clipboard:toggleItemFavorite': ['itemId'],
   'clipboard:deleteItem': ['itemId'],
   'clipboard:clearNonFavorites': [],
@@ -178,6 +185,7 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   // screen
   'screen:pickColor': [],
   'screen:captureText': [],
+  'screen:recognizeImageFile': ['path'],
 
   // process
   'process:list': ['query', 'sortBy'],
@@ -298,6 +306,7 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'actions:executeAction': ['actionId'],
   'actions:setContext': ['context', 'data'],
   'actions:registerActionHandler': ['actionId'],
+  'actions:openPrompt': ['options'],
 
   // application
   'application:getFrontmostApplication': [],
@@ -515,6 +524,19 @@ export class ExtensionIpcRouter {
 
     if (type === 'asyar:api:snippets:unregisterShortcodes') {
       await revokeShortcodes(extensionId);
+      return undefined;
+    }
+
+    if (type === 'asyar:api:snippets:openCreateForm') {
+      const { opts } = (payload ?? {}) as { opts?: { expansion?: string } };
+      const [{ snippetUiState }, { snippetViewState }, { viewManager }] = await Promise.all([
+        import('../../built-in-features/snippets/snippetUiState.svelte'),
+        import('../../built-in-features/snippets/snippetViewState.svelte'),
+        import('./viewManager.svelte'),
+      ]);
+      snippetUiState.prefillExpansion = opts?.expansion ?? null;
+      snippetViewState.startCreate();
+      viewManager.navigateToView('snippets/SnippetFormView', { searchable: false });
       return undefined;
     }
 

@@ -23,4 +23,8 @@ export class SnippetsServiceProxy extends BaseServiceProxy implements ISnippetsS
   async unregisterShortcodes(): Promise<void> {
     await this.invoke('snippets:unregisterShortcodes', {});
   }
+
+  async openCreateForm(opts?: { expansion?: string }): Promise<void> {
+    await this.invoke('snippets:openCreateForm', { opts: opts ?? {} });
+  }
 }
