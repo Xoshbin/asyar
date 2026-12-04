@@ -8,7 +8,8 @@ const EXPLICIT_VERSION_RE = /^\d+\.\d+\.\d+(-[0-9]+(\.[0-9]+)*)?$/;
 export function computeNextVersion(currentVersion, input) {
   if (VERSION_KEYWORDS.includes(input)) {
     if (input === 'beta') {
-      return currentVersion.includes('-')
+      const isNumericRelease = EXPLICIT_VERSION_RE.test(currentVersion);
+      return currentVersion.includes('-') && isNumericRelease
         ? semver.inc(currentVersion, 'prerelease')
         : semver.inc(currentVersion, 'prepatch');
     }

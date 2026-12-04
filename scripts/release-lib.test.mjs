@@ -14,6 +14,9 @@ test('beta from a stable version starts a numeric prerelease', () => {
 test('beta from an existing prerelease increments the prerelease number', () => {
   assert.equal(computeNextVersion('1.2.4-0', 'beta'), '1.2.4-1');
 });
+test('beta from a non-numeric prerelease jumps to a numeric prepatch (Windows/WiX)', () => {
+  assert.equal(computeNextVersion('0.1.3-beta.1', 'beta'), '0.1.4-0');
+});
 test('explicit numeric-prerelease version is accepted verbatim', () => {
   assert.equal(computeNextVersion('1.2.3', '2.0.0-1'), '2.0.0-1');
 });
