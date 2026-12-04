@@ -12,6 +12,9 @@ import {
   isAllowedBashCommand,
   claudeExecutablePath,
 } from './utils';
+import { readProviderConfigFromEnv, type BuilderProviderConfig } from './providerConfig';
+import { runApiAgent } from './apiBackend';
+import { runCliAgent } from './cliBackend';
 
 export type { BuilderError } from './utils';
 
@@ -25,6 +28,7 @@ export interface BuilderInput {
   authoringGuide: string; // contents of asyar-authoring.md
   askUser: (prompt: string, inputKind: 'text' | 'confirm' | 'secret') => Promise<string>;
   abortController?: AbortController;
+  provider?: BuilderProviderConfig;
 }
 
 export interface BuilderOutput {
@@ -166,107 +170,37 @@ export async function runBuilder(input: BuilderInput): Promise<BuilderOutput> {
   ensureBaseDir(input.baseDir);
 
   const before = snapshotDirs(input.baseDir);
-
-  // In-process custom tool the agent can call to ask the user a question.
-  const askUserTool = tool(
-    'ask_user',
-    'Ask the human operator a question and block until they answer. Use for choices, confirmations, or secrets (API keys).',
-    {
-      prompt: z.string().describe('The question to show the user.'),
-      inputKind: z
-        .enum(['text', 'confirm', 'secret'])
-        .describe('"secret" for API keys/tokens, "confirm" for yes/no, "text" otherwise.'),
-    },
-    async (args) => {
-      const answer = await input.askUser(args.prompt, args.inputKind);
-      return { content: [{ type: 'text' as const, text: answer }] };
-    },
-  );
-
-  const askServer = createSdkMcpServer({
-    name: 'asyar-builder',
-    version: '1.0.0',
-    tools: [askUserTool],
-  });
-
-  // Fully-qualified name an SDK-MCP tool is exposed under: mcp__<server>__<tool>.
-  const askToolName = 'mcp__asyar-builder__ask_user';
-
-  const options: Options = {
-    cwd: input.baseDir,
-    // acceptEdits auto-approves Write/Edit so the build stays autonomous, but
-    // does NOT auto-approve Bash — that still routes through canUseTool below.
-    permissionMode: 'acceptEdits',
-    systemPrompt: { type: 'preset', preset: 'claude_code', append: input.authoringGuide },
-    mcpServers: { 'asyar-builder': askServer },
-    // NOTE: `Bash` is deliberately NOT in allowedTools. Tools in allowedTools
-    // are auto-approved and skip canUseTool, so listing Bash here would defeat
-    // the command gate. Leaving it out makes every Bash call hit canUseTool.
-    allowedTools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebFetch', 'WebSearch', askToolName],
-    // Command gate: prompt-injection (e.g. from fetched API docs) must not be
-    // able to run arbitrary host commands. Bash is allowlist-gated; every other
-    // tool is permitted (Write/Edit are also covered by acceptEdits).
-    canUseTool: async (toolName, toolInput) => {
-      if (toolName === 'Bash') {
-        const command = typeof toolInput.command === 'string' ? toolInput.command : '';
-        if (isAllowedBashCommand(command)) {
-          return { behavior: 'allow', updatedInput: toolInput };
-        }
-        return {
-          behavior: 'deny',
-          message: 'Blocked by Asyar: only build commands (pnpm/npm/node) are permitted.',
-        };
-      }
-      return { behavior: 'allow', updatedInput: toolInput };
-    },
-    additionalDirectories: [input.capabilitySpecDir],
-    ...(input.abortController ? { abortController: input.abortController } : {}),
-    ...(claudeExecutablePath() !== undefined
-      ? { pathToClaudeCodeExecutable: claudeExecutablePath() }
-      : {}),
-  };
+  const provider = input.provider ?? readProviderConfigFromEnv();
 
   let log = '';
   let finalText = '';
 
   try {
-    const q = query({ prompt: buildInstructions(input), options });
-    for await (const message of q) {
-      if (message.type === 'assistant') {
-        const blocks = message.message.content;
-        if (Array.isArray(blocks)) {
-          for (const block of blocks) {
-            if (block.type === 'text' && typeof block.text === 'string') {
-              finalText = block.text; // last assistant text wins
-              log = appendLog(log, block.text);
-            } else if (block.type === 'tool_use') {
-              const label = describeToolUse(block.name, block.input);
-              if (label) emit({ kind: 'step', label });
-            }
-          }
-        }
-      } else if (message.type === 'user') {
-        // Tool results (e.g. Bash stdout/stderr) arrive as user messages whose
-        // content carries tool_result blocks. Capture their text into the log.
-        log = appendLog(log, extractToolResultText(message.message?.content));
-      } else if (message.type === 'system' && message.subtype === 'local_command_output') {
-        // Raw local command output, when the SDK surfaces it directly.
-        if (typeof message.content === 'string') log = appendLog(log, message.content);
-      } else if (message.type === 'result') {
-        if (message.subtype === 'success') {
-          if (typeof message.result === 'string' && message.result.length > 0) {
-            finalText = message.result;
-            log = appendLog(log, message.result);
-          }
-        } else {
-          // error result subtypes (max turns, error during execution, etc.)
-          throw {
-            step: 'build',
-            message: `Agent ended without success (${message.subtype}).`,
-            log,
-          } as BuilderError;
-        }
-      }
+    if (provider.engine === 'anthropic') {
+      const claudeResult = await runClaudeSdkAgent(input, provider);
+      log = claudeResult.log;
+      finalText = claudeResult.finalText;
+    } else if (provider.mode === 'cli') {
+      const cliResult = await runCliAgent(provider, {
+        prompt: `${input.authoringGuide}\n\n${buildInstructions(input)}`,
+        baseDir: input.baseDir,
+        onStep: (label) => emit({ kind: 'step', label }),
+        abortSignal: input.abortController?.signal,
+      });
+      log = cliResult.log;
+      finalText = cliResult.finalText;
+    } else {
+      const apiResult = await runApiAgent(provider, {
+        instructions: buildInstructions(input),
+        systemPrompt: input.authoringGuide,
+        baseDir: input.baseDir,
+        capabilitySpecDir: input.capabilitySpecDir,
+        askUser: input.askUser,
+        onStep: (label) => emit({ kind: 'step', label }),
+        abortSignal: input.abortController?.signal,
+      });
+      log = apiResult.log;
+      finalText = apiResult.finalText;
     }
   } catch (e) {
     if (isBuilderError(e)) throw e;
@@ -305,6 +239,106 @@ export async function runBuilder(input: BuilderInput): Promise<BuilderOutput> {
   }
 
   return { extensionId, path, smoke };
+}
+
+async function runClaudeSdkAgent(
+  input: BuilderInput,
+  provider: BuilderProviderConfig,
+): Promise<{ finalText: string; log: string }> {
+  const askUserTool = tool(
+    'ask_user',
+    'Ask the human operator a question and block until they answer. Use for choices, confirmations, or secrets (API keys).',
+    {
+      prompt: z.string().describe('The question to show the user.'),
+      inputKind: z
+        .enum(['text', 'confirm', 'secret'])
+        .describe('"secret" for API keys/tokens, "confirm" for yes/no, "text" otherwise.'),
+    },
+    async (args) => {
+      const answer = await input.askUser(args.prompt, args.inputKind);
+      return { content: [{ type: 'text' as const, text: answer }] };
+    },
+  );
+
+  const askServer = createSdkMcpServer({
+    name: 'asyar-builder',
+    version: '1.0.0',
+    tools: [askUserTool],
+  });
+
+  const askToolName = 'mcp__asyar-builder__ask_user';
+
+  const options: Options = {
+    cwd: input.baseDir,
+    permissionMode: 'acceptEdits',
+    systemPrompt: { type: 'preset', preset: 'claude_code', append: input.authoringGuide },
+    mcpServers: { 'asyar-builder': askServer },
+    allowedTools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebFetch', 'WebSearch', askToolName],
+    canUseTool: async (toolName, toolInput) => {
+      if (toolName === 'Bash') {
+        const command = typeof toolInput.command === 'string' ? toolInput.command : '';
+        if (isAllowedBashCommand(command)) {
+          return { behavior: 'allow', updatedInput: toolInput };
+        }
+        return {
+          behavior: 'deny',
+          message: 'Blocked by Asyar: only build commands (pnpm/npm/node) are permitted.',
+        };
+      }
+      return { behavior: 'allow', updatedInput: toolInput };
+    },
+    additionalDirectories: [input.capabilitySpecDir],
+    ...(provider.model ? { model: provider.model } : {}),
+    ...(input.abortController ? { abortController: input.abortController } : {}),
+    ...(claudeExecutablePath() !== undefined
+      ? { pathToClaudeCodeExecutable: claudeExecutablePath() }
+      : {}),
+  };
+
+  let log = '';
+  let finalText = '';
+
+  try {
+    const q = query({ prompt: buildInstructions(input), options });
+    for await (const message of q) {
+      if (message.type === 'assistant') {
+        const blocks = message.message.content;
+        if (Array.isArray(blocks)) {
+          for (const block of blocks) {
+            if (block.type === 'text' && typeof block.text === 'string') {
+              finalText = block.text;
+              log = appendLog(log, block.text);
+            } else if (block.type === 'tool_use') {
+              const label = describeToolUse(block.name, block.input);
+              if (label) emit({ kind: 'step', label });
+            }
+          }
+        }
+      } else if (message.type === 'user') {
+        log = appendLog(log, extractToolResultText(message.message?.content));
+      } else if (message.type === 'system' && message.subtype === 'local_command_output') {
+        if (typeof message.content === 'string') log = appendLog(log, message.content);
+      } else if (message.type === 'result') {
+        if (message.subtype === 'success') {
+          if (typeof message.result === 'string' && message.result.length > 0) {
+            finalText = message.result;
+            log = appendLog(log, message.result);
+          }
+        } else {
+          throw {
+            step: 'build',
+            message: `Agent ended without success (${message.subtype}).`,
+            log,
+          } as BuilderError;
+        }
+      }
+    }
+  } catch (e) {
+    if (isBuilderError(e)) throw e;
+    throw { step: 'build', message: errMessage(e), log } as BuilderError;
+  }
+
+  return { finalText, log };
 }
 
 /** Appends a chunk to a rolling transcript, capped to the last `cap` chars. */

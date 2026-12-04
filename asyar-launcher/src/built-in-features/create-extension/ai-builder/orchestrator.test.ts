@@ -163,14 +163,14 @@ describe('startBuild', () => {
     });
   });
 
-  it('refuses when Anthropic credential is not configured', async () => {
+  it('refuses when no AI provider credential is configured', async () => {
     mockGetCredentialStatus.mockResolvedValueOnce({
       providers: { anthropic: 'notConfigured' },
       webSearch: 'notConfigured',
     });
     const res = await startBuild('build a notion ext');
     expect(res.ok).toBe(false);
-    expect(res.reason).toContain('Anthropic');
+    expect(res.reason).toContain('No AI provider is configured');
     expect(mockSidecarStart).not.toHaveBeenCalled();
   });
 
@@ -193,6 +193,7 @@ describe('startBuild', () => {
       prompt: 'build a notion ext',
       targetDir: '/home/u/AsyarExtensions',
       capabilitySpecDir: '/res/capabilitySpec',
+      providerId: 'anthropic',
     });
   });
 
