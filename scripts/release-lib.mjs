@@ -60,13 +60,84 @@ export function assertCleanTree(exec, cwd) {
   }
 }
 
+function parseRemoteVersionTags(output, prefix) {
+  const versions = [];
+  for (const line of output.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const ref = trimmed.split(/\s+/)[1];
+    if (!ref || !ref.startsWith(`refs/tags/${prefix}`) || ref.endsWith('^{}')) continue;
+    const tagName = ref.slice('refs/tags/'.length);
+    const version = tagName.slice(prefix.length);
+    if (semver.valid(version)) {
+      versions.push({ tagName, version });
+    }
+  }
+  return versions;
+}
+
+function getTagPrefix(tag) {
+  if (tag.startsWith('sdk-v')) return 'sdk-v';
+  if (tag.startsWith('v')) return 'v';
+  return '';
+}
+
+export function resolveBaseVersion(exec, { localVersion, tagPrefix, cwd, log = console.log }) {
+  let output = '';
+  try {
+    output = exec.capture(`git ls-remote --tags origin "refs/tags/${tagPrefix}*"`, cwd);
+  } catch {
+    return localVersion;
+  }
+  const remoteVersions = parseRemoteVersionTags(output, tagPrefix);
+  if (remoteVersions.length === 0) return localVersion;
+
+  remoteVersions.sort((a, b) => semver.rcompare(a.version, b.version));
+  const highest = remoteVersions[0];
+  if (semver.valid(localVersion) && semver.gt(highest.version, localVersion)) {
+    log(
+      `ℹ️  Remote tag ${highest.tagName} is ahead of local package.json (${localVersion}); using ${highest.version} as base version.`,
+    );
+    return highest.version;
+  }
+  return localVersion;
+}
+
 export function assertTagNotOnRemote(exec, tag, cwd) {
-  const existing = exec.capture(`git ls-remote --tags origin refs/tags/${tag}`, cwd);
-  if (existing) {
+  const prefix = getTagPrefix(tag);
+  if (!prefix) {
+    const existing = exec.capture(`git ls-remote --tags origin refs/tags/${tag}`, cwd);
+    if (existing) {
+      throw new Error(
+        `Tag ${tag} already exists on the remote. This version was already released. ` +
+          `Bump to a higher version, or delete the tag to re-release.`,
+      );
+    }
+    return;
+  }
+
+  const output = exec.capture(`git ls-remote --tags origin "refs/tags/${prefix}*"`, cwd);
+  const remoteTags = parseRemoteVersionTags(output, prefix);
+
+  if (remoteTags.some((t) => t.tagName === tag)) {
     throw new Error(
       `Tag ${tag} already exists on the remote. This version was already released. ` +
         `Bump to a higher version, or delete the tag to re-release.`,
     );
+  }
+
+  const targetVersion = tag.slice(prefix.length);
+  if (semver.valid(targetVersion) && remoteTags.length > 0) {
+    remoteTags.sort((a, b) => semver.rcompare(a.version, b.version));
+    const highest = remoteTags[0];
+    if (semver.gt(highest.version, targetVersion)) {
+      throw new Error(
+        `Version ${targetVersion} (${tag}) is lower than existing remote tag ${highest.tagName}. ` +
+          `Never tag a pre-release or lower version after a higher release is already published; ` +
+          `bump to a higher version (e.g. ${semver.inc(highest.version, 'prepatch')} for a beta ` +
+          `or ${semver.inc(highest.version, 'patch')} for a stable release).`,
+      );
+    }
   }
 }
 
