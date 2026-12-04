@@ -3,7 +3,9 @@
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { Icon } from '../../../components';
-  import { advanceStep } from '../stepLogic';
+  import { toDisplayKeys } from '../../../built-in-features/shortcuts/shortcutFormatter';
+  import { settingsService } from '../../../services/settings/settingsService.svelte';
+  import { STEP_GLYPHS } from '../stepVisuals';
   import { onboardingNav } from '../onboardingNav.svelte';
   import { t } from '../../../services/i18n';
   import { TOUR_SLIDES, type TourSlideId } from './features/featureTour';
@@ -14,45 +16,34 @@
   import AiSlide from './features/AiSlide.svelte';
   import FilesSlide from './features/FilesSlide.svelte';
   import WindowSlide from './features/WindowSlide.svelte';
-  import MiniLauncherDemo from './features/MiniLauncherDemo.svelte';
   import TypingDemo from './features/TypingDemo.svelte';
 
-  const SLIDES: Record<TourSlideId, { icon: string; wide: boolean; sandbox: Component }> = {
-    clipboard: { icon: 'clipboard', wide: true, sandbox: ClipboardSlide },
-    snippets: { icon: 'snippets', wide: false, sandbox: SnippetsSlide },
-    emoji: { icon: 'type', wide: false, sandbox: EmojiSlide },
-    ai: { icon: 'sparkles', wide: true, sandbox: AiSlide },
-    files: { icon: 'folder-search', wide: false, sandbox: FilesSlide },
-    window: { icon: 'window', wide: true, sandbox: WindowSlide },
+  // `real` features live inside the launcher, so their step sends the user to the real thing;
+  // the rest act in other apps and get a sandbox to type in.
+  const SLIDES: Record<TourSlideId, { wide: boolean; real: boolean; sandbox: Component }> = {
+    clipboard: { wide: true, real: true, sandbox: ClipboardSlide },
+    snippets: { wide: false, real: false, sandbox: SnippetsSlide },
+    emoji: { wide: false, real: false, sandbox: EmojiSlide },
+    ai: { wide: true, real: false, sandbox: AiSlide },
+    files: { wide: false, real: true, sandbox: FilesSlide },
+    window: { wide: true, real: true, sandbox: WindowSlide },
   };
 
-  // null shows the bento grid with every feature animating; an id opens that feature live.
-  let open = $state<TourSlideId | null>(null);
-  const index = $derived(open ? TOUR_SLIDES.indexOf(open) : -1);
-  const isLast = $derived(index === TOUR_SLIDES.length - 1);
+  // null shows the bento grid with every feature animating; an id is that feature's own step.
+  let { open = null }: { open?: TourSlideId | null } = $props();
+
+  // shortcut: shows the configured hotkey, on Wayland the compositor binding may differ (see CheatSheet).
+  const { modifier, key } = settingsService.currentSettings.shortcut;
+  const hotkey = toDisplayKeys(`${modifier}+${key}`).join(' ');
 
   $effect(() => {
-    if (!open) {
-      onboardingNav.set({ onPrimary: advanceStep });
-      return;
-    }
-    onboardingNav.set({
-      glyph: SLIDES[open].icon,
-      primaryOnModEnter: true,
-      primaryLabel: isLast ? t('onboarding.tour.all_features') : t('onboarding.tour.next'),
-      onPrimary: () => {
-        open = isLast ? null : TOUR_SLIDES[index + 1];
-      },
-      onBack: () => {
-        open = null;
-      },
-    });
+    // Sandboxes take typing, so there only ⌘↵ continues.
+    onboardingNav.set({ primaryOnModEnter: !!open && !SLIDES[open].real });
   });
 
   // A button clicked on the way here keeps focus, so plain Enter would natively click
-  // whatever that button says now; on a live feature only ⌘↵ advances.
+  // whatever that button says now; in a sandbox only ⌘↵ advances.
   $effect(() => {
-    void open;
     if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
   });
 </script>
@@ -68,7 +59,9 @@
       <div class="feature__stage">
         <Sandbox />
       </div>
-      <p class="feature__tip">{t(`onboarding.tour.${open}_tip`)}</p>
+      <p class="feature__tip" class:feature__tip--real={SLIDES[open].real}>
+        {t(`onboarding.tour.${open}_tip`, { hotkey })}
+      </p>
     </div>
   {/key}
 {:else}
@@ -76,26 +69,15 @@
     <h1 class="feature__title">{t('onboarding.features_heading')}</h1>
     <div class="bento">
       {#each TOUR_SLIDES as id, i (id)}
-        <button
-          class="bento__tile"
-          class:bento__tile--wide={SLIDES[id].wide}
-          style:--i={i}
-          onclick={() => (open = id)}
-        >
+        <div class="bento__tile" class:bento__tile--wide={SLIDES[id].wide} style:--i={i}>
           <span class="bento__head">
-            <Icon name={SLIDES[id].icon} size={14} />
+            <Icon name={STEP_GLYPHS[id] ?? ''} size={14} />
             <span class="bento__name">{t(`onboarding.tour.${id}_title`)}</span>
-            <span class="bento__try">{t('onboarding.tour.try_it')} →</span>
           </span>
           <span class="bento__demo">
-            {#if id === 'clipboard'}
-              <MiniLauncherDemo
-                query={t('onboarding.tour.reel_clipboard_query')}
-                rows={[
-                  { icon: 'icon:clipboard', title: t('onboarding.tour.reel_clipboard_row1') },
-                  { icon: 'icon:clipboard', title: t('onboarding.tour.reel_clipboard_row2') },
-                ]}
-              />
+            {#if SLIDES[id].real}
+              {@const Demo = SLIDES[id].sandbox}
+              <Demo />
             {:else if id === 'snippets'}
               <TypingDemo
                 before={`${t('onboarding.tour.snippets_demo_prefix')} ${SAMPLE_KEYWORD}`}
@@ -106,24 +88,14 @@
                 before={`${t('onboarding.tour.reel_emoji_text')} :rocket:`}
                 after={`${t('onboarding.tour.reel_emoji_text')} 🚀`}
               />
-            {:else if id === 'ai'}
+            {:else}
               <TypingDemo
                 before={t('onboarding.tour.ai_sample')}
                 after={t('onboarding.tour.ai_fixed')}
               />
-            {:else if id === 'files'}
-              <MiniLauncherDemo
-                query={t('onboarding.tour.reel_files_query')}
-                rows={[
-                  { icon: 'icon:file-text', title: t('onboarding.tour.reel_files_row1') },
-                  { icon: 'icon:folder', title: t('onboarding.tour.reel_files_row2') },
-                ]}
-              />
-            {:else}
-              <WindowSlide />
             {/if}
           </span>
-        </button>
+        </div>
       {/each}
     </div>
   </div>
@@ -170,6 +142,11 @@
     font-size: var(--font-size-sm);
     color: var(--text-tertiary);
   }
+  .feature__tip--real {
+    font-size: var(--font-size-md);
+    font-weight: 600;
+    color: var(--text-primary);
+  }
 
   .bento {
     display: grid;
@@ -185,19 +162,11 @@
     border-radius: var(--radius-lg);
     background: var(--bg-secondary);
     overflow: hidden;
-    text-align: left;
-    font: inherit;
-    cursor: default;
-    transition: border-color var(--dur-quick) var(--ease-travel);
     animation: tile-in var(--dur-emerge) var(--ease-emerge) both;
     animation-delay: calc(120ms + var(--i) * 60ms);
   }
   .bento__tile--wide {
     grid-column: span 2;
-  }
-  .bento__tile:hover,
-  .bento__tile:focus-visible {
-    border-color: color-mix(in srgb, var(--asyar-brand) 55%, transparent);
   }
   .bento__head {
     display: flex;
@@ -212,18 +181,6 @@
     font-size: var(--font-size-sm);
     font-weight: 600;
     color: var(--text-primary);
-  }
-  .bento__try {
-    font-size: var(--font-size-2xs);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    opacity: 0;
-    transition: opacity var(--dur-quick) var(--ease-travel);
-  }
-  .bento__tile:hover .bento__try,
-  .bento__tile:focus-visible .bento__try {
-    opacity: 1;
   }
   /* Demos are sized for the full stage; tiles show them at 75% so all six fit one screen. */
   .bento__demo {

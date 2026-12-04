@@ -939,12 +939,9 @@
     "privacy_note": "預設關閉。隨時可在設定中變更。",
     "welcome_tagline": "Raycast 的強大，Alfred 的速度，隱私優先的設計。",
     "tour": {
-      "next": "下一步",
-      "try_it": "試試看",
       "clipboard_title": "剪貼簿歷史",
       "clipboard_desc": "你複製的一切都會被保存且可搜尋，什麼都不會遺失。",
-      "clipboard_tip": "在 Asyar 中輸入 clip 即可搜尋你真實的歷史紀錄。",
-      "clipboard_placeholder": "搜尋你複製過的所有內容…",
+      "clipboard_tip": "按 {hotkey} 開啟 Asyar，然後輸入 clipboard history。",
       "snippets_title": "片段",
       "snippets_desc": "在任何應用程式中輸入一個短關鍵字，它就會展開成完整文字。",
       "snippets_tip": "在 Asyar 中輸入 snippets 來新增你自己的片段。",
@@ -960,11 +957,10 @@
       "ai_connect": "連接 AI",
       "files_title": "檔案搜尋",
       "files_desc": "依名稱立即找到電腦上的任何檔案。",
-      "files_tip": "在 Asyar 中輸入 files，或直接開始輸入檔名。",
-      "files_placeholder": "輸入檔名…",
+      "files_tip": "按 {hotkey} 開啟 Asyar，然後直接輸入檔名。",
       "window_title": "視窗管理",
       "window_desc": "不用滑鼠，就能把最前方的視窗貼齊到半邊、三分之一或全螢幕。",
-      "window_tip": "在 Asyar 中輸入 left half、maximize 或 center。",
+      "window_tip": "按 {hotkey} 開啟 Asyar，然後輸入 left half、maximize 或 center。",
       "window_left": "Left Half",
       "window_right": "Right Half",
       "window_max": "Maximize",
@@ -984,8 +980,7 @@
       "reel_emoji_text": "版本已發布",
       "reel_files_query": "budget",
       "reel_files_row1": "Budget 2026.xlsx",
-      "reel_files_row2": "Budget drafts",
-      "all_features": "全部功能"
+      "reel_files_row2": "Budget drafts"
     },
     "done_open_with": "隨時隨地用以下快捷鍵開啟 Asyar",
     "personalize_theme": "主題",
@@ -995,7 +990,9 @@
     "featured_by": "作者 {author}",
     "featured_installs": "{n} 次安裝",
     "featured_search": "在商店的 {n} 個擴充功能中搜尋…",
-    "featured_no_match": "沒有符合的擴充功能。"
+    "featured_no_match": "沒有符合的擴充功能。",
+    "permissions_title": "權限",
+    "permissions_desc": "文字片段、表情符號短代碼和 AI 指令會代你在其他 App 中輸入。只需授權一次，即可全部使用。"
   },
   "dev": {
     "no_enabled_extensions": "沒有已啟用的擴充套件",

@@ -128,18 +128,23 @@
     /* Graphite, with the app icon's spotlight: a beam from the top
        centre that fades as it falls, a bright source, and a pool of light. */
     --onb-shadow: #111113;
-    --onb-light: radial-gradient(ellipse 90% 70% at 50% 0%, #26262b, transparent 75%);
+    --onb-glow: #26262b;
+    --onb-fade: rgb(17 17 19 / 0.75);
+    --onb-pool: rgb(255 255 255 / 0.12);
+    --onb-beam: rgb(255 255 255 / 0.08);
+    --onb-source: rgb(255 255 255 / 0.22);
+    --onb-light: radial-gradient(ellipse 90% 70% at 50% 0%, var(--onb-glow), transparent 75%);
     --onb-spot:
-      radial-gradient(ellipse 38% 7% at 50% 86%, rgb(255 255 255 / 0.12), transparent 70%),
-      linear-gradient(to bottom, transparent 20%, rgb(17 17 19 / 0.75) 95%),
+      radial-gradient(ellipse 38% 7% at 50% 86%, var(--onb-pool), transparent 70%),
+      linear-gradient(to bottom, transparent 20%, var(--onb-fade) 95%),
       conic-gradient(
         from 157deg at 50% -4%,
         transparent,
-        rgb(255 255 255 / 0.08) 9deg,
-        rgb(255 255 255 / 0.08) 37deg,
+        var(--onb-beam) 9deg,
+        var(--onb-beam) 37deg,
         transparent 46deg
       ),
-      radial-gradient(circle at 50% 0%, rgb(255 255 255 / 0.22), transparent 22%);
+      radial-gradient(circle at 50% 0%, var(--onb-source), transparent 22%);
     background-color: var(--onb-shadow);
     background-image: var(--onb-light);
     color: var(--text-primary);
@@ -147,6 +152,26 @@
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
+  }
+  /* Light themes: the same spotlight on a daylight stage, so the theme's dark text keeps its
+     contrast. Two copies for the same reason style.css has two: OS-tracking and forced. */
+  @media (prefers-color-scheme: light) {
+    :global(:root:not([data-theme])) .onboarding-frame {
+      --onb-shadow: #e4e4ea;
+      --onb-glow: #fff;
+      --onb-fade: rgb(228 228 234 / 0.75);
+      --onb-pool: rgb(255 255 255 / 0.8);
+      --onb-beam: rgb(255 255 255 / 0.5);
+      --onb-source: #fff;
+    }
+  }
+  :global(:root[data-theme='light']) .onboarding-frame {
+    --onb-shadow: #e4e4ea;
+    --onb-glow: #fff;
+    --onb-fade: rgb(228 228 234 / 0.75);
+    --onb-pool: rgb(255 255 255 / 0.8);
+    --onb-beam: rgb(255 255 255 / 0.5);
+    --onb-source: #fff;
   }
   /* Fields stay selectable so typed text can still be edited. */
   .onboarding-frame :global(:is(input, textarea, [contenteditable='true'])) {

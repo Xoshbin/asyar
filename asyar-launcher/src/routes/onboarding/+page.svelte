@@ -9,9 +9,11 @@
   import Features from './steps/Features.svelte';
   import CheatSheet from './steps/CheatSheet.svelte';
   import Personalize from './steps/Personalize.svelte';
+  import Permissions from './steps/Permissions.svelte';
   import AiSetupStep from './steps/AiSetupStep.svelte';
   import { Button, OnboardingStage } from '../../components';
   import { STEP_GLYPHS } from './stepVisuals';
+  import { isTourSlide } from './steps/features/featureTour';
   import { onboardingNav } from './onboardingNav.svelte';
   import { initValidKeys } from '../../built-in-features/shortcuts/shortcutFormatter';
 
@@ -53,10 +55,14 @@
               <Welcome />
             {:else if state.current === 'features'}
               <Features />
+            {:else if isTourSlide(state.current)}
+              <Features open={state.current} />
             {:else if state.current === 'aiSetup'}
               <AiSetupStep />
             {:else if state.current === 'personalize'}
               <Personalize />
+            {:else if state.current === 'permissions'}
+              <Permissions />
             {:else if state.current === 'cheatSheet'}
               <CheatSheet />
             {/if}

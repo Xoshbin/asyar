@@ -6,7 +6,7 @@
   import { dispatchSilentAgentCommand } from '../../../../built-in-features/agents/silentDispatch';
   import { shortcutStore } from '../../../../built-in-features/shortcuts/shortcutStore.svelte';
   import { toDisplayKeys } from '../../../../built-in-features/shortcuts/shortcutFormatter';
-  import { goBackStep } from '../../stepLogic';
+  import { goBackToStep } from '../../stepLogic';
   import TypingDemo from './TypingDemo.svelte';
   import { GRAMMAR_FIX_AGENT_ID, GRAMMAR_FIX_OBJECT_ID } from './featureTour';
 
@@ -64,7 +64,9 @@
   {#if loaded}
     <div class="ai-slide__footer">
       <span class="ai-slide__hint">{t('onboarding.tour.ai_not_connected')}</span>
-      <Button class="btn-secondary" onclick={goBackStep}>{t('onboarding.tour.ai_connect')}</Button>
+      <Button class="btn-secondary" onclick={() => goBackToStep('aiSetup')}
+        >{t('onboarding.tour.ai_connect')}</Button
+      >
     </div>
   {/if}
 {/if}

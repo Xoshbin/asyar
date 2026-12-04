@@ -939,12 +939,9 @@
     "privacy_note": "默认关闭。随时可在设置中更改。",
     "welcome_tagline": "Raycast 的强大，Alfred 的速度，隐私优先的设计。",
     "tour": {
-      "next": "下一步",
-      "try_it": "试一试",
       "clipboard_title": "剪贴板历史",
       "clipboard_desc": "你复制的一切都会被保存并可搜索，什么都不会丢。",
-      "clipboard_tip": "在 Asyar 中输入 clip 即可搜索你真实的历史记录。",
-      "clipboard_placeholder": "搜索你复制过的所有内容…",
+      "clipboard_tip": "按 {hotkey} 打开 Asyar，然后输入 clipboard history。",
       "snippets_title": "片段",
       "snippets_desc": "在任意应用中输入一个短关键词，它就会展开为完整文本。",
       "snippets_tip": "在 Asyar 中输入 snippets 来添加你自己的片段。",
@@ -960,11 +957,10 @@
       "ai_connect": "连接 AI",
       "files_title": "文件搜索",
       "files_desc": "按名称即刻找到电脑上的任何文件。",
-      "files_tip": "在 Asyar 中输入 files，或直接开始输入文件名。",
-      "files_placeholder": "输入文件名…",
+      "files_tip": "按 {hotkey} 打开 Asyar，然后直接输入文件名。",
       "window_title": "窗口管理",
       "window_desc": "无需鼠标，把前台窗口贴靠到半屏、三分之一或全屏。",
-      "window_tip": "在 Asyar 中输入 left half、maximize 或 center。",
+      "window_tip": "按 {hotkey} 打开 Asyar，然后输入 left half、maximize 或 center。",
       "window_left": "Left Half",
       "window_right": "Right Half",
       "window_max": "Maximize",
@@ -984,8 +980,7 @@
       "reel_emoji_text": "版本已发布",
       "reel_files_query": "budget",
       "reel_files_row1": "Budget 2026.xlsx",
-      "reel_files_row2": "Budget drafts",
-      "all_features": "全部功能"
+      "reel_files_row2": "Budget drafts"
     },
     "done_open_with": "随时随地用以下快捷键打开 Asyar",
     "personalize_theme": "主题",
@@ -995,7 +990,9 @@
     "featured_by": "作者 {author}",
     "featured_installs": "{n} 次安装",
     "featured_search": "在商店的 {n} 个扩展中搜索…",
-    "featured_no_match": "没有匹配的扩展。"
+    "featured_no_match": "没有匹配的扩展。",
+    "permissions_title": "权限",
+    "permissions_desc": "文本片段、表情短代码和 AI 命令会代你在其他应用中输入。只需授权一次，即可全部使用。"
   },
   "dev": {
     "no_enabled_extensions": "没有已启用的扩展",

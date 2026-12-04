@@ -6,7 +6,14 @@ pub enum OnboardingStep {
     Welcome,
     AiSetup,
     Features,
+    Clipboard,
+    Snippets,
+    Emoji,
+    Ai,
+    Files,
+    Window,
     Personalize,
+    Permissions,
     CheatSheet,
 }
 
@@ -19,14 +26,25 @@ pub struct OnboardingState {
     pub is_macos: bool,
 }
 
-pub fn step_order(_is_macos: bool) -> Vec<OnboardingStep> {
-    vec![
+pub fn step_order(is_macos: bool) -> Vec<OnboardingStep> {
+    let mut order = vec![
         OnboardingStep::Welcome,
         OnboardingStep::AiSetup,
         OnboardingStep::Features,
+        OnboardingStep::Clipboard,
+        OnboardingStep::Snippets,
+        OnboardingStep::Emoji,
+        OnboardingStep::Ai,
+        OnboardingStep::Files,
+        OnboardingStep::Window,
         OnboardingStep::Personalize,
-        OnboardingStep::CheatSheet,
-    ]
+    ];
+    // Accessibility is the only permission the tour asks for, and only macOS gates it.
+    if is_macos {
+        order.push(OnboardingStep::Permissions);
+    }
+    order.push(OnboardingStep::CheatSheet);
+    order
 }
 
 pub fn initial(is_macos: bool) -> OnboardingState {
@@ -67,23 +85,33 @@ pub fn go_back(state: OnboardingState) -> OnboardingState {
 mod tests {
     use super::*;
 
-    const EXPECTED: [OnboardingStep; 5] = [
+    const EXPECTED_MACOS: [OnboardingStep; 12] = [
         OnboardingStep::Welcome,
         OnboardingStep::AiSetup,
         OnboardingStep::Features,
+        OnboardingStep::Clipboard,
+        OnboardingStep::Snippets,
+        OnboardingStep::Emoji,
+        OnboardingStep::Ai,
+        OnboardingStep::Files,
+        OnboardingStep::Window,
         OnboardingStep::Personalize,
+        OnboardingStep::Permissions,
         OnboardingStep::CheatSheet,
     ];
 
     #[test]
-    fn order_is_platform_uniform() {
-        assert_eq!(step_order(true), EXPECTED.to_vec());
-        assert_eq!(step_order(false), EXPECTED.to_vec());
+    fn macos_order_has_permissions_before_the_last_step() {
+        assert_eq!(step_order(true), EXPECTED_MACOS.to_vec());
     }
 
     #[test]
-    fn order_has_five_steps() {
-        assert_eq!(step_order(true).len(), 5);
+    fn other_platforms_skip_permissions() {
+        let expected: Vec<_> = EXPECTED_MACOS
+            .into_iter()
+            .filter(|s| *s != OnboardingStep::Permissions)
+            .collect();
+        assert_eq!(step_order(false), expected);
     }
 
     #[test]
@@ -91,7 +119,7 @@ mod tests {
         let s = initial(true);
         assert_eq!(s.current, OnboardingStep::Welcome);
         assert_eq!(s.position, 1);
-        assert_eq!(s.total, 5);
+        assert_eq!(s.total, 12);
         assert!(s.is_macos);
     }
 

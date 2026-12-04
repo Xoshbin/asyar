@@ -939,12 +939,9 @@
     "privacy_note": "Désactivé par défaut. Modifiable à tout moment dans les Réglages.",
     "welcome_tagline": "La puissance de Raycast. La rapidité d’Alfred. La confidentialité par conception.",
     "tour": {
-      "next": "Suivant",
-      "try_it": "Essayez",
       "clipboard_title": "Historique du presse-papiers",
       "clipboard_desc": "Tout ce que vous copiez est conservé et consultable : rien ne se perd.",
-      "clipboard_tip": "Dans Asyar, tapez clip pour fouiller votre vrai historique.",
-      "clipboard_placeholder": "Cherchez tout ce que vous avez copié…",
+      "clipboard_tip": "Appuyez sur {hotkey} pour ouvrir Asyar, puis tapez clipboard history.",
       "snippets_title": "Snippets",
       "snippets_desc": "Tapez un mot-clé court dans n'importe quelle app et il se transforme en texte complet.",
       "snippets_tip": "Tapez snippets dans Asyar pour ajouter les vôtres.",
@@ -960,11 +957,10 @@
       "ai_connect": "Connecter l'IA",
       "files_title": "Recherche de fichiers",
       "files_desc": "Trouvez instantanément n'importe quel fichier de votre ordinateur par son nom.",
-      "files_tip": "Dans Asyar, tapez files, ou commencez simplement à taper un nom de fichier.",
-      "files_placeholder": "Tapez un nom de fichier…",
+      "files_tip": "Appuyez sur {hotkey} pour ouvrir Asyar, puis commencez à taper un nom de fichier.",
       "window_title": "Gestion des fenêtres",
       "window_desc": "Placez la fenêtre active sur une moitié, un tiers ou en plein écran sans toucher la souris.",
-      "window_tip": "Dans Asyar, tapez left half, maximize ou center.",
+      "window_tip": "Appuyez sur {hotkey} pour ouvrir Asyar, puis tapez left half, maximize ou center.",
       "window_left": "Left Half",
       "window_right": "Right Half",
       "window_max": "Maximize",
@@ -984,8 +980,7 @@
       "reel_emoji_text": "Version publiée",
       "reel_files_query": "budget",
       "reel_files_row1": "Budget 2026.xlsx",
-      "reel_files_row2": "Brouillons budget",
-      "all_features": "Toutes les fonctionnalités"
+      "reel_files_row2": "Brouillons budget"
     },
     "done_open_with": "Ouvrez Asyar de n'importe où avec",
     "personalize_theme": "Thème",
@@ -995,7 +990,9 @@
     "featured_by": "par {author}",
     "featured_installs": "{n} installations",
     "featured_search": "Rechercher parmi {n} extensions du store…",
-    "featured_no_match": "Aucune extension ne correspond."
+    "featured_no_match": "Aucune extension ne correspond.",
+    "permissions_title": "Autorisations",
+    "permissions_desc": "Les snippets, les raccourcis emoji et les commandes IA saisissent du texte dans d'autres apps à votre place. Accordez l'accès une fois et tout fonctionne."
   },
   "dev": {
     "no_enabled_extensions": "Aucune extension activée",

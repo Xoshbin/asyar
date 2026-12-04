@@ -4,7 +4,19 @@ import { invokeSafe } from './invokeSafe';
 
 // ── Onboarding ────────────────────────────────────────────────────────────────
 
-export type OnboardingStepKind = 'welcome' | 'aiSetup' | 'features' | 'personalize' | 'cheatSheet';
+export type OnboardingStepKind =
+  | 'welcome'
+  | 'aiSetup'
+  | 'features'
+  | 'clipboard'
+  | 'snippets'
+  | 'emoji'
+  | 'ai'
+  | 'files'
+  | 'window'
+  | 'personalize'
+  | 'permissions'
+  | 'cheatSheet';
 
 export interface OnboardingState {
   current: OnboardingStepKind;

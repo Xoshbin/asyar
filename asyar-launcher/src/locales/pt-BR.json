@@ -939,12 +939,9 @@
     "privacy_note": "Desativado por padrão. Altere quando quiser nas Configurações.",
     "welcome_tagline": "O poder do Raycast. A velocidade do Alfred. Privacidade por design.",
     "tour": {
-      "next": "Próximo",
-      "try_it": "Experimente",
       "clipboard_title": "Histórico da área de transferência",
       "clipboard_desc": "Tudo o que você copia fica salvo e pesquisável, então nada se perde.",
-      "clipboard_tip": "No Asyar, digite clip para pesquisar seu histórico real.",
-      "clipboard_placeholder": "Pesquise tudo o que você copiou…",
+      "clipboard_tip": "Pressione {hotkey} para abrir o Asyar e digite clipboard history.",
       "snippets_title": "Snippets",
       "snippets_desc": "Digite uma palavra-chave curta em qualquer app e ela vira o texto completo.",
       "snippets_tip": "Digite snippets no Asyar para adicionar os seus.",
@@ -960,11 +957,10 @@
       "ai_connect": "Conectar IA",
       "files_title": "Busca de arquivos",
       "files_desc": "Encontre qualquer arquivo do seu computador pelo nome, na hora.",
-      "files_tip": "No Asyar, digite files ou comece a digitar o nome de um arquivo.",
-      "files_placeholder": "Digite o nome de um arquivo…",
+      "files_tip": "Pressione {hotkey} para abrir o Asyar e comece a digitar o nome de um arquivo.",
       "window_title": "Gerenciamento de janelas",
       "window_desc": "Encaixe a janela da frente em metades, terços ou tela cheia sem tocar no mouse.",
-      "window_tip": "No Asyar, digite left half, maximize ou center.",
+      "window_tip": "Pressione {hotkey} para abrir o Asyar e digite left half, maximize ou center.",
       "window_left": "Left Half",
       "window_right": "Right Half",
       "window_max": "Maximize",
@@ -984,8 +980,7 @@
       "reel_emoji_text": "Versão lançada",
       "reel_files_query": "orçamento",
       "reel_files_row1": "Orçamento 2026.xlsx",
-      "reel_files_row2": "Rascunhos do orçamento",
-      "all_features": "Todos os recursos"
+      "reel_files_row2": "Rascunhos do orçamento"
     },
     "done_open_with": "Abra o Asyar de qualquer lugar com",
     "personalize_theme": "Tema",
@@ -995,7 +990,9 @@
     "featured_by": "por {author}",
     "featured_installs": "{n} instalações",
     "featured_search": "Pesquisar entre {n} extensões da loja…",
-    "featured_no_match": "Nenhuma extensão corresponde à busca."
+    "featured_no_match": "Nenhuma extensão corresponde à busca.",
+    "permissions_title": "Permissões",
+    "permissions_desc": "Snippets, atalhos de emoji e comandos de IA digitam em outros apps por você. Conceda o acesso uma vez e tudo funciona."
   },
   "dev": {
     "no_enabled_extensions": "Nenhuma extensão habilitada",

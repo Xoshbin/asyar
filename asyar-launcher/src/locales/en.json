@@ -939,12 +939,9 @@
     "privacy_note": "Off by default. Change it anytime in Settings.",
     "welcome_tagline": "The power of Raycast. The speed of Alfred. Privacy by design.",
     "tour": {
-      "next": "Next",
-      "try_it": "Try it",
       "clipboard_title": "Clipboard history",
       "clipboard_desc": "Everything you copy is kept and searchable, so nothing you copied is ever lost.",
-      "clipboard_tip": "In Asyar, type clip to search your real history.",
-      "clipboard_placeholder": "Search everything you have copied…",
+      "clipboard_tip": "Press {hotkey} to open Asyar and type clipboard history.",
       "snippets_title": "Snippets",
       "snippets_desc": "Type a short keyword in any app and it expands into the full text.",
       "snippets_tip": "Type snippets in Asyar to add your own.",
@@ -960,11 +957,10 @@
       "ai_connect": "Connect AI",
       "files_title": "File search",
       "files_desc": "Find any file on your Mac or PC by name, instantly.",
-      "files_tip": "In Asyar, type files, or just start typing a file name.",
-      "files_placeholder": "Type a file name…",
+      "files_tip": "Press {hotkey} to open Asyar and start typing a file name.",
       "window_title": "Window management",
       "window_desc": "Snap the front window to halves, thirds or full screen without touching the mouse.",
-      "window_tip": "In Asyar, type left half, maximize or center.",
+      "window_tip": "Press {hotkey} to open Asyar and type left half, maximize or center.",
       "window_left": "Left Half",
       "window_right": "Right Half",
       "window_max": "Maximize",
@@ -984,8 +980,7 @@
       "reel_emoji_text": "Shipped the release",
       "reel_files_query": "budget",
       "reel_files_row1": "Budget 2026.xlsx",
-      "reel_files_row2": "Budget drafts",
-      "all_features": "All features"
+      "reel_files_row2": "Budget drafts"
     },
     "done_open_with": "Open Asyar from anywhere with",
     "personalize_theme": "Theme",
@@ -995,7 +990,9 @@
     "featured_by": "by {author}",
     "featured_installs": "{n} installs",
     "featured_search": "Search {n} extensions in the store…",
-    "featured_no_match": "No extensions match that search."
+    "featured_no_match": "No extensions match that search.",
+    "permissions_title": "Permissions",
+    "permissions_desc": "Snippets, emoji shortcodes and AI commands type into other apps for you. Grant access once and they all work."
   },
   "dev": {
     "no_enabled_extensions": "No enabled extensions",
