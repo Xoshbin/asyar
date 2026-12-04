@@ -537,7 +537,7 @@ cd asyar
 node setup.mjs
 ```
 
-`setup.mjs` installs workspace dependencies, builds the SDK, clones any optional Tier 2 sample extensions (like `sdk-playground`) into `extensions/`, and runs `asyar doctor` to verify the setup.
+`setup.mjs` installs workspace dependencies, builds the SDK, and runs `asyar doctor` to verify the setup. Tier 2 extensions live in [asyar-extensions](https://github.com/Xoshbin/asyar-extensions).
 
 ### Runtime downloads (bun / uv / claude)
 
