@@ -230,6 +230,24 @@ pub(crate) async fn missing_runtimes_for(
     }
 }
 
+/// Formats the synthetic `fail` event emitted when the sidecar closes stdout
+/// without sending a terminal event, surfacing captured stderr when available.
+pub(crate) fn format_unexpected_exit_event(stderr: &str) -> String {
+    let trimmed = stderr.trim();
+    let log = if trimmed.is_empty() {
+        "sidecar stdout closed"
+    } else {
+        trimmed
+    };
+    serde_json::json!({
+        "kind": "fail",
+        "step": "process",
+        "error": "builder exited",
+        "log": log,
+    })
+    .to_string()
+}
+
 /// Spawn the sidecar; stream stdout lines as Tauri events; store stdin for answers.
 /// Runs as `bun <sidecar.js> --prompt ... --target-dir ... --capability-spec ...`.
 pub async fn spawn_build(
@@ -313,17 +331,32 @@ pub async fn spawn_build(
     let stdin = child.stdin.take().ok_or("no stdin")?;
 
     // Drain stderr in its own task so a full pipe buffer can't block the
-    // sidecar; log lines so they're not silently lost.
-    if let Some(stderr) = child.stderr.take() {
+    // sidecar; capture the tail so an unexpected exit surfaces the real error.
+    let stderr_handle = child.stderr.take().map(|stderr| {
         tauri::async_runtime::spawn(async move {
             use futures_util::StreamExt;
             let mut err_lines =
                 FramedRead::new(tokio::io::BufReader::new(stderr), LinesCodec::new());
+            let mut captured = String::new();
             while let Some(Ok(line)) = err_lines.next().await {
                 log::debug!("[ext-builder stderr] {line}");
+                if !captured.is_empty() {
+                    captured.push('\n');
+                }
+                captured.push_str(&line);
+                if captured.len() > 4096 {
+                    let excess = captured.len() - 4096;
+                    let drain_to = captured
+                        .char_indices()
+                        .map(|(idx, _)| idx)
+                        .find(|&idx| idx >= excess)
+                        .unwrap_or(captured.len());
+                    captured.drain(..drain_to);
+                }
             }
-        });
-    }
+            captured
+        })
+    });
 
     let stdout = child.stdout.take().ok_or("no stdout")?;
 
@@ -348,9 +381,13 @@ pub async fn spawn_build(
         // Stdout closed: emit a terminal fail only if the job never reported a
         // terminal event, so a successful build doesn't fire a spurious failure.
         if !terminal_seen {
+            let captured_stderr = match stderr_handle {
+                Some(h) => h.await.unwrap_or_default(),
+                None => String::new(),
+            };
             let _ = app_for_stream.emit(
                 BUILDER_EVENT,
-                "{\"kind\":\"fail\",\"step\":\"process\",\"error\":\"builder exited\",\"log\":\"sidecar stdout closed\"}".to_string(),
+                format_unexpected_exit_event(&captured_stderr),
             );
         }
     });
@@ -869,5 +906,19 @@ mod tests {
             "must not register a consumer while short-circuiting on missing runtimes"
         );
         assert!(runtime_manager.consumers_of("claude").is_empty());
+    }
+
+    #[test]
+    fn format_unexpected_exit_event_surfaces_stderr_when_present() {
+        let with_err = format_unexpected_exit_event("  bun: command crashed\nline 2  ");
+        let parsed: serde_json::Value = serde_json::from_str(&with_err).unwrap();
+        assert_eq!(parsed["kind"], "fail");
+        assert_eq!(parsed["step"], "process");
+        assert_eq!(parsed["error"], "builder exited");
+        assert_eq!(parsed["log"], "bun: command crashed\nline 2");
+
+        let empty = format_unexpected_exit_event("   \n");
+        let parsed_empty: serde_json::Value = serde_json::from_str(&empty).unwrap();
+        assert_eq!(parsed_empty["log"], "sidecar stdout closed");
     }
 }
