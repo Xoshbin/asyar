@@ -370,6 +370,7 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'window:nextDisplay': [],
   'window:listWindows': [],
   'window:focusWindow': ['id'],
+  'window:closeWindow': ['id'],
 };
 
 export class ExtensionIpcRouter {
