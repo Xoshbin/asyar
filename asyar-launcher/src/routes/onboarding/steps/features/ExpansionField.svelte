@@ -1,16 +1,30 @@
 <script lang="ts">
   import { snippetsPreviewExpansion } from '../../../../lib/ipc/snippetCommands';
 
-  let { placeholder }: { placeholder: string } = $props();
+  let {
+    placeholder,
+    fallbackSnippets = {},
+  }: { placeholder: string; fallbackSnippets?: Record<string, string> } = $props();
 
   let field: HTMLTextAreaElement;
 
+  function findFallbackExpansion(before: string): { keywordLen: number; expansion: string } | null {
+    for (const [keyword, expansion] of Object.entries(fallbackSnippets)) {
+      if (before.endsWith(keyword)) {
+        return { keywordLen: Array.from(keyword).length, expansion };
+      }
+    }
+    return null;
+  }
+
   async function oninput(e: Event) {
-    if ((e as InputEvent).inputType !== 'insertText') return;
+    const inputType = (e as InputEvent).inputType;
+    if (inputType && inputType.startsWith('delete')) return;
     const value = field.value;
     const caret = field.selectionStart;
     const before = value.slice(0, caret);
-    const hit = await snippetsPreviewExpansion(before.slice(-64));
+    const hit =
+      (await snippetsPreviewExpansion(before.slice(-64))) ?? findFallbackExpansion(before);
     // A newer keystroke already changed the text; that one gets its own check.
     if (!hit || field.value !== value) return;
     const kept = Array.from(before).slice(0, -hit.keywordLen).join('') + hit.expansion;

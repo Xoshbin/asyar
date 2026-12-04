@@ -12,7 +12,7 @@
   import Permissions from './steps/Permissions.svelte';
   import AiSetupStep from './steps/AiSetupStep.svelte';
   import { Button, OnboardingStage } from '../../components';
-  import { STEP_GLYPHS } from './stepVisuals';
+  import { STEP_GLYPHS, STEP_ICONS } from './stepVisuals';
   import { isTourSlide } from './steps/features/featureTour';
   import { onboardingNav } from './onboardingNav.svelte';
   import { initValidKeys } from '../../built-in-features/shortcuts/shortcutFormatter';
@@ -49,7 +49,10 @@
           in:fly={{ x: 32 * direction, duration: 360, delay: 140, easing: cubicOut }}
           out:fly={{ x: -32 * direction, duration: 160, easing: cubicIn }}
         >
-          <OnboardingStage glyph={nav.glyph ?? STEP_GLYPHS[state.current]} />
+          <OnboardingStage
+            glyph={nav.glyph ?? STEP_GLYPHS[state.current]}
+            iconSrc={STEP_ICONS[state.current] ?? null}
+          />
           <div class="onboarding-stage__body">
             {#if state.current === 'welcome'}
               <Welcome />

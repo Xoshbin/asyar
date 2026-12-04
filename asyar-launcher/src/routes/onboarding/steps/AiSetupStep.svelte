@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import AiTab from '../../settings/tabs/AiTab.svelte';
   import { onboardingService } from '../../../services/onboarding/onboardingService.svelte';
+  import { agentService } from '../../../built-in-features/agents/agentService.svelte';
   import { settingsService } from '../../../services/settings/settingsService.svelte';
   import { feedbackService } from '../../../services/feedback/feedbackService.svelte';
   import { onboardingNav } from '../onboardingNav.svelte';
@@ -161,6 +162,7 @@
   }
 
   onMount(() => {
+    void agentService.init();
     void checkAllClis();
   });
 

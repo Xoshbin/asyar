@@ -5,8 +5,19 @@
 
 <MiniLauncherDemo
   query={t('onboarding.tour.reel_files_query')}
+  actionLabel="Open"
   rows={[
-    { icon: 'icon:file-text', title: t('onboarding.tour.reel_files_row1') },
-    { icon: 'icon:folder', title: t('onboarding.tour.reel_files_row2') },
+    {
+      icon: 'icon:file-text',
+      title: t('onboarding.tour.reel_files_row1'),
+      subtitle: '~/Documents',
+      accessory: 'Spreadsheet',
+    },
+    {
+      icon: 'icon:folder',
+      title: t('onboarding.tour.reel_files_row2'),
+      subtitle: '~/Documents/Finance',
+      accessory: 'Folder',
+    },
   ]}
 />

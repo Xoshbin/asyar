@@ -5,7 +5,7 @@
   import { Icon } from '../../../components';
   import { toDisplayKeys } from '../../../built-in-features/shortcuts/shortcutFormatter';
   import { settingsService } from '../../../services/settings/settingsService.svelte';
-  import { STEP_GLYPHS } from '../stepVisuals';
+  import { STEP_GLYPHS, STEP_ICONS } from '../stepVisuals';
   import { onboardingNav } from '../onboardingNav.svelte';
   import { t } from '../../../services/i18n';
   import { TOUR_SLIDES, type TourSlideId } from './features/featureTour';
@@ -71,7 +71,11 @@
       {#each TOUR_SLIDES as id, i (id)}
         <div class="bento__tile" class:bento__tile--wide={SLIDES[id].wide} style:--i={i}>
           <span class="bento__head">
-            <Icon name={STEP_GLYPHS[id] ?? ''} size={14} />
+            {#if STEP_ICONS[id]}
+              <img class="bento__icon" src={STEP_ICONS[id]} alt="" />
+            {:else}
+              <Icon name={STEP_GLYPHS[id] ?? ''} size={14} />
+            {/if}
             <span class="bento__name">{t(`onboarding.tour.${id}_title`)}</span>
           </span>
           <span class="bento__demo">
@@ -174,6 +178,13 @@
     gap: var(--space-2);
     padding: var(--space-3) var(--space-4) 0;
     color: var(--asyar-brand);
+  }
+  .bento__icon {
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-xs);
+    object-fit: cover;
+    flex-shrink: 0;
   }
   .bento__name {
     flex: 1;

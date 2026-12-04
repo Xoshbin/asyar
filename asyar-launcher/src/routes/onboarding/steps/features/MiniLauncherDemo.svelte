@@ -2,7 +2,11 @@
   import { onMount } from 'svelte';
   import MiniLauncher, { type MiniRow } from './MiniLauncher.svelte';
 
-  let { query, rows }: { query: string; rows: MiniRow[] } = $props();
+  let {
+    query,
+    rows,
+    actionLabel = 'Open',
+  }: { query: string; rows: MiniRow[]; actionLabel?: string } = $props();
 
   let typed = $state('');
 
@@ -21,7 +25,7 @@
 </script>
 
 <div class="mini-launcher-demo">
-  <MiniLauncher query={typed} rows={typed === query ? rows : []} />
+  <MiniLauncher query={typed} rows={typed === query ? rows : []} {actionLabel} />
 </div>
 
 <style>

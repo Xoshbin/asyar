@@ -21,7 +21,12 @@
 
   onMount(async () => {
     await snippetStore.init();
-    added = hasSampleSnippet();
+    if (!hasSampleSnippet()) {
+      await addSample();
+    } else {
+      await snippetService.syncToRust();
+      added = true;
+    }
   });
 
   async function addSample() {
@@ -42,6 +47,7 @@
 
 <ExpansionField
   placeholder={t('onboarding.tour.snippets_placeholder', { keyword: SAMPLE_KEYWORD })}
+  fallbackSnippets={{ [SAMPLE_KEYWORD]: SAMPLE_EXPANSION }}
 />
 <div class="snippets-slide__footer">
   {#if added}

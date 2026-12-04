@@ -209,6 +209,10 @@
     await emit('asyar:launch-view-changed', { launchView });
   }
 
+  function getMoreThemes() {
+    void emit('asyar:run-command', { commandId: 'cmd_store_browse', args: { filter: 'themes' } });
+  }
+
   $effect(() => {
     onboardingNav.set({
       glyph: 'palette',
@@ -272,7 +276,12 @@
     <LoadingState message={t('common.loading')} />
   {:else}
     <div class="themes">
-      <ThemePicker themes={cards} activeId={activeCardId} onselect={selectTheme} />
+      <ThemePicker
+        themes={cards}
+        activeId={activeCardId}
+        onselect={selectTheme}
+        ongetmore={getMoreThemes}
+      />
     </div>
 
     {#if themes.length === 0}

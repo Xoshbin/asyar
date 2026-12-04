@@ -15,8 +15,13 @@
   import { onboardingNav } from '../onboardingNav.svelte';
   import { t } from '../../../services/i18n';
 
+  async function finishOnboarding() {
+    void showConfetti();
+    await completeStep();
+  }
+
   $effect(() => {
-    onboardingNav.set({ primaryLabel: t('onboarding.open_asyar'), onPrimary: completeStep });
+    onboardingNav.set({ primaryLabel: t('onboarding.open_asyar'), onPrimary: finishOnboarding });
   });
 
   let modifier = $state(settingsService.currentSettings.shortcut.modifier);

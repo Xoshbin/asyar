@@ -5,6 +5,7 @@
   import { onboardingService } from '../../services/onboarding/onboardingService.svelte';
   import { settingsService } from '../../services/settings/settingsService.svelte';
   import { applyTheme } from '../../services/theme/themeService';
+  import { applyThemePreference } from '../../services/theme/themeMode';
   import { logService } from '../../services/log/logService';
   import { initProviders } from '../../services/ai/initProviders';
   import { handleOnboardingKeydown } from './onboardingKeydown';
@@ -46,6 +47,7 @@
 
     // If a theme is already active per persisted settings, apply it to this
     // window so the onboarding visually matches the launcher.
+    applyThemePreference(settingsService.currentSettings.appearance.theme);
     const activeTheme = settingsService.currentSettings.appearance.activeTheme;
     if (activeTheme) {
       applyTheme(activeTheme).catch((err) => {
@@ -54,6 +56,10 @@
     }
 
     void onboardingService.load();
+  });
+
+  $effect(() => {
+    applyThemePreference(settingsService.currentSettings.appearance.theme);
   });
 
   function handleClose() {
@@ -154,24 +160,33 @@
     -webkit-user-select: none;
   }
   /* Light themes: the same spotlight on a daylight stage, so the theme's dark text keeps its
-     contrast. Two copies for the same reason style.css has two: OS-tracking and forced. */
+     contrast. Two copies for the same reason style.css has two: OS-tracking and forced.
+     Custom themes provide their own palette via :root[data-custom-theme] below. */
   @media (prefers-color-scheme: light) {
-    :global(:root:not([data-theme])) .onboarding-frame {
-      --onb-shadow: #e4e4ea;
-      --onb-glow: #fff;
-      --onb-fade: rgb(228 228 234 / 0.75);
-      --onb-pool: rgb(255 255 255 / 0.8);
-      --onb-beam: rgb(255 255 255 / 0.5);
+    :global(:root:not([data-theme]):not([data-custom-theme])) .onboarding-frame {
+      --onb-shadow: #cfd4e2;
+      --onb-glow: #eef0f7;
+      --onb-fade: rgb(207 212 226 / 0.82);
+      --onb-pool: rgb(255 255 255 / 0.96);
+      --onb-beam: rgb(255 255 255 / 0.8);
       --onb-source: #fff;
     }
   }
-  :global(:root[data-theme='light']) .onboarding-frame {
-    --onb-shadow: #e4e4ea;
-    --onb-glow: #fff;
-    --onb-fade: rgb(228 228 234 / 0.75);
-    --onb-pool: rgb(255 255 255 / 0.8);
-    --onb-beam: rgb(255 255 255 / 0.5);
+  :global(:root[data-theme='light']:not([data-custom-theme])) .onboarding-frame {
+    --onb-shadow: #cfd4e2;
+    --onb-glow: #eef0f7;
+    --onb-fade: rgb(207 212 226 / 0.82);
+    --onb-pool: rgb(255 255 255 / 0.96);
+    --onb-beam: rgb(255 255 255 / 0.8);
     --onb-source: #fff;
+  }
+  :global(:root[data-custom-theme]) .onboarding-frame {
+    --onb-shadow: var(--bg-primary);
+    --onb-glow: var(--bg-secondary);
+    --onb-fade: color-mix(in srgb, var(--bg-primary) 75%, transparent);
+    --onb-pool: color-mix(in srgb, var(--text-primary) 12%, transparent);
+    --onb-beam: color-mix(in srgb, var(--text-primary) 8%, transparent);
+    --onb-source: color-mix(in srgb, var(--text-primary) 22%, transparent);
   }
   /* Fields stay selectable so typed text can still be edited. */
   .onboarding-frame :global(:is(input, textarea, [contenteditable='true'])) {
