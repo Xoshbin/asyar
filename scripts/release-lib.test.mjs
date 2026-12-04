@@ -14,6 +14,9 @@ test('beta from a stable version starts a numeric prerelease', () => {
 test('beta from an existing prerelease increments the prerelease number', () => {
   assert.equal(computeNextVersion('1.2.4-0', 'beta'), '1.2.4-1');
 });
+test('beta from a non-numeric prerelease jumps to a numeric prepatch (Windows/WiX)', () => {
+  assert.equal(computeNextVersion('0.1.3-beta.1', 'beta'), '0.1.4-0');
+});
 test('explicit numeric-prerelease version is accepted verbatim', () => {
   assert.equal(computeNextVersion('1.2.3', '2.0.0-1'), '2.0.0-1');
 });
@@ -34,6 +37,7 @@ import {
   assertStableBetaReadiness,
   defaultPrompt,
   releaseViaPr,
+  resolveBaseVersion,
 } from './release-lib.mjs';
 
 function fakeExec({ captures = {}, dryRun = false } = {}) {
@@ -302,4 +306,66 @@ test('assertStableBetaReadiness detects commits on main even if HEAD has no comm
     });
   }, /Release aborted by user/);
   assert.ok(logs.some((l) => l.includes('e4f5g6h fix(main): commit on main')));
+});
+
+test('assertTagNotOnRemote rejects prerelease tag when higher stable tag exists on remote', () => {
+  const exec = fakeExec({
+    captures: {
+      'ls-remote': [
+        'aaa111\trefs/tags/v0.1.2',
+        'bbb222\trefs/tags/v0.1.2^{}',
+        'ccc333\trefs/tags/v0.1.2-4',
+      ].join('\n'),
+    },
+  });
+  assert.throws(
+    () => assertTagNotOnRemote(exec, 'v0.1.2-5', '/repo'),
+    /lower than existing remote tag v0\.1\.2/,
+  );
+});
+
+test('assertTagNotOnRemote allows higher prerelease or stable tag after v0.1.2', () => {
+  const exec = fakeExec({
+    captures: {
+      'ls-remote': 'aaa111\trefs/tags/v0.1.2\nccc333\trefs/tags/v0.1.2-4',
+    },
+  });
+  assert.doesNotThrow(() => assertTagNotOnRemote(exec, 'v0.1.3-0', '/repo'));
+  assert.doesNotThrow(() => assertTagNotOnRemote(exec, 'v0.1.3', '/repo'));
+});
+
+test('resolveBaseVersion uses highest remote tag when remote is ahead of local package.json', () => {
+  const logs = [];
+  const exec = fakeExec({
+    captures: {
+      'ls-remote': ['aaa111\trefs/tags/v0.1.2', 'ccc333\trefs/tags/v0.1.2-5'].join('\n'),
+    },
+  });
+  const base = resolveBaseVersion(exec, {
+    localVersion: '0.1.2-5',
+    tagPrefix: 'v',
+    cwd: '/repo',
+    log: (m) => logs.push(m),
+  });
+  assert.equal(base, '0.1.2');
+  assert.equal(computeNextVersion(base, 'beta'), '0.1.3-0');
+  assert.equal(computeNextVersion(base, 'patch'), '0.1.3');
+  assert.ok(logs.some((l) => l.includes('v0.1.2') && l.includes('0.1.2-5')));
+});
+
+test('resolveBaseVersion keeps localVersion when local is already ahead or remote is empty', () => {
+  const exec = fakeExec({
+    captures: {
+      'ls-remote': 'aaa111\trefs/tags/v0.1.2',
+    },
+  });
+  assert.equal(
+    resolveBaseVersion(exec, { localVersion: '0.1.3-1', tagPrefix: 'v', cwd: '/repo' }),
+    '0.1.3-1',
+  );
+  const emptyExec = fakeExec({ captures: { 'ls-remote': '' } });
+  assert.equal(
+    resolveBaseVersion(emptyExec, { localVersion: '0.1.2-5', tagPrefix: 'v', cwd: '/repo' }),
+    '0.1.2-5',
+  );
 });
