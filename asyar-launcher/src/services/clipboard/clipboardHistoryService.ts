@@ -62,6 +62,7 @@ export class ClipboardHistoryService implements IClipboardHistoryService {
   private isAndroid: boolean = false;
   private pollingInterval: number | null = null;
   private isMonitoring: boolean = false;
+  private initialized: boolean = false;
   private monitoringTransition: Promise<void> = Promise.resolve();
 
   /**
@@ -91,6 +92,8 @@ export class ClipboardHistoryService implements IClipboardHistoryService {
    * Initialize the clipboard history service
    */
   public async initialize(): Promise<void> {
+    if (this.initialized) return;
+    this.initialized = true;
     logService.debug('Initializing ClipboardHistoryService');
     await clipboardHistoryStore.loadInitial(100);
 
@@ -130,6 +133,7 @@ export class ClipboardHistoryService implements IClipboardHistoryService {
    * and decides whether to transition monitoring to 'start'.
    */
   public async subscribeCapture(callerId: string = 'clipboard-history'): Promise<void> {
+    await this.initialize();
     const res = await commands.clipboardCaptureSubscribe(callerId);
     if (res.transition === 'start') {
       try {

@@ -484,6 +484,7 @@ fn is_public_call(call_type: &str) -> bool {
             | "asyar:api:extensions:setActiveViewSubtitle"
             | "asyar:api:searchBar:set"
             | "asyar:api:searchBar:clear"
+            | "asyar:api:searchBar:setQuery"
             | "asyar:api:statusBar:registerItem"
             | "asyar:api:statusBar:unregisterItem"
             | "asyar:api:statusBar:updateItem"

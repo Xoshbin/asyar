@@ -93,9 +93,22 @@ export function buildServiceRegistry(deps: {
       // positionally after the injected extensionId.
       set: (
         extensionId: string,
-        opts: { options?: SearchBarAccessoryDropdownOption[]; value?: string },
+        opts: {
+          options?: SearchBarAccessoryDropdownOption[];
+          value?: string;
+          buttonTitle?: string;
+        },
       ) => searchBarAccessoryService.set(extensionId, opts ?? {}),
       clear: (extensionId: string) => searchBarAccessoryService.clearForExtension(extensionId),
+      setQuery: async (extensionId: string, query: string) => {
+        const [{ viewManager }, { searchStores }] = await Promise.all([
+          import('./viewManager.svelte'),
+          import('../search/stores/search.svelte'),
+        ]);
+        if (viewManager.activeView?.startsWith(`${extensionId}/`)) {
+          searchStores.query = query;
+        }
+      },
     },
     entitlements: {
       check: (entitlement: string) => gate.allows(entitlement as any),

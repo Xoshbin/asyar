@@ -220,6 +220,7 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   // searchBar
   'searchBar:set': ['opts'],
   'searchBar:clear': [],
+  'searchBar:setQuery': ['query'],
 
   // feedback
   'feedback:report': ['feedback'],

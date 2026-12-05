@@ -317,11 +317,11 @@ fn extension_mime_type(path: &std::path::Path) -> &'static str {
 
 /// Baseline Content Security Policy for `asyar-extension://` in release builds.
 /// Strictly disallows `'unsafe-eval'`.
-pub(crate) const EXTENSION_CSP_RELEASE: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost data:;";
+pub(crate) const EXTENSION_CSP_RELEASE: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost asyar-thumb: http://asyar-thumb.localhost data:;";
 
 /// Content Security Policy for `asyar-extension://` in debug builds.
 /// Allows `'unsafe-eval'` for local development tools.
-pub(crate) const EXTENSION_CSP_DEBUG: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline' 'unsafe-eval'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost data:;";
+pub(crate) const EXTENSION_CSP_DEBUG: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline' 'unsafe-eval'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost asyar-thumb: http://asyar-thumb.localhost data:;";
 
 /// Resolves the CSP header string based on whether debug mode is enabled.
 pub(crate) fn resolve_extension_csp(is_debug: bool) -> &'static str {
