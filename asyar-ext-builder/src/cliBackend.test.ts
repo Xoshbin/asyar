@@ -48,11 +48,23 @@ describe('CLI JSONL line parsers', () => {
     expect(parseCodexJsonLine(msgLine).text).toBe('EXTENSION_ID=com.test.codex');
   });
 
-  it('extracts agy assistant text', () => {
+  it('extracts agy assistant text and real stream-json step_update/result events', () => {
     const line = JSON.stringify({
       type: 'assistant',
       message: { content: [{ type: 'text', text: 'EXTENSION_ID=com.test.agy' }] },
     });
     expect(parseAgyJsonLine(line).text).toBe('EXTENSION_ID=com.test.agy');
+
+    const stepLine = JSON.stringify({
+      event: 'step_update',
+      step_update: { step_type: 'agent_response', text_delta: '{"possible":true}' },
+    });
+    expect(parseAgyJsonLine(stepLine).text).toBe('{"possible":true}');
+
+    const resultLine = JSON.stringify({
+      event: 'result',
+      result: { status: 'SUCCESS', response: 'EXTENSION_ID=com.test.realagy' },
+    });
+    expect(parseAgyJsonLine(resultLine).text).toBe('EXTENSION_ID=com.test.realagy');
   });
 });

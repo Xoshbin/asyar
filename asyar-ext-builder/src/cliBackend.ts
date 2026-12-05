@@ -78,6 +78,31 @@ export function parseAgyJsonLine(line: string): ParsedCliLine {
   } catch {
     return {};
   }
+  if (
+    obj.event === 'step_update' &&
+    typeof obj.step_update === 'object' &&
+    obj.step_update !== null
+  ) {
+    const su = obj.step_update as { step_type?: string; text_delta?: string };
+    const text =
+      typeof su.text_delta === 'string' && su.text_delta.length > 0 ? su.text_delta : undefined;
+    const step =
+      typeof su.step_type === 'string' &&
+      su.step_type !== 'user_input' &&
+      su.step_type !== 'agent_response'
+        ? `Running ${su.step_type}`
+        : undefined;
+    return {
+      ...(text ? { text } : {}),
+      ...(step ? { step } : {}),
+    };
+  }
+  if (obj.event === 'result' && typeof obj.result === 'object' && obj.result !== null) {
+    const res = obj.result as { response?: string };
+    if (typeof res.response === 'string' && res.response.length > 0) {
+      return { text: res.response };
+    }
+  }
   if (obj.type === 'assistant' && typeof obj.message === 'object' && obj.message !== null) {
     const msg = obj.message as { content?: Array<{ type?: string; text?: string; name?: string }> };
     if (Array.isArray(msg.content)) {
