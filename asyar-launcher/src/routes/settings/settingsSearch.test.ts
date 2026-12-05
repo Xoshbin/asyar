@@ -38,8 +38,7 @@ describe('searchSettings', () => {
     expect(searchSettings('pop to root', exts, false)[0].target.tab).toBe('general');
     expect(searchSettings('escape key', exts, false)[0].target.tab).toBe('general');
     expect(searchSettings('denylist', exts, false)[0].target).toEqual({
-      tab: 'built-in-features',
-      extensionId: 'clipboard-history',
+      tab: 'privacy',
     });
   });
 

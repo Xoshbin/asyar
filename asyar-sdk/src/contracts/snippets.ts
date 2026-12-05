@@ -31,4 +31,10 @@ export interface ISnippetsService {
 
   /** Remove the calling extension's entire contribution. Idempotent. */
   unregisterShortcodes(): Promise<void>;
+
+  /**
+   * Navigate the launcher to the Snippet creation form, optionally pre-filling
+   * the expansion text. Requires the `snippets:contribute` permission.
+   */
+  openCreateForm(opts?: { expansion?: string }): Promise<void>;
 }

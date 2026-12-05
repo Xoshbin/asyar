@@ -228,7 +228,6 @@ describe('BuiltInFeaturesTab', () => {
   it.each([
     ['file-search', 'File Search'],
     ['scripts', 'Scripts'],
-    ['clipboard-history', 'Clipboard History'],
     ['agents', 'AI'],
     ['browsers', 'Browsers'],
   ])('renders the settings panel for the real manifest id %s', async (id, title) => {
