@@ -229,7 +229,6 @@ describe('DeeplinkService.handleExtensionDeeplink', () => {
       { id: 'calculator', command: 'calculate' },
       { id: 'mcp', command: 'servers' },
       { id: 'portals', command: 'manage' },
-      { id: 'screen-ocr', command: 'capture' },
       { id: 'scripts', command: 'library' },
       { id: 'shortcuts', command: 'manage' },
       { id: 'usage-stats', command: 'view' },

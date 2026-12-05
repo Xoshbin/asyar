@@ -19,7 +19,6 @@ export const BUILT_IN_FEATURE_IDS = new Set<string>([
   'quit',
   'raycast-import',
   'runs',
-  'screen-ocr',
   'scripts',
   'settings',
   'shortcuts',

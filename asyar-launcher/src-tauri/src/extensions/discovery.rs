@@ -662,10 +662,6 @@ pub fn get_builtin_records() -> Vec<ExtensionRecord> {
                     include_str!("../../../src/built-in-features/runs/manifest.json"),
                 ),
                 (
-                    "screen-ocr",
-                    include_str!("../../../src/built-in-features/screen-ocr/manifest.json"),
-                ),
-                (
                     "scripts",
                     include_str!("../../../src/built-in-features/scripts/manifest.json"),
                 ),
@@ -2654,7 +2650,7 @@ mod manifest_schema_tests {
     #[test]
     fn test_get_builtin_records_statically_compiled() {
         let records = get_builtin_records();
-        assert_eq!(records.len(), 23, "expected 23 built-in feature records");
+        assert_eq!(records.len(), 22, "expected 22 built-in feature records");
         for record in &records {
             assert!(
                 record.is_built_in,
