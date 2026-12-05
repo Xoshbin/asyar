@@ -298,4 +298,65 @@ describe('ClipboardHistoryServiceProxy', () => {
       expect(proxy.isValidImageData('not valid! @#$')).toBe(false);
     });
   });
+
+  describe('paginated & merge-paste IPC methods', () => {
+    it('listInitial invokes clipboard:listInitial', async () => {
+      const proxy = new ClipboardHistoryServiceProxy();
+      const page = { favorites: [], recent: [] };
+      vi.mocked(messageBroker.invoke).mockResolvedValueOnce(page);
+      const res = await proxy.listInitial(50, { onlyFavorites: true });
+      expect(messageBroker.invoke).toHaveBeenCalledWith('clipboard:listInitial', {
+        limit: 50,
+        filter: { onlyFavorites: true },
+      });
+      expect(res).toEqual(page);
+    });
+
+    it('listOlder invokes clipboard:listOlder', async () => {
+      const proxy = new ClipboardHistoryServiceProxy();
+      const cursor = { createdAt: 100, id: 'a' };
+      vi.mocked(messageBroker.invoke).mockResolvedValueOnce({ items: [] });
+      await proxy.listOlder(cursor, 200);
+      expect(messageBroker.invoke).toHaveBeenCalledWith('clipboard:listOlder', {
+        cursor,
+        limit: 200,
+        filter: undefined,
+      });
+    });
+
+    it('search invokes clipboard:search', async () => {
+      const proxy = new ClipboardHistoryServiceProxy();
+      vi.mocked(messageBroker.invoke).mockResolvedValueOnce({ items: [], indexState: 'ready' });
+      await proxy.search('hello', 50);
+      expect(messageBroker.invoke).toHaveBeenCalledWith('clipboard:search', {
+        query: 'hello',
+        limit: 50,
+        filter: undefined,
+      });
+    });
+
+    it('listSourceApps invokes clipboard:listSourceApps', async () => {
+      const proxy = new ClipboardHistoryServiceProxy();
+      vi.mocked(messageBroker.invoke).mockResolvedValueOnce([]);
+      await proxy.listSourceApps();
+      expect(messageBroker.invoke).toHaveBeenCalledWith('clipboard:listSourceApps');
+    });
+
+    it('getItem invokes clipboard:getItem', async () => {
+      const proxy = new ClipboardHistoryServiceProxy();
+      vi.mocked(messageBroker.invoke).mockResolvedValueOnce(null);
+      await proxy.getItem('id-1');
+      expect(messageBroker.invoke).toHaveBeenCalledWith('clipboard:getItem', { id: 'id-1' });
+    });
+
+    it('pasteMerged invokes clipboard:pasteMerged', async () => {
+      const proxy = new ClipboardHistoryServiceProxy();
+      vi.mocked(messageBroker.invoke).mockResolvedValueOnce({ pasted: true, skippedCount: 0 });
+      const res = await proxy.pasteMerged(['id-1', 'id-2']);
+      expect(messageBroker.invoke).toHaveBeenCalledWith('clipboard:pasteMerged', {
+        ids: ['id-1', 'id-2'],
+      });
+      expect(res).toEqual({ pasted: true, skippedCount: 0 });
+    });
+  });
 });

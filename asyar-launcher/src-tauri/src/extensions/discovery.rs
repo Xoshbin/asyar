@@ -622,10 +622,6 @@ pub fn get_builtin_records() -> Vec<ExtensionRecord> {
                     include_str!("../../../src/built-in-features/calculator/manifest.json"),
                 ),
                 (
-                    "clipboard-history",
-                    include_str!("../../../src/built-in-features/clipboard-history/manifest.json"),
-                ),
-                (
                     "create-extension",
                     include_str!("../../../src/built-in-features/create-extension/manifest.json"),
                 ),
@@ -708,10 +704,6 @@ pub fn get_builtin_records() -> Vec<ExtensionRecord> {
                 (
                     "walkthrough",
                     include_str!("../../../src/built-in-features/walkthrough/manifest.json"),
-                ),
-                (
-                    "window-management",
-                    include_str!("../../../src/built-in-features/window-management/manifest.json"),
                 ),
             ];
 
@@ -2662,7 +2654,7 @@ mod manifest_schema_tests {
     #[test]
     fn test_get_builtin_records_statically_compiled() {
         let records = get_builtin_records();
-        assert_eq!(records.len(), 25, "expected 25 built-in feature records");
+        assert_eq!(records.len(), 23, "expected 23 built-in feature records");
         for record in &records {
             assert!(
                 record.is_built_in,

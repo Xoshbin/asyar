@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { isOwnGitRoot } from './extensionRepo';
+import { resolveExtensionGitRepo } from './extensionRepo';
 
 /**
  * `asyar publish` builds the zip from local files, but the GitHub tag it
@@ -63,14 +63,17 @@ function sameRepo(a: GitHubRepoRef, b: GitHubRepoRef): boolean {
 }
 
 export function checkPublishGitState(cwd: string, target: GitHubRepoRef): PublishGitCheck {
-  if (!isOwnGitRoot(cwd)) {
+  const gitRepo = resolveExtensionGitRepo(cwd);
+  if (!gitRepo) {
     return {
       status: 'unverifiable',
-      reason: 'this folder is not its own git repository',
+      reason: 'this folder is not in a git repository',
     };
   }
 
-  const origin = readOriginRepo(cwd);
+  const { repoRoot, subdir, isMonorepo } = gitRepo;
+
+  const origin = readOriginRepo(repoRoot);
   if (!origin || !sameRepo(origin, target)) {
     return {
       status: 'unverifiable',
@@ -78,7 +81,7 @@ export function checkPublishGitState(cwd: string, target: GitHubRepoRef): Publis
     };
   }
 
-  const headSha = tryGit(cwd, 'rev-parse', 'HEAD');
+  const headSha = tryGit(repoRoot, 'rev-parse', 'HEAD');
   if (!headSha) {
     return {
       status: 'blocked',
@@ -89,9 +92,15 @@ export function checkPublishGitState(cwd: string, target: GitHubRepoRef): Publis
 
   // Untracked files count: a new source file the build picked up would
   // be in the zip but not on GitHub. Ignored files (dist/) never show.
+  // In a monorepo, scope the status check to this extension's subdirectory
+  // so unrelated changes elsewhere in the monorepo do not block publishing.
   // Not via git(): trimming would eat the first line's leading status column.
-  const changes = execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], {
-    cwd,
+  const statusArgs = ['status', '--porcelain', '--untracked-files=all'];
+  if (isMonorepo) {
+    statusArgs.push('--', subdir);
+  }
+  const changes = execFileSync('git', statusArgs, {
+    cwd: repoRoot,
     stdio: 'pipe',
   })
     .toString()
@@ -110,8 +119,8 @@ export function checkPublishGitState(cwd: string, target: GitHubRepoRef): Publis
     };
   }
 
-  const branch = tryGit(cwd, 'symbolic-ref', '--quiet', '--short', 'HEAD');
-  const upstream = tryGit(cwd, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}');
+  const branch = tryGit(repoRoot, 'symbolic-ref', '--quiet', '--short', 'HEAD');
+  const upstream = tryGit(repoRoot, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}');
   if (!upstream) {
     return {
       status: 'blocked',
@@ -126,7 +135,7 @@ export function checkPublishGitState(cwd: string, target: GitHubRepoRef): Publis
 
   // HEAD only has to be reachable from the upstream; being behind is fine
   // because the commit we tag is already on GitHub.
-  if (tryGit(cwd, 'merge-base', '--is-ancestor', 'HEAD', upstream) === null) {
+  if (tryGit(repoRoot, 'merge-base', '--is-ancestor', 'HEAD', upstream) === null) {
     return {
       status: 'blocked',
       reason: `Your current commit is not pushed to ${upstream} yet.`,

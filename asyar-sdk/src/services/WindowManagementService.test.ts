@@ -146,4 +146,12 @@ describe('WindowManagementServiceProxy', () => {
 
     expect(mockBroker.invoke).toHaveBeenCalledWith('window:focusWindow', { id: 'linux:999' });
   });
+
+  it('closeWindow calls window:closeWindow with id', async () => {
+    vi.mocked(mockBroker.invoke).mockResolvedValueOnce(undefined);
+
+    await proxy.closeWindow('macos:42:0');
+
+    expect(mockBroker.invoke).toHaveBeenCalledWith('window:closeWindow', { id: 'macos:42:0' });
+  });
 });

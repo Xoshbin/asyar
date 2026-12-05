@@ -14,12 +14,16 @@ export interface ReadmeLinkTarget {
   repo: string;
   /** The release tag, so every link shows the files of this version. */
   ref: string;
+  /** Optional monorepo subdirectory (e.g. `extensions/browser`). */
+  subpath?: string;
 }
 
 export interface ReadmeRewriteResult {
   markdown: string;
-  /** Repo-relative paths of the images that were rewritten, de-duplicated. */
+  /** Extension-relative paths of the images that were rewritten, de-duplicated. */
   relativeImages: string[];
+  /** Repo-root-relative paths of images (when `subpath` is set), de-duplicated. */
+  rootRelativeImages: string[];
 }
 
 type LinkKind = 'image' | 'link';
@@ -47,7 +51,9 @@ export function rewriteReadmeLinks(
   target: ReadmeLinkTarget,
 ): ReadmeRewriteResult {
   const base = `${target.owner}/${target.repo}`;
+  const subpathPrefix = target.subpath ? target.subpath.replace(/^\/+|\/+$/g, '') + '/' : '';
   const relativeImages: string[] = [];
+  const rootRelativeImages: string[] = [];
 
   /** Absolute URL for a repo-relative target, or null to leave it as is. */
   const resolve = (raw: string, kind: LinkKind): string | null => {
@@ -57,17 +63,25 @@ export function rewriteReadmeLinks(
     const suffixAt = raw.search(/[?#]/);
     const suffix = suffixAt === -1 ? '' : raw.slice(suffixAt);
     let repoPath = safeDecode(suffixAt === -1 ? raw : raw.slice(0, suffixAt));
+    const isRepoRootRelative = repoPath.startsWith('/');
     while (repoPath.startsWith('./')) repoPath = repoPath.slice(2);
     repoPath = repoPath.replace(/^\/+/, '');
-    // `../` leaves the repo; there is nothing on GitHub to point at.
+    // `../` leaves the extension directory; there is nothing reliable to point at.
     if (!repoPath || repoPath.startsWith('../')) return null;
 
-    if (kind === 'image' && !relativeImages.includes(repoPath)) relativeImages.push(repoPath);
+    if (kind === 'image') {
+      if (isRepoRootRelative && subpathPrefix) {
+        if (!rootRelativeImages.includes(repoPath)) rootRelativeImages.push(repoPath);
+      } else if (!relativeImages.includes(repoPath)) {
+        relativeImages.push(repoPath);
+      }
+    }
     const host =
       kind === 'image'
         ? `https://raw.githubusercontent.com/${base}/${target.ref}`
         : `https://github.com/${base}/blob/${target.ref}`;
-    return `${host}/${encodeURI(repoPath)}${suffix}`;
+    const fullPath = isRepoRootRelative ? repoPath : subpathPrefix + repoPath;
+    return `${host}/${encodeURI(fullPath)}${suffix}`;
   };
 
   // Park code behind placeholders so examples in it are never rewritten.
@@ -102,7 +116,7 @@ export function rewriteReadmeLinks(
     );
 
   text = text.replace(/\u0000(\d+)\u0000/g, (_, index: string) => parked[Number(index)]);
-  return { markdown: text, relativeImages };
+  return { markdown: text, relativeImages, rootRelativeImages };
 }
 
 /** The repo-relative paths that do not exist under `cwd`. */

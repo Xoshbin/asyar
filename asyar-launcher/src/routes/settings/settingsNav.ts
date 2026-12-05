@@ -33,7 +33,6 @@ export const BUILT_IN_FEATURE_TAB_IDS = {
 const BUILT_IN_FEATURE_IDS: readonly string[] = [
   'file-search',
   'scripts',
-  'clipboard-history',
   'snippets',
   'agents',
   'browsers',

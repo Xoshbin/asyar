@@ -81,7 +81,6 @@ describe('asyar-sdk/worker — bundle size cap', () => {
     const files = Array.from(graph.keys()).map((p) => p.replace(/\\/g, '/'));
     const forbidden = [
       '/services/SelectionServiceProxy.ts',
-      '/services/ClipboardHistoryServiceProxy.ts',
       '/services/InteropServiceProxy.ts',
       '/icons/AsyarIconElement.ts',
       '/lib/focusTracker.ts',
