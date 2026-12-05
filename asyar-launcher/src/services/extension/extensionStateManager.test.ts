@@ -255,18 +255,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         } as ExtendedManifest,
       ],
       [
-        'screen-ocr',
-        {
-          id: 'screen-ocr',
-          name: 'Screen OCR',
-          description: '',
-          version: '1.0.0',
-          type: 'extension',
-          lifecycle: { disableable: true },
-          commands: [],
-        } as ExtendedManifest,
-      ],
-      [
         'scripts',
         {
           id: 'scripts',
@@ -353,7 +341,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
       expect(extensionStateManager.isExtensionDisableable('calculator')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('mcp')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('portals')).toBe(true);
-      expect(extensionStateManager.isExtensionDisableable('screen-ocr')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('scripts')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('shortcuts')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('usage-stats')).toBe(true);
@@ -395,7 +382,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         'calculator',
         'mcp',
         'portals',
-        'screen-ocr',
         'scripts',
         'shortcuts',
         'usage-stats',
@@ -524,7 +510,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         'calculator',
         'mcp',
         'portals',
-        'screen-ocr',
         'scripts',
         'shortcuts',
         'usage-stats',
