@@ -62,4 +62,14 @@ describe('SnippetsServiceProxy', () => {
       undefined,
     );
   });
+
+  it('dispatches openCreateForm via snippets:openCreateForm topic', async () => {
+    await proxy.openCreateForm({ expansion: 'hello' });
+    expect(invoke).toHaveBeenCalledWith(
+      'snippets:openCreateForm',
+      { opts: { expansion: 'hello' } },
+      'ext.test',
+      undefined,
+    );
+  });
 });
