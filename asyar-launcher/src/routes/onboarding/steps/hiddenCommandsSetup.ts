@@ -1,11 +1,29 @@
 import { agentService } from '../../../built-in-features/agents/agentService.svelte';
 import { shortcutService } from '../../../built-in-features/shortcuts/shortcutService';
+import { settingsService } from '../../../services/settings/settingsService.svelte';
 
 export async function setUpHiddenCommand(
   modifier: string,
   key: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const def = agentService.getDefaultAgent();
+  let def = agentService.getDefaultAgent();
+  if (!def && typeof agentService.init === 'function') {
+    await agentService.init();
+    def = agentService.getDefaultAgent();
+  }
+  if (!def) {
+    const enabled = Object.entries(settingsService.currentSettings?.ai?.providers ?? {}).find(
+      ([, cfg]) => cfg?.enabled === true,
+    );
+    if (enabled) {
+      const [providerId, cfg] = enabled;
+      const modelId = cfg?.lastModelId ?? '';
+      def =
+        typeof agentService.upsertDefaultAgent === 'function'
+          ? await agentService.upsertDefaultAgent(providerId, modelId)
+          : ({ providerId, modelId } as ReturnType<typeof agentService.getDefaultAgent>);
+    }
+  }
   if (!def)
     return { ok: false, error: 'No AI provider is connected yet — go back and connect one.' };
   try {
