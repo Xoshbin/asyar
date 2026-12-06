@@ -201,6 +201,13 @@ export type { ShortcodeMap, ISnippetsService } from './contracts/snippets';
 export { SHORTCODE_PATTERN, isValidShortcode } from './contracts/snippets';
 
 export type {
+  IWebPreviewService,
+  WebPreviewResult,
+  WebPreviewUrlOptions,
+  WebPreviewHtmlOptions,
+} from './types/WebPreviewType';
+
+export type {
   IBrowserService,
   BrowserFamily,
   BrowserId,

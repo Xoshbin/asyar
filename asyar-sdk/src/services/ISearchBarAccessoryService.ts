@@ -18,5 +18,6 @@ import type {
 export interface ISearchBarAccessoryService {
   set(opts: SearchBarAccessorySetOptions): Promise<void>;
   clear(): Promise<void>;
+  setQuery(query: string): Promise<void>;
   onChange(handler: SearchBarAccessoryListener): () => void;
 }

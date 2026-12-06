@@ -86,6 +86,7 @@ expands the placement guidance.
 | `ScreenService`            | `IScreenService`            | both                         | `screen:pick-color`, `screen:capture`                                  | Sample screen pixel colors with native eyedropper and extract screen text with on-device OCR                                           |
 | `CalculatorService`        | `ICalculatorService`        | both                         | `calculator:evaluate`                                                  | Evaluate math expressions, unit conversions, and currency conversions via Asyar's calculation engine                                   |
 | `BrowserService`           | `IBrowserService`           | both                         | `browser:*` (per method)                                               | Read bookmarks / history / open tabs and drive page content in paired browsers — requires the Asyar browser companion                  |
+| `WebPreviewService`        | `IWebPreviewService`        | both                         | `network` (URL / remote HTML), none (offline HTML)                     | Render URLs and HTML snippets with real CSS, layout, and images via host-minted `asyar-preview://` frames                              |
 | `OpenerService`            | `IOpenerService`            | both                         | `shell:open-url`, `shell:open-path`, `fs:read`                         | Open URLs, local paths in external applications, or reveal files/folders in the system file manager                                    |
 | `OnboardingService`        | `IOnboardingService`        | both                         | None (implicit)                                                        | Signal first-run onboarding completion and trigger automatic re-dispatch of pending commands                                           |
 | `AiService`                | `IAiService`                | both                         | `ai` (SPIs: `ai:web-search`, `ai:provider`)                            | Prompt the host's configured AI model, contribute web search engines, or contribute custom AI inference providers                      |
@@ -139,6 +140,7 @@ expands the placement guidance.
 - **[ScreenService](./screen-service.md)**
 - **[CalculatorService](./calculator-service.md)**
 - **[BrowserService](./browser-service.md)**
+- **[WebPreviewService](./web-preview-service.md)**
 - **[OpenerService](./opener-service.md)**
 - **[OnboardingService](./onboarding-service.md)**
 - **[AiService](./ai-service.md)**

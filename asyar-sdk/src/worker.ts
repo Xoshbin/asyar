@@ -70,6 +70,7 @@ import { CalculatorServiceProxy } from './services/CalculatorServiceProxy';
 import { AiServiceProxy } from './services/AiServiceProxy';
 import { McpServiceProxy } from './services/McpServiceProxy';
 import { WindowManagementServiceProxy } from './services/WindowManagementService';
+import { WebPreviewServiceProxy } from './services/WebPreviewServiceProxy';
 import { extensionRpc } from './services/ExtensionRpc';
 import type { AiCompletionRequest, AiStreamChunk } from './contracts/aiProvider';
 
@@ -114,6 +115,7 @@ function buildWorkerProxyBag(): Partial<Record<Namespace, BaseServiceProxy>> {
     ai: new AiServiceProxy(),
     mcp: new McpServiceProxy(),
     window: new WindowManagementServiceProxy(),
+    webPreview: new WebPreviewServiceProxy(),
     // Role-neutral: pure postMessage forwarder. Exposes registerAction,
     // unregisterAction, and registerActionHandler so handlers for
     // notification callbacks and search-result actions can register from the

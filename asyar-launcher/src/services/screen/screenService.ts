@@ -17,7 +17,12 @@ export const screenService = {
   async captureText(_extensionId?: string | null): Promise<string | null> {
     return ocrCaptureScreenTextForExtension();
   },
-  async recognizeImageFile(path: string): Promise<string | null> {
+  async recognizeImageFile(
+    extensionIdOrPath: string | null,
+    maybePath?: string,
+  ): Promise<string | null> {
+    const path = maybePath ?? extensionIdOrPath;
+    if (!path) return null;
     return ocrRecognizeImageFile(path);
   },
 };

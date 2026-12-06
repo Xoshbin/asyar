@@ -18,11 +18,12 @@ pub(crate) type SchemeHandler<R> =
 /// Every custom scheme the launcher serves. Add new schemes here, never in
 /// `lib.rs`: `every_scheme_sets_the_cache_policy_on_success_and_error` walks
 /// this list.
-pub(crate) fn schemes<R: Runtime>() -> [(&'static str, SchemeHandler<R>); 3] {
+pub(crate) fn schemes<R: Runtime>() -> [(&'static str, SchemeHandler<R>); 4] {
     [
         ("asyar-extension", handle_extension_request::<R>),
         ("asyar-icon", handle_icon_request::<R>),
         ("asyar-thumb", handle_thumbnail_request::<R>),
+        ("asyar-preview", handle_preview_request::<R>),
     ]
 }
 
@@ -317,11 +318,21 @@ fn extension_mime_type(path: &std::path::Path) -> &'static str {
 
 /// Baseline Content Security Policy for `asyar-extension://` in release builds.
 /// Strictly disallows `'unsafe-eval'`.
-pub(crate) const EXTENSION_CSP_RELEASE: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost data:;";
+pub(crate) const EXTENSION_CSP_RELEASE: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost asyar-thumb: http://asyar-thumb.localhost data:; frame-src asyar-extension: 'self' asyar-preview: http://asyar-preview.localhost;";
 
 /// Content Security Policy for `asyar-extension://` in debug builds.
 /// Allows `'unsafe-eval'` for local development tools.
-pub(crate) const EXTENSION_CSP_DEBUG: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline' 'unsafe-eval'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost data:;";
+pub(crate) const EXTENSION_CSP_DEBUG: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline' 'unsafe-eval'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost asyar-thumb: http://asyar-thumb.localhost data:; frame-src asyar-extension: 'self' asyar-preview: http://asyar-preview.localhost;";
+
+/// Independent Content Security Policy for `asyar-preview://` URL previews:
+/// allows HTTPS stylesheets, images, fonts, and media while forbidding plain
+/// HTTP (preventing blind LAN requests from `network`-only extensions),
+/// scripts, network fetch/XHR, nested frames, objects, and form submissions.
+pub(crate) const PREVIEW_CSP_REMOTE: &str = "default-src 'none'; style-src https: 'unsafe-inline' data:; img-src https: data: blob:; font-src https: data:; media-src https: data:; script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none';";
+
+/// Independent Content Security Policy for offline `asyar-preview://` HTML
+/// previews (`allowRemoteResources: false`).
+pub(crate) const PREVIEW_CSP_OFFLINE: &str = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none';";
 
 /// Resolves the CSP header string based on whether debug mode is enabled.
 pub(crate) fn resolve_extension_csp(is_debug: bool) -> &'static str {
@@ -475,6 +486,40 @@ fn handle_thumbnail_request<R: Runtime>(
     match read_cache_file(&thumbnail_cache_dir, &uri, "asyar-thumb") {
         Ok((_, bytes)) => SchemeResponse::ok("image/png", bytes),
         Err(response) => response,
+    }
+}
+
+// ── asyar-preview:// ──────────────────────────────────────────────────────────
+
+/// Serves host-prepared HTML documents from [`crate::web_preview::WebPreviewState`]
+/// under `asyar-preview://` with an independent strict `script-src 'none'` CSP.
+fn handle_preview_request<R: Runtime>(
+    app: &tauri::AppHandle<R>,
+    request: &tauri::http::Request<Vec<u8>>,
+) -> SchemeResponse {
+    let uri = request.uri().to_string();
+    let path = scheme_path(&uri, "asyar-preview");
+    let path = path.strip_suffix('/').unwrap_or(path);
+    let token = without_query(path);
+
+    if !crate::web_preview::store::WebPreviewStore::is_valid_token(token) {
+        return SchemeResponse::forbidden();
+    }
+
+    let Some(state) = app.try_state::<std::sync::Arc<crate::web_preview::WebPreviewState>>() else {
+        return SchemeResponse::not_found();
+    };
+
+    match state.get(token) {
+        Some(entry) => {
+            let csp = if entry.allow_remote_resources {
+                PREVIEW_CSP_REMOTE
+            } else {
+                PREVIEW_CSP_OFFLINE
+            };
+            SchemeResponse::ok("text/html; charset=utf-8", entry.html).with_csp(csp)
+        }
+        None => SchemeResponse::not_found(),
     }
 }
 
@@ -706,6 +751,10 @@ mod role_injection_tests {
             csp.contains("script-src asyar-extension: 'self' 'unsafe-inline';"),
             "CSP must restrict script-src without unsafe-eval"
         );
+        assert!(
+            csp.contains("frame-src asyar-extension: 'self' asyar-preview: http://asyar-preview.localhost;"),
+            "CSP must allow framing host-minted asyar-preview documents and same-origin extension frames"
+        );
     }
 
     #[test]
@@ -785,6 +834,18 @@ mod scheme_registry_tests {
     /// in [`schemes`] fails here until it gets a fixture, so it can't skip
     /// the cache-policy check below.
     fn seed_fixture(app: &tauri::AppHandle<MockRuntime>, scheme: &str) -> String {
+        match scheme {
+            "asyar-preview" => {
+                let state = std::sync::Arc::new(crate::web_preview::WebPreviewState::new());
+                let token = state
+                    .insert(b"<html><body>probe</body></html>".to_vec(), true, None)
+                    .unwrap();
+                app.manage(state);
+                return format!("{scheme}://localhost/{token}");
+            }
+            "asyar-extension" | "asyar-icon" | "asyar-thumb" => {}
+            other => panic!("add a fixture for the `{other}` scheme"),
+        }
         let data = app.path().app_data_dir().unwrap();
         let (dir, file) = match scheme {
             "asyar-extension" => (data.join("extensions").join("cache-probe"), "probe.js"),
@@ -822,10 +883,15 @@ mod scheme_registry_tests {
 
         for (scheme, handler) in schemes::<MockRuntime>() {
             let found = get(handler, handle, &seed_fixture(handle, scheme));
+            let missing_path = if scheme == "asyar-preview" {
+                "00000000000000000000000000000000"
+            } else {
+                "missing.png"
+            };
             let missing = get(
                 handler,
                 handle,
-                &format!("{scheme}://localhost/missing.png"),
+                &format!("{scheme}://localhost/{missing_path}"),
             );
 
             for (res, status) in [(found, 200), (missing, 404)] {
@@ -1010,5 +1076,59 @@ mod scheme_registry_tests {
         assert!(!worker.contains("color-scheme"), "{worker}");
 
         let _ = std::fs::remove_dir_all(handle.path().app_data_dir().unwrap());
+    }
+
+    #[test]
+    fn preview_scheme_enforces_token_format_and_independent_csp() {
+        let app = isolated_app("org.asyar.test.uri-schemes-preview");
+        let handle = app.handle();
+        let state = std::sync::Arc::new(crate::web_preview::WebPreviewState::new());
+        let remote_token = state
+            .insert(b"<html><body>remote</body></html>".to_vec(), true, None)
+            .unwrap();
+        let offline_token = state
+            .insert(b"<html><body>offline</body></html>".to_vec(), false, None)
+            .unwrap();
+        handle.manage(state);
+
+        let handler = handle_preview_request::<MockRuntime>;
+
+        let bad = get(handler, handle, "asyar-preview://localhost/../etc/passwd");
+        assert_eq!(bad.status().as_u16(), 403);
+
+        let missing = get(
+            handler,
+            handle,
+            "asyar-preview://localhost/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        );
+        assert_eq!(missing.status().as_u16(), 404);
+
+        let remote = get(
+            handler,
+            handle,
+            &format!("http://asyar-preview.localhost/{remote_token}"),
+        );
+        assert_eq!(remote.status().as_u16(), 200);
+        assert_eq!(
+            remote
+                .headers()
+                .get("Content-Security-Policy")
+                .and_then(|v| v.to_str().ok()),
+            Some(PREVIEW_CSP_REMOTE)
+        );
+
+        let offline = get(
+            handler,
+            handle,
+            &format!("asyar-preview://localhost/{offline_token}"),
+        );
+        assert_eq!(offline.status().as_u16(), 200);
+        assert_eq!(
+            offline
+                .headers()
+                .get("Content-Security-Policy")
+                .and_then(|v| v.to_str().ok()),
+            Some(PREVIEW_CSP_OFFLINE)
+        );
     }
 }
