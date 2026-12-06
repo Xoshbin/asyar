@@ -329,6 +329,8 @@ export const VALID_PERMISSIONS = [
   'feedback:announce',
   'tools:register',
   'snippets:contribute',
+  'snippets:read',
+  'snippets:manage',
   'runs:track',
   'browser:tabs.read',
   'browser:tabs.write',

@@ -21,7 +21,6 @@ export const BUILT_IN_FEATURE_IDS = new Set<string>([
   'scripts',
   'settings',
   'shortcuts',
-  'snippets',
   'store',
   'system',
   'system-settings',

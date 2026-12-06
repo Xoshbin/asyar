@@ -251,6 +251,14 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     description:
       'Contribute shortcode expansions to the global keystroke matcher, replacing typed shortcodes in any app.',
   },
+  'snippets:read': {
+    title: 'Read snippets',
+    description: 'Read saved text expansion snippets and expansion status.',
+  },
+  'snippets:manage': {
+    title: 'Manage snippets',
+    description: 'Create, edit, delete, paste, and toggle global text expansion snippets.',
+  },
   'runs:track': {
     title: 'Track background runs',
     description: "Start and manage long-running work shown in the launcher's runs UI.",

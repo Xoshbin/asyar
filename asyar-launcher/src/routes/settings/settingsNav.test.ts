@@ -21,7 +21,7 @@ describe('resolveNavigation', () => {
     });
   });
 
-  it.each(['file-search', 'scripts', 'snippets', 'agents', 'browsers'])(
+  it.each(['file-search', 'scripts', 'agents', 'browsers'])(
     'routes the real built-in manifest id %s to built-in-features',
     (id) => {
       expect(resolveNavigation({ tab: 'extensions', extensionId: id }, false)).toEqual({

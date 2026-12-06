@@ -169,7 +169,7 @@ describe('built-in action shortcut declarations', () => {
           if (count > 1) {
             if (chord === 'Mod+.' && count === 2) continue;
             if (
-              (feature === 'scripts' || feature === 'snippets' || feature === 'portals') &&
+              (feature === 'scripts' || feature === 'portals') &&
               chord === 'Enter' &&
               count === 2
             )
@@ -214,15 +214,10 @@ describe('built-in action shortcut declarations', () => {
   });
 
   it('migrated the known duplicated and standardized Raycast chords', () => {
-    const snippets = sourceDeclarations('snippets').map((d) => d.shortcut);
     const portals = sourceDeclarations('portals').map((d) => d.shortcut);
     const fileSearch = sourceDeclarations('file-search').map((d) => d.shortcut);
     const agents = sourceDeclarations('agents').map((d) => d.shortcut);
 
-    expect(snippets).toContain('Mod+N');
-    expect(snippets).toContain('Mod+.');
-    expect(snippets).toContain('Control+X');
-    expect(snippets).toContain('Control+Shift+X');
     expect(portals).toContain('Mod+N');
     expect(portals).toContain('Control+X');
     expect(fileSearch).toContain('Mod+.');
