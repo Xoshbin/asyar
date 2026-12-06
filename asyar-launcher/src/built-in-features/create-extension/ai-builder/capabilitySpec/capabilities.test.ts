@@ -48,6 +48,7 @@ const GET_REQUIRED_PERMISSIONS = [
   'network:secrets',
   'notes:read',
   'notes:write',
+  'notes:manage',
   'notifications:send',
   'oauth:use',
   'power:inhibit',

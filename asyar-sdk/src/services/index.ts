@@ -23,7 +23,14 @@ export { EntitlementServiceProxy } from './EntitlementServiceProxy';
 
 export type { IStorageService } from './IStorageService';
 export { StorageServiceProxy } from './StorageServiceProxy';
-export type { INotesService, NoteSearchHit, NoteDetail } from './INotesService';
+export type {
+  INotesService,
+  NoteSearchHit,
+  NoteDetail,
+  StoredNoteRecord,
+  NoteSearchResult,
+  NoteUpdateChanges,
+} from './INotesService';
 export { NotesServiceProxy } from './NotesServiceProxy';
 
 export type { IPreferencesService, PreferenceValue } from './IPreferencesService';

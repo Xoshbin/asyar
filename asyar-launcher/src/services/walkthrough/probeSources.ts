@@ -1,13 +1,31 @@
 import { snippetStore } from '../../built-in-features/snippets/snippetStore.svelte';
 import { portalStore } from '../../built-in-features/portals/portalStore.svelte';
-import { noteStore } from '../../built-in-features/notes/noteStore.svelte';
 import { shortcutStore } from '../../built-in-features/shortcuts/shortcutStore.svelte';
 import { aliasStore } from '../../built-in-features/aliases/aliasStore.svelte';
+import { noteGetAll } from '../../lib/ipc/commands';
+import { appListen } from '../../lib/ipc/bridgeEvents';
 import { countUserCreatedPortals } from './portalCounting';
 import type { ProbeSources } from './walkthroughService.svelte';
 
 type CountProvider = () => number;
 let installedExtensionCountProvider: CountProvider = () => 0;
+let cachedNoteCount = 0;
+
+export async function refreshNoteCountProbe(): Promise<void> {
+  try {
+    const notes = await noteGetAll();
+    cachedNoteCount = notes?.length ?? 0;
+  } catch {
+    // Keep last known count
+  }
+}
+
+export async function initNoteCountProbe(): Promise<void> {
+  await refreshNoteCountProbe();
+  await appListen('notes:changed', () => {
+    void refreshNoteCountProbe();
+  }).catch(() => {});
+}
 
 export function setInstalledExtensionCountProvider(provider: CountProvider): void {
   installedExtensionCountProvider = provider;
@@ -22,6 +40,6 @@ export const walkthroughProbeSources: ProbeSources = {
   aliasCount: () => aliasStore.list?.length ?? 0,
   shortcutCount: () => shortcutStore.shortcuts?.length ?? 0,
   portalCount: () => countUserCreatedPortals(portalStore.portals),
-  noteCount: () => noteStore.notes?.length ?? 0,
+  noteCount: () => cachedNoteCount,
   installedExtensionCount: () => installedExtensionCountProvider(),
 };
