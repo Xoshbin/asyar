@@ -383,16 +383,27 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         // OS user directory paths — gated behind files:read so unprivileged
         // extensions cannot fingerprint the user's OS username or layout.
         "asyar:api:environment:getPaths" => Some("files:read"),
-        // Notes SDK service — third-party extensions can search/read/create/
-        // append to the user's Notes (never update-in-place or delete an
-        // arbitrary note by id, so a buggy or malicious extension cannot
-        // silently corrupt or destroy the user's own notes; see
-        // NotesServiceProxy for the full rationale).
-        "asyar:api:notes:search" => Some("notes:read"),
-        "asyar:api:notes:list" => Some("notes:read"),
-        "asyar:api:notes:get" => Some("notes:read"),
-        "asyar:api:notes:create" => Some("notes:write"),
-        "asyar:api:notes:append" => Some("notes:write"),
+        // Notes SDK service — `notes:read` and `notes:write` are safe for
+        // third-party extensions (search/read/create/append only); `notes:manage`
+        // grants full CRUD, export, and desktop sticky-note control.
+        "asyar:api:notes:search"
+        | "asyar:api:notes:list"
+        | "asyar:api:notes:get"
+        | "asyar:api:notes:getAll"
+        | "asyar:api:notes:searchFull"
+        | "asyar:api:notes:backlinks"
+        | "asyar:api:notes:subscribeChanged"
+        | "asyar:api:notes:unsubscribeChanged" => Some("notes:read"),
+        "asyar:api:notes:create" | "asyar:api:notes:append" => Some("notes:write"),
+        "asyar:api:notes:upsert"
+        | "asyar:api:notes:update"
+        | "asyar:api:notes:remove"
+        | "asyar:api:notes:togglePin"
+        | "asyar:api:notes:exportMarkdown"
+        | "asyar:api:notes:stickyOpen"
+        | "asyar:api:notes:stickyClose"
+        | "asyar:api:notes:stickyNew"
+        | "asyar:api:notes:stickyIsStuck" => Some("notes:manage"),
         // Agent runs — extension-owned Tier 2 run tracking. Previously ungated
         // (fail-open hole): any extension could start/write/cancel runs without
         // declaring anything. Mirrors the JS PERMISSION_MAP's runs:track.
@@ -913,6 +924,62 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:notes:append"),
             Some("notes:write")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:getAll"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:searchFull"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:backlinks"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:subscribeChanged"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:unsubscribeChanged"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:upsert"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:update"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:remove"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:togglePin"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:exportMarkdown"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:stickyOpen"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:stickyClose"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:stickyNew"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:stickyIsStuck"),
+            Some("notes:manage")
         );
     }
 

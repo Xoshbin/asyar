@@ -214,15 +214,11 @@ describe('built-in action shortcut declarations', () => {
   });
 
   it('migrated the known duplicated and standardized Raycast chords', () => {
-    const notes = sourceDeclarations('notes').map((d) => d.shortcut);
     const snippets = sourceDeclarations('snippets').map((d) => d.shortcut);
     const portals = sourceDeclarations('portals').map((d) => d.shortcut);
     const fileSearch = sourceDeclarations('file-search').map((d) => d.shortcut);
     const agents = sourceDeclarations('agents').map((d) => d.shortcut);
 
-    expect(notes).toContain('Mod+N');
-    expect(notes).toContain('Mod+.');
-    expect(notes).toContain('Control+X');
     expect(snippets).toContain('Mod+N');
     expect(snippets).toContain('Mod+.');
     expect(snippets).toContain('Control+X');

@@ -642,10 +642,6 @@ pub fn get_builtin_records() -> Vec<ExtensionRecord> {
                     include_str!("../../../src/built-in-features/mcp/manifest.json"),
                 ),
                 (
-                    "notes",
-                    include_str!("../../../src/built-in-features/notes/manifest.json"),
-                ),
-                (
                     "portals",
                     include_str!("../../../src/built-in-features/portals/manifest.json"),
                 ),
@@ -2650,7 +2646,7 @@ mod manifest_schema_tests {
     #[test]
     fn test_get_builtin_records_statically_compiled() {
         let records = get_builtin_records();
-        assert_eq!(records.len(), 22, "expected 22 built-in feature records");
+        assert_eq!(records.len(), 21, "expected 21 built-in feature records");
         for record in &records {
             assert!(
                 record.is_built_in,

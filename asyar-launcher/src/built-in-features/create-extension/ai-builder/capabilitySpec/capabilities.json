@@ -28,6 +28,7 @@
     "network:secrets",
     "notes:read",
     "notes:write",
+    "notes:manage",
     "notifications:send",
     "oauth:use",
     "power:inhibit",

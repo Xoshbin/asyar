@@ -343,6 +343,7 @@ export const VALID_PERMISSIONS = [
   'files:search-provider',
   'notes:read',
   'notes:write',
+  'notes:manage',
   'mcp',
   'ai',
   'ai:web-search',

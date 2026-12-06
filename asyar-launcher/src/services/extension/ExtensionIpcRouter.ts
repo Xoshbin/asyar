@@ -91,6 +91,20 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'notes:get': ['idOrTitle'],
   'notes:create': ['title', 'body'],
   'notes:append': ['idOrTitle', 'text'],
+  'notes:getAll': [],
+  'notes:searchFull': ['query', 'limit'],
+  'notes:backlinks': ['idOrTitle'],
+  'notes:upsert': ['note'],
+  'notes:update': ['id', 'changes', 'updatedAt'],
+  'notes:remove': ['id'],
+  'notes:togglePin': ['id'],
+  'notes:exportMarkdown': ['id'],
+  'notes:stickyOpen': ['noteId'],
+  'notes:stickyClose': ['noteId'],
+  'notes:stickyNew': [],
+  'notes:stickyIsStuck': ['noteId'],
+  'notes:subscribeChanged': [],
+  'notes:unsubscribeChanged': ['subscriptionId'],
 
   // ai
   'ai:complete': ['prompt', 'options'],
@@ -636,6 +650,13 @@ export class ExtensionIpcRouter {
           }
         }
       }
+    }
+    if (ns === 'notes' && methodName === 'subscribeChanged') {
+      const callerId = isPrivilegedHostContext ? (extensionId ?? 'notes') : extensionId;
+      if (!callerId) {
+        throw new Error(`Caller identity missing for ${type}`);
+      }
+      args = [callerId, originRole ?? 'view'];
     }
     if (
       ns === 'clipboard' &&
