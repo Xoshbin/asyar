@@ -41,13 +41,19 @@ describe('asyar-sdk/preview', () => {
   });
 
   it('wrapReaderHtml wraps body in styled reader document and strips scripts', () => {
-    const doc = wrapReaderHtml('<h1>Article</h1><script>evil()</script>', {
-      theme: 'dark',
-      pageUrl: 'https://example.com/post',
-    });
+    const doc = wrapReaderHtml(
+      '<h1>Article</h1><img src="https://example.com/logo.png"><script>evil()</script>',
+      {
+        theme: 'dark',
+        pageUrl: 'https://example.com/post',
+        stripExternalImages: true,
+      },
+    );
     expect(doc).toContain('<!DOCTYPE html>');
+    expect(doc).toContain('background: transparent;');
     expect(doc).toContain('<base href="https://example.com/" target="_blank">');
     expect(doc).toContain('<h1>Article</h1>');
+    expect(doc).not.toContain('https://example.com/logo.png');
     expect(doc).not.toContain('<script>');
   });
 });

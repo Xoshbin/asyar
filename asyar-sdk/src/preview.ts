@@ -192,6 +192,8 @@ export async function handleMarkdownCopyClick(
 export interface WrapReaderHtmlOptions {
   theme?: 'dark' | 'light';
   pageUrl?: string;
+  /** Strip external `http(s)://` `<img>` tags blocked by extension CSP so broken placeholders don't push text offscreen. */
+  stripExternalImages?: boolean;
 }
 
 /**
@@ -200,7 +202,10 @@ export interface WrapReaderHtmlOptions {
  */
 export function wrapReaderHtml(bodyHtml: string, options: WrapReaderHtmlOptions = {}): string {
   const isLight = options.theme === 'light';
-  const sanitized = sanitizeHtml(bodyHtml);
+  let sanitized = sanitizeHtml(bodyHtml);
+  if (options.stripExternalImages) {
+    sanitized = sanitized.replace(/<img\b[^>]*\bsrc\s*=\s*["']?https?:\/\/[^>]*>/gi, '');
+  }
   let baseTag = '';
   if (options.pageUrl) {
     try {
@@ -211,11 +216,10 @@ export function wrapReaderHtml(bodyHtml: string, options: WrapReaderHtmlOptions 
     }
   }
 
-  const bg = isLight ? '#ffffff' : '#18181b';
   const fg = isLight ? '#18181b' : '#f4f4f5';
   const muted = isLight ? '#52525b' : '#a1a1aa';
   const border = isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.12)';
-  const surface = isLight ? '#f4f4f5' : '#27272a';
+  const surface = isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.06)';
   const accent = isLight ? '#2563eb' : '#60a5fa';
 
   return `<!DOCTYPE html>
@@ -229,7 +233,7 @@ ${baseTag}
   html, body {
     margin: 0;
     padding: 0;
-    background: ${bg};
+    background: transparent;
     color: ${fg};
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 13.5px;
