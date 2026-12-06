@@ -52,7 +52,11 @@ async function ensureNotesChangedListener(): Promise<void> {
     return;
   }
   listenPromise = appListen('notes:changed', () => {
+    const delivered = new Set<string>();
     for (const sub of changedSubscribers.values()) {
+      const targetKey = `${sub.extensionId}\0${sub.role}`;
+      if (delivered.has(targetKey)) continue;
+      delivered.add(targetKey);
       postToExtension(sub.extensionId, sub.role, {
         type: 'asyar:event:notes:changed',
         payload: {},
@@ -133,13 +137,6 @@ export const notesService = {
   },
 
   async subscribeChanged(subscriberId: string, role: NotesListenerRole = 'view'): Promise<string> {
-    // Deduplicate by (extensionId, role) so a torn-down/reloaded context
-    // cannot accumulate duplicate delivery targets.
-    for (const [id, existing] of changedSubscribers) {
-      if (existing.extensionId === subscriberId && existing.role === role) {
-        changedSubscribers.delete(id);
-      }
-    }
     const subscriptionId = crypto.randomUUID();
     changedSubscribers.set(subscriptionId, { extensionId: subscriberId, role });
     await ensureNotesChangedListener();

@@ -3,14 +3,12 @@ import { portalStore } from '../../built-in-features/portals/portalStore.svelte'
 import { shortcutStore } from '../../built-in-features/shortcuts/shortcutStore.svelte';
 import { aliasStore } from '../../built-in-features/aliases/aliasStore.svelte';
 import { noteGetAll } from '../../lib/ipc/commands';
-import { appListen } from '../../lib/ipc/bridgeEvents';
 import { countUserCreatedPortals } from './portalCounting';
 import type { ProbeSources } from './walkthroughService.svelte';
 
 type CountProvider = () => number;
 let installedExtensionCountProvider: CountProvider = () => 0;
 let cachedNoteCount = 0;
-let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
 export async function refreshNoteCountProbe(): Promise<void> {
   try {
@@ -23,13 +21,6 @@ export async function refreshNoteCountProbe(): Promise<void> {
 
 export async function initNoteCountProbe(): Promise<void> {
   await refreshNoteCountProbe();
-  await appListen('notes:changed', () => {
-    if (refreshTimer) clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(() => {
-      refreshTimer = null;
-      void refreshNoteCountProbe();
-    }, 1000);
-  }).catch(() => {});
 }
 
 export function setInstalledExtensionCountProvider(provider: CountProvider): void {
