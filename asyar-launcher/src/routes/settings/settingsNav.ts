@@ -114,7 +114,6 @@ export const SETTINGS_TAB_KEYWORDS: Partial<Record<SettingsTabId, string[]>> = {
     'browsers',
     'scripts',
     'calculator',
-    'notes',
     'portals',
     'ocr',
     'window management',

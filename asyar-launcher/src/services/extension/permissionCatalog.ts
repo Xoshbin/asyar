@@ -111,6 +111,10 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     description:
       "Create new notes and add text to the end of existing ones. Cannot overwrite or delete a note's existing content.",
   },
+  'notes:manage': {
+    title: 'Manage notes and sticky notes',
+    description: 'Edit, pin, delete, export notes, and open or close desktop sticky-note windows.',
+  },
   'shell:spawn': {
     title: 'Run programs',
     description: 'Spawn OS processes and read their output. Grants broad system access.',

@@ -211,9 +211,9 @@ describe('kindLabel / sourceLabel resolution', () => {
   });
 
   it('shows "Asyar" as the source of a built-in feature instead of repeating its name', () => {
-    const getManifest = (_id: string) => ({ name: 'Notes' });
+    const getManifest = (_id: string) => ({ name: 'Snippets' });
     const { kindLabel, sourceLabel } = resolveItemMeta(
-      makeResult({ type: 'command', extensionId: 'notes' }),
+      makeResult({ type: 'command', extensionId: 'snippets' }),
       getManifest,
     );
     expect(kindLabel).toBe('Command');

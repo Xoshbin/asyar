@@ -39,6 +39,7 @@ export const GATED_PERMISSIONS = [
   "network",
   "network:lan",
   "network:secrets",
+  "notes:manage",
   "notes:read",
   "notes:write",
   "notifications:send",
