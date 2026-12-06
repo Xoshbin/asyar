@@ -74,6 +74,7 @@ export const ALWAYS_INJECTS_CALLER_ID = new Set<Namespace>([
   'files',
   'opener',
   'browser',
+  'webPreview',
 ] as const satisfies readonly Namespace[]);
 
 /**
@@ -220,6 +221,7 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   // searchBar
   'searchBar:set': ['opts'],
   'searchBar:clear': [],
+  'searchBar:setQuery': ['query'],
 
   // feedback
   'feedback:report': ['feedback'],
@@ -299,6 +301,11 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'browser:unsubscribeTabsChanged': ['subscriptionId'],
   'browser:subscribePageChanged': [],
   'browser:unsubscribePageChanged': ['subscriptionId'],
+
+  // webPreview
+  'webPreview:createFromUrl': ['url', 'options'],
+  'webPreview:createFromHtml': ['html', 'options'],
+  'webPreview:revoke': ['token'],
 
   // actions
   'actions:registerAction': ['action'],

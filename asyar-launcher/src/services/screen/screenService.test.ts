@@ -46,4 +46,29 @@ describe('screenService (host)', () => {
     expect(result).toBe('recognized text');
     expect(invoke).toHaveBeenCalledWith('ocr_capture_screen_text', undefined);
   });
+
+  it('recognizeImageFile accepts (extensionId, path) from ExtensionIpcRouter', async () => {
+    vi.mocked(invoke).mockResolvedValueOnce('hello from image');
+
+    const result = await screenService.recognizeImageFile(
+      'org.asyar.clipboard-history',
+      '/tmp/shot.png',
+    );
+
+    expect(result).toBe('hello from image');
+    expect(invoke).toHaveBeenCalledWith('ocr_recognize_image_file', {
+      imagePath: '/tmp/shot.png',
+    });
+  });
+
+  it('recognizeImageFile accepts direct (path) from host callers', async () => {
+    vi.mocked(invoke).mockResolvedValueOnce('host text');
+
+    const result = await screenService.recognizeImageFile('/tmp/direct.png');
+
+    expect(result).toBe('host text');
+    expect(invoke).toHaveBeenCalledWith('ocr_recognize_image_file', {
+      imagePath: '/tmp/direct.png',
+    });
+  });
 });

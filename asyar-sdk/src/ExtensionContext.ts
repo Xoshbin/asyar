@@ -41,6 +41,7 @@ import { BrowserServiceProxy } from './services/BrowserServiceProxy';
 import { FilesServiceProxy } from './services/FilesServiceProxy';
 import { OpenerServiceProxy } from './services/OpenerServiceProxy';
 import { EnvironmentServiceProxy } from './services/EnvironmentServiceProxy';
+import { WebPreviewServiceProxy } from './services/WebPreviewServiceProxy';
 import { extensionRpc } from './services/ExtensionRpc';
 
 import { PreferencesFacade, type PreferencesSnapshot } from './PreferencesFacade';
@@ -94,6 +95,7 @@ function buildFullProxyBag(): Partial<Record<Namespace, BaseServiceProxy>> {
     ai: new AiServiceProxy(),
     mcp: new McpServiceProxy(),
     snippets: new SnippetsServiceProxy(),
+    webPreview: new WebPreviewServiceProxy(),
   };
 }
 
