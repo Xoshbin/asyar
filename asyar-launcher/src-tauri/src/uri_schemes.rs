@@ -318,16 +318,17 @@ fn extension_mime_type(path: &std::path::Path) -> &'static str {
 
 /// Baseline Content Security Policy for `asyar-extension://` in release builds.
 /// Strictly disallows `'unsafe-eval'`.
-pub(crate) const EXTENSION_CSP_RELEASE: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost asyar-thumb: http://asyar-thumb.localhost data:; frame-src asyar-preview: http://asyar-preview.localhost;";
+pub(crate) const EXTENSION_CSP_RELEASE: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost asyar-thumb: http://asyar-thumb.localhost data:; frame-src asyar-extension: 'self' asyar-preview: http://asyar-preview.localhost;";
 
 /// Content Security Policy for `asyar-extension://` in debug builds.
 /// Allows `'unsafe-eval'` for local development tools.
-pub(crate) const EXTENSION_CSP_DEBUG: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline' 'unsafe-eval'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost asyar-thumb: http://asyar-thumb.localhost data:; frame-src asyar-preview: http://asyar-preview.localhost;";
+pub(crate) const EXTENSION_CSP_DEBUG: &str = "default-src asyar-extension: 'self'; script-src asyar-extension: 'self' 'unsafe-inline' 'unsafe-eval'; style-src asyar-extension: 'self' 'unsafe-inline'; font-src asyar-extension: 'self' data:; img-src asyar-extension: 'self' asyar-icon: http://asyar-icon.localhost asyar-thumb: http://asyar-thumb.localhost data:; frame-src asyar-extension: 'self' asyar-preview: http://asyar-preview.localhost;";
 
 /// Independent Content Security Policy for `asyar-preview://` URL previews:
-/// allows remote stylesheets, images, fonts, and media while forbidding all
+/// allows HTTPS stylesheets, images, fonts, and media while forbidding plain
+/// HTTP (preventing blind LAN requests from `network`-only extensions),
 /// scripts, network fetch/XHR, nested frames, objects, and form submissions.
-pub(crate) const PREVIEW_CSP_REMOTE: &str = "default-src 'none'; style-src https: http: 'unsafe-inline' data:; img-src https: http: data: blob:; font-src https: http: data:; media-src https: http: data:; script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none';";
+pub(crate) const PREVIEW_CSP_REMOTE: &str = "default-src 'none'; style-src https: 'unsafe-inline' data:; img-src https: data: blob:; font-src https: data:; media-src https: data:; script-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none';";
 
 /// Independent Content Security Policy for offline `asyar-preview://` HTML
 /// previews (`allowRemoteResources: false`).
@@ -751,8 +752,8 @@ mod role_injection_tests {
             "CSP must restrict script-src without unsafe-eval"
         );
         assert!(
-            csp.contains("frame-src asyar-preview: http://asyar-preview.localhost;"),
-            "CSP must allow framing host-minted asyar-preview documents"
+            csp.contains("frame-src asyar-extension: 'self' asyar-preview: http://asyar-preview.localhost;"),
+            "CSP must allow framing host-minted asyar-preview documents and same-origin extension frames"
         );
     }
 

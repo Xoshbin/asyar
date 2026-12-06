@@ -87,6 +87,7 @@ export interface IWebPreviewService {
   let { context }: { context: ExtensionContext } = $props();
   const webPreview = context.getService<IWebPreviewService>('webPreview');
 
+  let urlInput = $state('https://example.com');
   let preview = $state<WebPreviewResult | null>(null);
 
   async function loadUrl(url: string) {
@@ -98,6 +99,11 @@ export interface IWebPreviewService {
     if (preview?.token) void webPreview.revoke(preview.token);
   });
 </script>
+
+<div>
+  <input type="url" bind:value={urlInput} />
+  <button type="button" onclick={() => void loadUrl(urlInput)}>Preview</button>
+</div>
 
 {#if preview?.status === 'ok' && preview.previewUrl && !preview.isLikelySpa}
   <iframe
@@ -112,6 +118,13 @@ export interface IWebPreviewService {
   <div>
     {#if preview.title}<h3>{preview.title}</h3>{/if}
     {#if preview.description}<p>{preview.description}</p>{/if}
+    {#if preview.status === 'unsupported'}
+      <p>
+        Cannot preview {preview.contentType ?? 'this content type'}: {preview.finalUrl ?? urlInput}
+      </p>
+    {:else if preview.status === 'error'}
+      <p>{preview.error ?? 'Failed to load preview'}</p>
+    {/if}
   </div>
 {/if}
 ```

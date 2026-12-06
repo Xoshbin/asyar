@@ -6,6 +6,10 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function escapeAttr(text: string): string {
+  return escapeHtml(text).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 export function isContentTruncated(content: string, maxChars = MAX_PREVIEW_CHARS): boolean {
   return content.length > maxChars;
 }
@@ -134,7 +138,7 @@ mdRenderer.code = function (token) {
   return (
     `<div class="md-code-block">` +
     `<div class="md-code-header">${langLabel}<button type="button" class="md-copy-btn" data-code="${encodeURIComponent(code)}">Copy</button></div>` +
-    `<pre><code class="language-${escapeHtml(lang)}">${escapeHtml(code)}</code></pre>` +
+    `<pre><code class="language-${escapeAttr(lang)}">${escapeHtml(code)}</code></pre>` +
     `</div>`
   );
 };
@@ -210,7 +214,7 @@ export function wrapReaderHtml(bodyHtml: string, options: WrapReaderHtmlOptions 
   if (options.pageUrl) {
     try {
       const origin = new URL(options.pageUrl).origin;
-      baseTag = `<base href="${escapeHtml(origin)}/" target="_blank">`;
+      baseTag = `<base href="${escapeAttr(origin)}/" target="_blank">`;
     } catch {
       // Ignore invalid pageUrl
     }

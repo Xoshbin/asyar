@@ -2,8 +2,11 @@
 
 use super::service::{self, WebPreviewResult};
 use super::WebPreviewState;
+use crate::commands::system::build_lan_policy;
 use crate::error::AppError;
+use crate::network::client_pool::ScopedHttpClientPool;
 use crate::permissions::ExtensionPermissionRegistry;
+use crate::storage::DataStore;
 use std::sync::Arc;
 use tauri::State;
 
@@ -14,9 +17,20 @@ pub async fn web_preview_create_from_url(
     timeout_ms: Option<u64>,
     state: State<'_, Arc<WebPreviewState>>,
     registry: State<'_, ExtensionPermissionRegistry>,
+    store: State<'_, DataStore>,
+    client_pool: State<'_, ScopedHttpClientPool>,
 ) -> Result<WebPreviewResult, AppError> {
     registry.check(&caller_extension_id, "network")?;
-    Ok(service::create_from_url(&state, caller_extension_id, &url, timeout_ms).await)
+    let lan_policy = build_lan_policy(&registry, &store, caller_extension_id.as_deref())?;
+    Ok(service::create_from_url(
+        &state,
+        caller_extension_id,
+        &url,
+        timeout_ms,
+        lan_policy.as_ref(),
+        &client_pool,
+    )
+    .await)
 }
 
 #[tauri::command]

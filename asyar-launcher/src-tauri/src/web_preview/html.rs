@@ -38,8 +38,8 @@ fn contains_tag_ci(haystack: &str, needle_lower: &str) -> bool {
     lower.contains(needle_lower)
 }
 
-/// Removes all `<tag ...>...</tag>` blocks (case-insensitive), including an
-/// unclosed trailing `<tag ...` block.
+/// Removes all `<tag ...>...</tag>` (and self-closing `<tag .../>` for script)
+/// blocks (case-insensitive), ignoring HTML comments and `<textarea>` raw text.
 fn strip_tag_block(input: &str, tag_name: &str) -> String {
     let open_pat = format!("<{tag_name}");
     let close_pat = format!("</{tag_name}");
@@ -47,35 +47,74 @@ fn strip_tag_block(input: &str, tag_name: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut cursor = 0;
 
-    while let Some(rel_start) = lower[cursor..].find(&open_pat) {
-        let start = cursor + rel_start;
-        // Ensure `<script` isn't a prefix of `<scripting` etc.
-        let after = lower.as_bytes().get(start + open_pat.len()).copied();
-        if !matches!(after, Some(b' ' | b'\t' | b'\n' | b'\r' | b'>' | b'/')) {
-            let next = start + open_pat.len();
-            out.push_str(&input[cursor..next]);
-            cursor = next;
-            continue;
-        }
-
-        out.push_str(&input[cursor..start]);
-
-        if let Some(rel_close) = lower[start..].find(&close_pat) {
-            let close_start = start + rel_close;
-            if let Some(rel_gt) = lower[close_start..].find('>') {
-                cursor = close_start + rel_gt + 1;
+    while cursor < input.len() {
+        // Preserve HTML comments verbatim so `<script>` inside a comment doesn't eat the rest of the page.
+        if lower[cursor..].starts_with("<!--") {
+            if let Some(rel_end) = lower[cursor + 4..].find("-->") {
+                let end = cursor + 4 + rel_end + 3;
+                out.push_str(&input[cursor..end]);
+                cursor = end;
                 continue;
             }
+            out.push_str(&input[cursor..]);
+            break;
         }
-        // Unclosed <script> tail: drop the remainder.
-        cursor = input.len();
-        break;
+
+        // Preserve <textarea>...</textarea> raw text verbatim when stripping <script>.
+        if tag_name.eq_ignore_ascii_case("script")
+            && starts_with_tag_ci(&lower[cursor..], "<textarea")
+        {
+            if let Some(rel_end) = lower[cursor..].find("</textarea>") {
+                let end = cursor + rel_end + "</textarea>".len();
+                out.push_str(&input[cursor..end]);
+                cursor = end;
+                continue;
+            }
+            out.push_str(&input[cursor..]);
+            break;
+        }
+
+        if starts_with_tag_ci(&lower[cursor..], &open_pat) {
+            if let Some(rel_gt) = lower[cursor..].find('>') {
+                let tag_end = cursor + rel_gt;
+                // Self-closing XHTML tag (e.g. `<script src="app.js"/>`).
+                if tag_end > cursor && input.as_bytes()[tag_end - 1] == b'/' {
+                    cursor = tag_end + 1;
+                    continue;
+                }
+            }
+
+            if let Some(rel_close) = lower[cursor..].find(&close_pat) {
+                let close_start = cursor + rel_close;
+                if let Some(rel_gt) = lower[close_start..].find('>') {
+                    cursor = close_start + rel_gt + 1;
+                    continue;
+                }
+            }
+            // Unclosed <script> tail: drop the remainder.
+            break;
+        }
+
+        // Advance to next `<` to avoid scanning char-by-char.
+        if let Some(rel_lt) = lower[cursor + 1..].find('<') {
+            let next = cursor + 1 + rel_lt;
+            out.push_str(&input[cursor..next]);
+            cursor = next;
+        } else {
+            out.push_str(&input[cursor..]);
+            break;
+        }
     }
 
-    if cursor < input.len() {
-        out.push_str(&input[cursor..]);
-    }
     out
+}
+
+fn starts_with_tag_ci(slice_lower: &str, open_pat: &str) -> bool {
+    if !slice_lower.starts_with(open_pat) {
+        return false;
+    }
+    let after = slice_lower.as_bytes().get(open_pat.len()).copied();
+    matches!(after, Some(b' ' | b'\t' | b'\n' | b'\r' | b'>' | b'/'))
 }
 
 fn strip_base_tags(input: &str) -> String {
@@ -153,18 +192,38 @@ fn inject_head_tags(input: &str, base_url: Option<&str>) -> String {
         return input.to_string();
     }
 
-    if let Some(pos) = lower.find("<head") {
-        if let Some(rel_gt) = lower[pos..].find('>') {
-            let insert_at = pos + rel_gt + 1;
-            let mut out = String::with_capacity(input.len() + snippet.len());
-            out.push_str(&input[..insert_at]);
-            out.push_str(&snippet);
-            out.push_str(&input[insert_at..]);
-            return out;
-        }
+    if let Some(insert_at) = find_head_insert_pos(&lower) {
+        let mut out = String::with_capacity(input.len() + snippet.len());
+        out.push_str(&input[..insert_at]);
+        out.push_str(&snippet);
+        out.push_str(&input[insert_at..]);
+        return out;
     }
 
     format!("<head>{snippet}</head>{input}")
+}
+
+/// Finds the byte offset immediately after the opening `<head...>` tag while
+/// skipping HTML comments like `<!-- <head> -->`.
+fn find_head_insert_pos(lower: &str) -> Option<usize> {
+    let mut cursor = 0;
+    while cursor < lower.len() {
+        if lower[cursor..].starts_with("<!--") {
+            let rel_end = lower[cursor + 4..].find("-->")?;
+            cursor = cursor + 4 + rel_end + 3;
+            continue;
+        }
+        if starts_with_tag_ci(&lower[cursor..], "<head") {
+            let rel_gt = lower[cursor..].find('>')?;
+            return Some(cursor + rel_gt + 1);
+        }
+        if let Some(rel_lt) = lower[cursor + 1..].find('<') {
+            cursor = cursor + 1 + rel_lt;
+        } else {
+            break;
+        }
+    }
+    None
 }
 
 fn extract_title(raw: &str) -> Option<String> {
@@ -366,5 +425,16 @@ mod tests {
         assert!(prepared
             .html
             .starts_with(r#"<head><meta charset="utf-8"><base href="https://example.com/?a=&quot;b&quot;" target="_blank"></head>"#));
+    }
+
+    #[test]
+    fn preserves_textarea_and_skips_commented_head_and_handles_self_closing_script() {
+        let raw = r#"<!-- <head> --><html><head><script src="app.js"/></head><body><textarea><script></textarea><p>Keep</p></body></html>"#;
+        let prepared = prepare_html(raw, Some("https://example.com/"));
+        assert!(prepared.html.contains("<p>Keep</p>"));
+        assert!(prepared.html.contains("<textarea><script></textarea>"));
+        assert!(prepared
+            .html
+            .contains(r#"<html><head><meta charset="utf-8"><base href="https://example.com/" target="_blank"></head>"#));
     }
 }

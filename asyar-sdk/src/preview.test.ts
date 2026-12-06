@@ -56,4 +56,10 @@ describe('asyar-sdk/preview', () => {
     expect(doc).not.toContain('https://example.com/logo.png');
     expect(doc).not.toContain('<script>');
   });
+
+  it('renderMarkdown escapes quotes in code fence language attribute', () => {
+    const html = renderMarkdown('```js" style="color:red\nconst a = 1;\n```');
+    expect(html).toContain('class="language-js&quot; style=&quot;color:red"');
+    expect(html).not.toContain('style="color:red"');
+  });
 });
