@@ -192,6 +192,93 @@ pub struct FetchedBytes {
     pub url: String,
 }
 
+/// HTML response from [`fetch_html_document`], preserving the post-redirect
+/// `final_url` so `<base href>` resolves relative assets accurately.
+#[derive(Debug)]
+pub struct HtmlFetchOutput {
+    pub status: u16,
+    pub content_type: Option<String>,
+    pub body: Vec<u8>,
+    pub final_url: String,
+}
+
+/// Fetches an HTML document with SSRF protection, redirect validation, and a
+/// strict `max_bytes` streaming cap.
+pub async fn fetch_html_document(
+    url: &str,
+    timeout_ms: u64,
+    max_bytes: usize,
+) -> Result<HtmlFetchOutput, AppError> {
+    use futures_util::StreamExt;
+    use std::net::Ipv4Addr;
+
+    validate_url_for_ssrf(url)?;
+
+    let timeout = std::time::Duration::from_millis(timeout_ms.clamp(1_000, 30_000));
+    let client = reqwest::Client::builder()
+        .local_address(IpAddr::V4(Ipv4Addr::UNSPECIFIED))
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(timeout)
+        .redirect(plain_redirect_policy())
+        .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15")
+        .build()?;
+
+    let response = client
+        .get(url)
+        .header(
+            reqwest::header::ACCEPT,
+            "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+        )
+        .send()
+        .await?;
+
+    let status = response.status().as_u16();
+    let final_url = response.url().to_string();
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+
+    if !response.status().is_success() {
+        return Ok(HtmlFetchOutput {
+            status,
+            content_type,
+            body: Vec::new(),
+            final_url,
+        });
+    }
+
+    if let Some(len) = response.content_length() {
+        if len as usize > max_bytes {
+            return Err(AppError::Validation(format!(
+                "Response body exceeds maximum preview size of {} bytes",
+                max_bytes
+            )));
+        }
+    }
+
+    let mut body = Vec::new();
+    let mut stream = response.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk?;
+        if body.len() + chunk.len() > max_bytes {
+            return Err(AppError::Validation(format!(
+                "Response body exceeds maximum preview size of {} bytes",
+                max_bytes
+            )));
+        }
+        body.extend_from_slice(&chunk);
+    }
+
+    Ok(HtmlFetchOutput {
+        status,
+        content_type,
+        body,
+        final_url,
+    })
+}
+
 /// Fetches for an extension after resolving and pinning every destination.
 /// Public destinations retain the existing `network` behavior. Restricted LAN
 /// destinations additionally require a matching `network:lan` endpoint.

@@ -244,6 +244,8 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         "asyar:api:network:listLanDevices" => Some("network:lan"),
         "asyar:api:network:requestLanDevice" => Some("network:lan"),
         "asyar:api:network:requestLanHost" => Some("network:lan"),
+        // Web Preview
+        "asyar:api:webPreview:createFromUrl" => Some("network"),
         // Opener
         "asyar:api:opener:open" => Some("shell:open-url"),
         "asyar:api:opener:openPath" => Some("shell:open-path"),
@@ -538,6 +540,11 @@ fn is_public_call(call_type: &str) -> bool {
             | "asyar:api:onboarding:complete"
         // Read-only host environment and locale metadata.
             | "asyar:api:environment:getEnvironment"
+        // Web Preview: offline HTML preview is permission-free (Rust enforces
+        // `network` when `allowRemoteResources: true`), and revoke is scoped
+        // to tokens owned by the calling extension.
+            | "asyar:api:webPreview:createFromHtml"
+            | "asyar:api:webPreview:revoke"
     )
 }
 
@@ -796,6 +803,22 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:network:requestLanHost"),
             Some("network:lan")
+        );
+    }
+
+    #[test]
+    fn web_preview_permissions_gate_url_and_allow_offline_html() {
+        assert_eq!(
+            get_required_permission("asyar:api:webPreview:createFromUrl"),
+            Some("network")
+        );
+        assert_eq!(
+            gate_decision("asyar:api:webPreview:createFromHtml"),
+            GateDecision::AllowPublic
+        );
+        assert_eq!(
+            gate_decision("asyar:api:webPreview:revoke"),
+            GateDecision::AllowPublic
         );
     }
 

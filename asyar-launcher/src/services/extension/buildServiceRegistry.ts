@@ -59,6 +59,7 @@ import { calculatorEvaluateForExtension } from '../../lib/ipc/calculatorCommands
 import { completeExtensionOnboarding } from '../../lib/ipc/extensionLifecycleCommands';
 import { aiService } from '../ai/aiService';
 import { extensionMcpService } from '../mcp/extensionMcpService';
+import { webPreviewService } from '../webPreview/webPreviewService';
 import type { ManifestTool } from 'asyar-sdk/contracts';
 
 export function buildServiceRegistry(deps: {
@@ -282,5 +283,6 @@ export function buildServiceRegistry(deps: {
     },
     ai: aiService,
     mcp: extensionMcpService,
+    webPreview: webPreviewService,
   });
 }
