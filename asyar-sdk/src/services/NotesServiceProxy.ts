@@ -13,6 +13,8 @@ import { BaseServiceProxy } from './BaseServiceProxy';
  * model (`notes:read`, `notes:write`, `notes:manage`).
  */
 export class NotesServiceProxy extends BaseServiceProxy implements INotesService {
+  private static readonly EXPORT_DIALOG_TIMEOUT_MS = 5 * 60 * 1000;
+
   private changedCallbacks = new Set<() => void>();
   private changedSubPromise: Promise<string> | null = null;
   private changedListenerInstalled = false;
@@ -65,22 +67,30 @@ export class NotesServiceProxy extends BaseServiceProxy implements INotesService
 
   onChanged(callback: () => void): () => void {
     this.ensureChangedListener();
-    if (this.changedCallbacks.size === 0) {
-      this.changedSubPromise = this.broker.invoke<string>('notes:subscribeChanged');
+    if (this.changedCallbacks.size === 0 && !this.changedSubPromise) {
+      const subPromise = this.broker.invoke<string>('notes:subscribeChanged').catch(() => {
+        if (this.changedSubPromise === subPromise) {
+          this.changedSubPromise = null;
+        }
+        return '';
+      });
+      this.changedSubPromise = subPromise;
     }
-    this.changedCallbacks.add(callback);
+    const wrapped = () => callback();
+    this.changedCallbacks.add(wrapped);
 
     let disposed = false;
     return () => {
       if (disposed) return;
       disposed = true;
-      this.changedCallbacks.delete(callback);
+      this.changedCallbacks.delete(wrapped);
       if (this.changedCallbacks.size === 0) {
         const p = this.changedSubPromise;
         this.changedSubPromise = null;
-        p?.then((subscriptionId) =>
-          this.broker.invoke<void>('notes:unsubscribeChanged', { subscriptionId }),
-        ).catch(() => {
+        p?.then((subscriptionId) => {
+          if (!subscriptionId) return;
+          return this.broker.invoke<void>('notes:unsubscribeChanged', { subscriptionId });
+        }).catch(() => {
           // Subscribe failed; nothing to unsubscribe.
         });
       }
@@ -117,7 +127,12 @@ export class NotesServiceProxy extends BaseServiceProxy implements INotesService
   }
 
   async exportMarkdown(id: string): Promise<string | null> {
-    return this.broker.invoke<string | null>('notes:exportMarkdown', { id });
+    return this.broker.invoke<string | null>(
+      'notes:exportMarkdown',
+      { id },
+      undefined,
+      NotesServiceProxy.EXPORT_DIALOG_TIMEOUT_MS,
+    );
   }
 
   async stickyOpen(noteId: string): Promise<void> {

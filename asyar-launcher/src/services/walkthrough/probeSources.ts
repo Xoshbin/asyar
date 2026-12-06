@@ -10,6 +10,7 @@ import type { ProbeSources } from './walkthroughService.svelte';
 type CountProvider = () => number;
 let installedExtensionCountProvider: CountProvider = () => 0;
 let cachedNoteCount = 0;
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
 export async function refreshNoteCountProbe(): Promise<void> {
   try {
@@ -23,7 +24,11 @@ export async function refreshNoteCountProbe(): Promise<void> {
 export async function initNoteCountProbe(): Promise<void> {
   await refreshNoteCountProbe();
   await appListen('notes:changed', () => {
-    void refreshNoteCountProbe();
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      void refreshNoteCountProbe();
+    }, 1000);
   }).catch(() => {});
 }
 

@@ -146,7 +146,7 @@ describe('NotesServiceProxy', () => {
       'notes:exportMarkdown',
       { id: '1' },
       'ext.test',
-      undefined,
+      5 * 60 * 1000,
     );
     expect(mockInvoke).toHaveBeenCalledWith(
       'notes:stickyOpen',
@@ -172,8 +172,9 @@ describe('NotesServiceProxy', () => {
   it('onChanged ref-counts subscribeChanged / unsubscribeChanged', async () => {
     const { proxy, mockInvoke } = makeProxy();
     mockInvoke.mockResolvedValue('sub-1');
-    const dispose1 = proxy.onChanged(() => {});
-    const dispose2 = proxy.onChanged(() => {});
+    const sharedCb = () => {};
+    const dispose1 = proxy.onChanged(sharedCb);
+    const dispose2 = proxy.onChanged(sharedCb);
     expect(mockInvoke).toHaveBeenCalledTimes(1);
     expect(mockInvoke).toHaveBeenCalledWith(
       'notes:subscribeChanged',
@@ -185,9 +186,32 @@ describe('NotesServiceProxy', () => {
     expect(mockInvoke).toHaveBeenCalledTimes(1);
     dispose2();
     await Promise.resolve();
+    await Promise.resolve();
     expect(mockInvoke).toHaveBeenCalledWith(
       'notes:unsubscribeChanged',
       { subscriptionId: 'sub-1' },
+      'ext.test',
+      undefined,
+    );
+  });
+
+  it('onChanged handles subscribeChanged rejection and allows retry', async () => {
+    const { proxy, mockInvoke } = makeProxy();
+    mockInvoke.mockRejectedValueOnce(new Error('Permission denied'));
+    const dispose1 = proxy.onChanged(() => {});
+    await Promise.resolve();
+    await Promise.resolve();
+    dispose1();
+
+    mockInvoke.mockResolvedValueOnce('sub-2');
+    const dispose2 = proxy.onChanged(() => {});
+    expect(mockInvoke).toHaveBeenCalledTimes(2);
+    dispose2();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockInvoke).toHaveBeenCalledWith(
+      'notes:unsubscribeChanged',
+      { subscriptionId: 'sub-2' },
       'ext.test',
       undefined,
     );
