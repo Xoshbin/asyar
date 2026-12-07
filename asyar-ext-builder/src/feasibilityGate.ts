@@ -24,9 +24,9 @@ export function buildGatePrompt(request: string, caps: Capabilities): string {
 function tryParseVerdictJson(candidate: string): Verdict | null {
   try {
     const obj = JSON.parse(candidate) as Record<string, unknown>;
-    if (typeof obj === 'object' && obj !== null && 'possible' in obj) {
+    if (typeof obj === 'object' && obj !== null && typeof obj.possible === 'boolean') {
       return {
-        possible: Boolean(obj.possible),
+        possible: obj.possible,
         reason: String(obj.reason ?? ''),
         ...(typeof obj.degradedNote === 'string' && obj.degradedNote
           ? { degradedNote: obj.degradedNote }

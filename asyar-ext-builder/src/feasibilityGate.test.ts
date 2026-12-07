@@ -32,6 +32,10 @@ describe('parseVerdict', () => {
       reason: 'Use {storage:read} permission',
     });
   });
+  it('rejects non-boolean possible values like string "false"', () => {
+    const v = parseVerdict('{"possible":"false","reason":"Cannot access {native} APIs"}');
+    expect(v.possible).toBe(false);
+  });
   it('defaults to impossible when unparseable (fail safe) and surfaces snippet', () => {
     const v = parseVerdict('no json here');
     expect(v.possible).toBe(false);

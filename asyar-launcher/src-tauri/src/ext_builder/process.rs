@@ -503,6 +503,9 @@ pub async fn spawn_build(
     });
 
     let mut guard = state.lock().await;
+    if let Some(previous) = guard.as_mut() {
+        previous.kill().await;
+    }
     *guard = Some(BuildHandle {
         stdin: BufWriter::new(stdin),
         child: shared_child,

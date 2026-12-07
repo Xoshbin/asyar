@@ -63,7 +63,13 @@ describe('CLI JSONL line parsers', () => {
       type: 'turn.failed',
       error: { message: 'model_not_found' },
     });
-    expect(parseCodexJsonLine(errLine).error).toBe('model_not_found');
+    expect(parseCodexJsonLine(errLine)).toEqual({ error: 'model_not_found', fatal: true });
+
+    const warnLine = JSON.stringify({
+      type: 'error',
+      message: 'transient warning',
+    });
+    expect(parseCodexJsonLine(warnLine)).toEqual({ error: 'transient warning' });
   });
 
   it('extracts agy assistant text, deltas, tool_name steps, and result/error events', () => {
@@ -95,6 +101,6 @@ describe('CLI JSONL line parsers', () => {
       event: 'result',
       result: { status: 'ERROR', error: 'auth expired' },
     });
-    expect(parseAgyJsonLine(errorResult).error).toBe('auth expired');
+    expect(parseAgyJsonLine(errorResult)).toEqual({ error: 'auth expired', fatal: true });
   });
 });

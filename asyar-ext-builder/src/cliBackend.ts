@@ -5,6 +5,7 @@ export interface ParsedCliLine {
   delta?: string;
   text?: string;
   error?: string;
+  fatal?: boolean;
 }
 
 /** Builds CLI arguments for `codex exec` in read-only or full-auto workspace mode. */
@@ -74,7 +75,7 @@ export function parseCodexJsonLine(line: string): ParsedCliLine {
   if (obj.type === 'turn.failed' && typeof obj.error === 'object' && obj.error !== null) {
     const err = obj.error as { message?: string };
     if (typeof err.message === 'string' && err.message.length > 0) {
-      return { error: err.message };
+      return { error: err.message, fatal: true };
     }
   }
   if (obj.type === 'item.completed' && typeof obj.item === 'object' && obj.item !== null) {
@@ -136,7 +137,7 @@ export function parseAgyJsonLine(line: string): ParsedCliLine {
   if (obj.event === 'result' && typeof obj.result === 'object' && obj.result !== null) {
     const res = obj.result as { status?: string; response?: string; error?: string };
     if (res.status === 'ERROR' || (typeof res.error === 'string' && res.error.length > 0)) {
-      return { error: res.error || res.response || 'Antigravity CLI failed' };
+      return { error: res.error || res.response || 'Antigravity CLI failed', fatal: true };
     }
     if (typeof res.response === 'string' && res.response.length > 0) {
       return { text: res.response };
@@ -202,6 +203,7 @@ async function runCliProcess(
   let finalText = '';
   let accumulatedDeltas = '';
   let streamError = '';
+  let terminalError = '';
   const decoder = new TextDecoder();
   let buffer = '';
 
@@ -212,6 +214,7 @@ async function runCliProcess(
     if (parsed.step && onStep) onStep(parsed.step);
     if (parsed.error) {
       streamError = parsed.error;
+      if (parsed.fatal) terminalError = parsed.error;
       log = `${log}\n${parsed.error}`.slice(-4000);
     }
     if (parsed.delta) {
@@ -241,7 +244,15 @@ async function runCliProcess(
 
   const [stderrText, exitCode] = await Promise.all([stderrPromise, proc.exited]);
   if (exitCode !== 0) {
-    throw new Error(stderrText.trim() || streamError || `CLI process exited with code ${exitCode}`);
+    throw new Error(
+      stderrText.trim() ||
+        terminalError ||
+        streamError ||
+        `CLI process exited with code ${exitCode}`,
+    );
+  }
+  if (terminalError) {
+    throw new Error(terminalError);
   }
   if (streamError && !finalText && !accumulatedDeltas) {
     throw new Error(streamError);
