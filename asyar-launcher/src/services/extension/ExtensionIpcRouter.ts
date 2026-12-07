@@ -106,6 +106,22 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'notes:subscribeChanged': [],
   'notes:unsubscribeChanged': ['subscriptionId'],
 
+  // snippets
+  'snippets:getAll': [],
+  'snippets:getStatus': [],
+  'snippets:consumeCreatePrefill': [],
+  'snippets:subscribeChanged': [],
+  'snippets:unsubscribeChanged': ['subscriptionId'],
+  'snippets:create': ['input'],
+  'snippets:update': ['id', 'changes'],
+  'snippets:remove': ['id'],
+  'snippets:togglePin': ['id'],
+  'snippets:togglePrivate': ['id'],
+  'snippets:clearAll': [],
+  'snippets:paste': ['expansion'],
+  'snippets:setExpansionEnabled': ['enabled'],
+  'snippets:openAccessibilityPreferences': [],
+
   // ai
   'ai:complete': ['prompt', 'options'],
   'ai:streamChat': ['prompt', 'streamId', 'options'],
@@ -550,14 +566,15 @@ export class ExtensionIpcRouter {
 
     if (type === 'asyar:api:snippets:openCreateForm') {
       const { opts } = (payload ?? {}) as { opts?: { expansion?: string } };
-      const [{ snippetUiState }, { snippetViewState }, { viewManager }] = await Promise.all([
-        import('../../built-in-features/snippets/snippetUiState.svelte'),
-        import('../../built-in-features/snippets/snippetViewState.svelte'),
+      const [{ snippetsService }, { viewManager }] = await Promise.all([
+        import('./snippetsService'),
         import('./viewManager.svelte'),
       ]);
-      snippetUiState.prefillExpansion = opts?.expansion ?? null;
-      snippetViewState.startCreate();
-      viewManager.navigateToView('snippets/SnippetFormView', { searchable: false });
+      if (!viewManager.hasExtension('org.asyar.snippets')) {
+        throw new Error('Snippets extension (org.asyar.snippets) is not installed or enabled.');
+      }
+      snippetsService.setCreatePrefill(opts?.expansion ?? null);
+      viewManager.navigateToView('org.asyar.snippets/SnippetFormView', { searchable: false });
       return undefined;
     }
 
@@ -651,8 +668,8 @@ export class ExtensionIpcRouter {
         }
       }
     }
-    if (ns === 'notes' && methodName === 'subscribeChanged') {
-      const callerId = isPrivilegedHostContext ? (extensionId ?? 'notes') : extensionId;
+    if ((ns === 'notes' || ns === 'snippets') && methodName === 'subscribeChanged') {
+      const callerId = isPrivilegedHostContext ? (extensionId ?? ns) : extensionId;
       if (!callerId) {
         throw new Error(`Caller identity missing for ${type}`);
       }
