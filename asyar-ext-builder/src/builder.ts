@@ -184,6 +184,7 @@ export async function runBuilder(input: BuilderInput): Promise<BuilderOutput> {
       const cliResult = await runCliAgent(provider, {
         prompt: `${input.authoringGuide}\n\n${buildInstructions(input)}`,
         baseDir: input.baseDir,
+        capabilitySpecDir: input.capabilitySpecDir,
         onStep: (label) => emit({ kind: 'step', label }),
         abortSignal: input.abortController?.signal,
       });

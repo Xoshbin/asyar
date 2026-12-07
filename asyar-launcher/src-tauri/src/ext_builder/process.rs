@@ -62,16 +62,21 @@ fn resolve_first_or_runtime<F: Fn(&std::path::Path) -> bool>(
     resolve_first(candidates, accept).or_else(runtime_fallback)
 }
 
-/// True when `line` is a terminal builder event (`kind` is `done` or `fail`).
+/// True when `line` is a terminal builder event (`done`, `fail`, or `verdict` with `possible: false`).
 /// Parses the JSON rather than substring-matching so a payload that merely
 /// mentions the word in another field can't be mistaken for a terminal event.
 fn is_terminal_event(line: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(line)
         .ok()
         .and_then(|v| {
-            v.get("kind")
-                .and_then(|k| k.as_str())
-                .map(|s| s == "done" || s == "fail")
+            let kind = v.get("kind").and_then(|k| k.as_str())?;
+            if kind == "done" || kind == "fail" {
+                Some(true)
+            } else if kind == "verdict" {
+                Some(v.get("possible").and_then(|p| p.as_bool()) == Some(false))
+            } else {
+                Some(false)
+            }
         })
         .unwrap_or(false)
 }
@@ -79,7 +84,7 @@ fn is_terminal_event(line: &str) -> bool {
 /// Handle to a running build: lets us write answers/cancel to the sidecar stdin.
 pub struct BuildHandle {
     stdin: BufWriter<ChildStdin>,
-    child: tokio::process::Child,
+    child: Arc<Mutex<Option<tokio::process::Child>>>,
 }
 
 #[derive(Default)]
@@ -230,14 +235,93 @@ pub(crate) async fn missing_runtimes_for(
     }
 }
 
+/// Joins `extra_dirs` with `current_path` (deduplicated, preserving order) so
+/// GUI-launched macOS/Linux apps can locate `node`, `pnpm`, `npm`, and CLI shims.
+pub(crate) fn merge_path_entries(
+    current_path: Option<&std::ffi::OsStr>,
+    extra_dirs: &[PathBuf],
+) -> Option<std::ffi::OsString> {
+    let mut seen: Vec<PathBuf> = Vec::new();
+    for dir in extra_dirs {
+        if !dir.as_os_str().is_empty() && !seen.contains(dir) {
+            seen.push(dir.clone());
+        }
+    }
+    if let Some(existing) = current_path {
+        for dir in std::env::split_paths(existing) {
+            if !dir.as_os_str().is_empty() && !seen.contains(&dir) {
+                seen.push(dir);
+            }
+        }
+    }
+    std::env::join_paths(seen).ok()
+}
+
+fn builder_extra_path_dirs(
+    bun: &std::path::Path,
+    cli_path: Option<&std::path::Path>,
+) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(p) = bun.parent() {
+        dirs.push(p.to_path_buf());
+    }
+    if let Some(p) = cli_path.and_then(|c| c.parent()) {
+        dirs.push(p.to_path_buf());
+    }
+    #[cfg(unix)]
+    {
+        if let Some(home) = crate::ai::cli::resolve_home_dir() {
+            for rel in [
+                ".local/bin",
+                ".bun/bin",
+                ".volta/bin",
+                "Library/pnpm",
+                ".local/share/pnpm",
+                ".cargo/bin",
+                ".npm-global/bin",
+            ] {
+                let candidate = home.join(rel);
+                if candidate.is_dir() {
+                    dirs.push(candidate);
+                }
+            }
+        }
+        for sys in ["/opt/homebrew/bin", "/usr/local/bin"] {
+            let candidate = PathBuf::from(sys);
+            if candidate.is_dir() {
+                dirs.push(candidate);
+            }
+        }
+    }
+    dirs
+}
+
+fn describe_exit_status(status: std::process::ExitStatus) -> String {
+    if let Some(code) = status.code() {
+        return format!("exit code {code}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(sig) = status.signal() {
+            return format!("killed by signal {sig}");
+        }
+    }
+    status.to_string()
+}
+
 /// Formats the synthetic `fail` event emitted when the sidecar closes stdout
-/// without sending a terminal event, surfacing captured stderr when available.
-pub(crate) fn format_unexpected_exit_event(stderr: &str) -> String {
+/// without sending a terminal event, surfacing captured stderr and exit details.
+pub(crate) fn format_unexpected_exit_event(stderr: &str, exit_detail: Option<&str>) -> String {
     let trimmed = stderr.trim();
-    let log = if trimmed.is_empty() {
-        "sidecar stdout closed"
-    } else {
-        trimmed
+    let log = match (
+        trimmed.is_empty(),
+        exit_detail.map(str::trim).filter(|s| !s.is_empty()),
+    ) {
+        (false, Some(detail)) => format!("{trimmed}\n({detail})"),
+        (false, None) => trimmed.to_string(),
+        (true, Some(detail)) => format!("sidecar stdout closed ({detail})"),
+        (true, None) => "sidecar stdout closed".to_string(),
     };
     serde_json::json!({
         "kind": "fail",
@@ -274,6 +358,12 @@ pub async fn spawn_build(
 
     let mut cmd = Command::new(&bun);
     crate::ai::cli::hide_console_window(&mut cmd);
+    let extra_path_dirs = builder_extra_path_dirs(&bun, provider.cli_path.as_deref());
+    if let Some(enriched_path) =
+        merge_path_entries(std::env::var_os("PATH").as_deref(), &extra_path_dirs)
+    {
+        cmd.env("PATH", enriched_path);
+    }
     cmd.arg(&sidecar_js)
         .arg("--prompt")
         .arg(&prompt)
@@ -359,6 +449,10 @@ pub async fn spawn_build(
     });
 
     let stdout = child.stdout.take().ok_or("no stdout")?;
+    let shared_child = Arc::new(Mutex::new(Some(child)));
+    let child_for_stream = shared_child.clone();
+    let engine_label = provider.engine.clone();
+    let mode_label = provider.mode.clone();
 
     // Stream stdout lines -> frontend events.
     let app_for_stream = app.clone();
@@ -385,17 +479,36 @@ pub async fn spawn_build(
                 Some(h) => h.await.unwrap_or_default(),
                 None => String::new(),
             };
+            let exit_status = {
+                let mut guard = child_for_stream.lock().await;
+                if let Some(ref mut proc) = *guard {
+                    match tokio::time::timeout(std::time::Duration::from_secs(2), proc.wait()).await
+                    {
+                        Ok(Ok(status)) => Some(describe_exit_status(status)),
+                        _ => None,
+                    }
+                } else {
+                    None
+                }
+            };
+            let detail = match exit_status {
+                Some(st) => format!("{st}; engine={engine_label}, mode={mode_label}"),
+                None => format!("engine={engine_label}, mode={mode_label}"),
+            };
             let _ = app_for_stream.emit(
                 BUILDER_EVENT,
-                format_unexpected_exit_event(&captured_stderr),
+                format_unexpected_exit_event(&captured_stderr, Some(&detail)),
             );
         }
     });
 
     let mut guard = state.lock().await;
+    if let Some(previous) = guard.as_mut() {
+        previous.kill().await;
+    }
     *guard = Some(BuildHandle {
         stdin: BufWriter::new(stdin),
-        child,
+        child: shared_child,
     });
     Ok(())
 }
@@ -520,7 +633,10 @@ impl BuildHandle {
     }
 
     pub async fn kill(&mut self) {
-        let _ = self.child.start_kill();
+        let mut guard = self.child.lock().await;
+        if let Some(ref mut proc) = *guard {
+            let _ = proc.start_kill();
+        }
     }
 }
 
@@ -588,6 +704,12 @@ mod tests {
         assert!(is_terminal_event(r#"{"kind":"done","extensionId":"x"}"#));
         assert!(is_terminal_event(
             r#"{"kind":"fail","step":"build","error":"boom"}"#
+        ));
+        assert!(is_terminal_event(
+            r#"{"kind":"verdict","possible":false,"reason":"not possible"}"#
+        ));
+        assert!(!is_terminal_event(
+            r#"{"kind":"verdict","possible":true,"reason":"ok"}"#
         ));
     }
 
@@ -909,16 +1031,52 @@ mod tests {
     }
 
     #[test]
-    fn format_unexpected_exit_event_surfaces_stderr_when_present() {
-        let with_err = format_unexpected_exit_event("  bun: command crashed\nline 2  ");
+    fn format_unexpected_exit_event_surfaces_stderr_and_exit_detail() {
+        let with_err = format_unexpected_exit_event(
+            "  bun: command crashed\nline 2  ",
+            Some("exit code 1; engine=google, mode=cli"),
+        );
         let parsed: serde_json::Value = serde_json::from_str(&with_err).unwrap();
         assert_eq!(parsed["kind"], "fail");
         assert_eq!(parsed["step"], "process");
         assert_eq!(parsed["error"], "builder exited");
-        assert_eq!(parsed["log"], "bun: command crashed\nline 2");
+        assert_eq!(
+            parsed["log"],
+            "bun: command crashed\nline 2\n(exit code 1; engine=google, mode=cli)"
+        );
 
-        let empty = format_unexpected_exit_event("   \n");
+        let empty_with_detail = format_unexpected_exit_event("   \n", Some("killed by signal 9"));
+        let parsed_detail: serde_json::Value = serde_json::from_str(&empty_with_detail).unwrap();
+        assert_eq!(
+            parsed_detail["log"],
+            "sidecar stdout closed (killed by signal 9)"
+        );
+
+        let empty = format_unexpected_exit_event("   \n", None);
         let parsed_empty: serde_json::Value = serde_json::from_str(&empty).unwrap();
         assert_eq!(parsed_empty["log"], "sidecar stdout closed");
+    }
+
+    #[test]
+    fn merge_path_entries_prepends_extra_dirs_and_deduplicates() {
+        let existing =
+            std::env::join_paths([PathBuf::from("/usr/bin"), PathBuf::from("/bin")]).unwrap();
+        let merged = merge_path_entries(
+            Some(existing.as_os_str()),
+            &[
+                PathBuf::from("/opt/homebrew/bin"),
+                PathBuf::from("/usr/bin"),
+            ],
+        )
+        .unwrap();
+        let parts: Vec<PathBuf> = std::env::split_paths(&merged).collect();
+        assert_eq!(
+            parts,
+            vec![
+                PathBuf::from("/opt/homebrew/bin"),
+                PathBuf::from("/usr/bin"),
+                PathBuf::from("/bin"),
+            ]
+        );
     }
 }
