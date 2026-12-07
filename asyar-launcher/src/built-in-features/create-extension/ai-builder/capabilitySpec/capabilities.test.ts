@@ -64,6 +64,8 @@ const GET_REQUIRED_PERMISSIONS = [
   'shortcuts:read',
   'shortcuts:run',
   'snippets:contribute',
+  'snippets:read',
+  'snippets:manage',
   'storage:read',
   'storage:write',
   'systemEvents:read',

@@ -61,6 +61,8 @@ export const GATED_PERMISSIONS = [
   "shortcuts:read",
   "shortcuts:run",
   "snippets:contribute",
+  "snippets:manage",
+  "snippets:read",
   "storage:read",
   "storage:write",
   "systemEvents:read",

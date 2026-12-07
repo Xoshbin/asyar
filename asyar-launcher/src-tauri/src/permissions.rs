@@ -338,10 +338,24 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         // Filesystem watcher — patterns are sidecarred in permissionArgs.
         "asyar:api:fsWatcher:create" => Some("fs:watch"),
         "asyar:api:fsWatcher:dispose" => Some("fs:watch"),
-        // Snippets — extension contributes shortcodes to the snippets service
+        // Snippets — extension contributes shortcodes or reads/manages snippets
         "asyar:api:snippets:registerShortcodes" => Some("snippets:contribute"),
         "asyar:api:snippets:unregisterShortcodes" => Some("snippets:contribute"),
         "asyar:api:snippets:openCreateForm" => Some("snippets:contribute"),
+        "asyar:api:snippets:getAll"
+        | "asyar:api:snippets:getStatus"
+        | "asyar:api:snippets:consumeCreatePrefill"
+        | "asyar:api:snippets:subscribeChanged"
+        | "asyar:api:snippets:unsubscribeChanged" => Some("snippets:read"),
+        "asyar:api:snippets:create"
+        | "asyar:api:snippets:update"
+        | "asyar:api:snippets:remove"
+        | "asyar:api:snippets:togglePin"
+        | "asyar:api:snippets:togglePrivate"
+        | "asyar:api:snippets:clearAll"
+        | "asyar:api:snippets:paste"
+        | "asyar:api:snippets:setExpansionEnabled"
+        | "asyar:api:snippets:openAccessibilityPreferences" => Some("snippets:manage"),
         // Browser bridge — tabs (read = list/inspect, write = act/open/search).
         "asyar:api:browser:listTabs" => Some("browser:tabs.read"),
         "asyar:api:browser:getActiveTab" => Some("browser:tabs.read"),
@@ -1855,6 +1869,62 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:snippets:unregisterShortcodes"),
             Some("snippets:contribute"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:getAll"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:getStatus"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:consumeCreatePrefill"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:subscribeChanged"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:unsubscribeChanged"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:create"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:update"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:remove"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:togglePin"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:togglePrivate"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:clearAll"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:paste"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:setExpansionEnabled"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:openAccessibilityPreferences"),
+            Some("snippets:manage"),
         );
     }
 

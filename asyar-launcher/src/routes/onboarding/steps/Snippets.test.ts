@@ -5,7 +5,7 @@ const snippets = vi.hoisted(() => vi.fn().mockReturnValue([]));
 const setEnabled = vi.hoisted(() => vi.fn().mockResolvedValue({ ok: true }));
 const syncToRust = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
-vi.mock('../../../built-in-features/snippets/snippetStore.svelte', () => ({
+vi.mock('../../../services/snippets/snippetStore.svelte', () => ({
   snippetStore: {
     add,
     get snippets() {
@@ -13,7 +13,7 @@ vi.mock('../../../built-in-features/snippets/snippetStore.svelte', () => ({
     },
   },
 }));
-vi.mock('../../../built-in-features/snippets/snippetService', () => ({
+vi.mock('../../../services/snippets/snippetService', () => ({
   snippetService: { setEnabled, syncToRust },
 }));
 

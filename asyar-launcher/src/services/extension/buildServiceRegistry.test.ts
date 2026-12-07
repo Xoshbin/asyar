@@ -136,19 +136,10 @@ describe('buildServiceRegistry', () => {
     });
 
     const registryKeys = Object.keys(registry);
-    // Namespaces deliberately not wired into the JS-side registry.
-    //
-    // 'snippets' — Shortcode contributions flow Tauri-direct via the
-    //              snippets:registerShortcodes / unregisterShortcodes IPC
-    //              topics handled by the launcher's extension IPC router,
-    //              not through the JS service registry.
-    const UNBOUND_NAMESPACES = new Set(['snippets']);
-    expect(registryKeys, `'snippets' must NOT be in registry`).not.toContain('snippets');
     for (const ns of NAMESPACES) {
-      if (UNBOUND_NAMESPACES.has(ns)) continue;
       expect(registryKeys, `Missing namespace: ${ns}`).toContain(ns);
     }
-    expect(registryKeys.length).toBe(NAMESPACES.length - UNBOUND_NAMESPACES.size);
+    expect(registryKeys.length).toBe(NAMESPACES.length);
   });
 
   it('uses the provided extensionManager as the "extensions" entry', () => {
