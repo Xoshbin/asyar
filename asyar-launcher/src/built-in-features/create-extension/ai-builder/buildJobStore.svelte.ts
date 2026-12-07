@@ -84,6 +84,7 @@ class BuildJobStore {
 
   finishFailed(failure: BuildFailure) {
     if (!this.job) return;
+    if (this.job.status === 'done' || this.job.status === 'failed') return;
     this.job.status = 'failed';
     this.job.failure = failure;
     this.job.pendingQuestion = null;

@@ -2,7 +2,9 @@ import type { BuilderProviderConfig } from './providerConfig';
 
 export interface ParsedCliLine {
   step?: string;
+  delta?: string;
   text?: string;
+  error?: string;
 }
 
 /** Builds CLI arguments for `codex exec` in read-only or full-auto workspace mode. */
@@ -27,16 +29,30 @@ export function buildCodexExecArgs(
   return args;
 }
 
-/** Builds CLI arguments for non-interactive `agy` runs. */
-export function buildAgyExecArgs(prompt: string, model: string | undefined): string[] {
-  const args = [
-    '-p',
-    prompt,
-    '--output-format',
-    'stream-json',
-    '--disable-slash-commands',
-    '--sandbox',
-  ];
+/**
+ * Builds CLI arguments for non-interactive `agy` runs.
+ * - `readOnly = true` (feasibility gate): enables `--sandbox` so no files or commands run.
+ * - `readOnly = false` (extension build): enables `--dangerously-skip-permissions` so `agy`
+ *   can write extension files and run `pnpm install` / `pnpm run build` non-interactively,
+ *   and attaches `extraDirs` via `--add-dir` (e.g. capabilitySpecDir).
+ */
+export function buildAgyExecArgs(
+  prompt: string,
+  model: string | undefined,
+  readOnly = true,
+  extraDirs: string[] = [],
+): string[] {
+  const args = ['-p', prompt, '--output-format', 'stream-json', '--disable-slash-commands'];
+  if (readOnly) {
+    args.push('--sandbox');
+  } else {
+    args.push('--dangerously-skip-permissions');
+  }
+  for (const dir of extraDirs) {
+    if (dir.trim().length > 0) {
+      args.push('--add-dir', dir);
+    }
+  }
   const trimmed = model?.trim() ?? '';
   if (trimmed.length > 0 && !trimmed.startsWith('gemini-1.') && !trimmed.startsWith('gemini-2.')) {
     args.push('--model', trimmed);
@@ -44,13 +60,22 @@ export function buildAgyExecArgs(prompt: string, model: string | undefined): str
   return args;
 }
 
-/** Extracts progress steps and assistant text from a `codex exec --json` JSONL line. */
+/** Extracts progress steps, errors, and assistant text from a `codex exec --json` JSONL line. */
 export function parseCodexJsonLine(line: string): ParsedCliLine {
   let obj: Record<string, unknown>;
   try {
     obj = JSON.parse(line) as Record<string, unknown>;
   } catch {
     return {};
+  }
+  if (obj.type === 'error' && typeof obj.message === 'string' && obj.message.length > 0) {
+    return { error: obj.message };
+  }
+  if (obj.type === 'turn.failed' && typeof obj.error === 'object' && obj.error !== null) {
+    const err = obj.error as { message?: string };
+    if (typeof err.message === 'string' && err.message.length > 0) {
+      return { error: err.message };
+    }
   }
   if (obj.type === 'item.completed' && typeof obj.item === 'object' && obj.item !== null) {
     const item = obj.item as Record<string, unknown>;
@@ -70,7 +95,7 @@ export function parseCodexJsonLine(line: string): ParsedCliLine {
   return {};
 }
 
-/** Extracts progress steps and assistant text from an `agy --output-format stream-json` line. */
+/** Extracts progress steps, errors, and assistant text from an `agy --output-format stream-json` line. */
 export function parseAgyJsonLine(line: string): ParsedCliLine {
   let obj: Record<string, unknown>;
   try {
@@ -83,22 +108,36 @@ export function parseAgyJsonLine(line: string): ParsedCliLine {
     typeof obj.step_update === 'object' &&
     obj.step_update !== null
   ) {
-    const su = obj.step_update as { step_type?: string; text_delta?: string };
-    const text =
+    const su = obj.step_update as {
+      step_type?: string;
+      text_delta?: string;
+      tool_name?: string;
+      state?: string;
+    };
+    const delta =
       typeof su.text_delta === 'string' && su.text_delta.length > 0 ? su.text_delta : undefined;
-    const step =
+    let step: string | undefined;
+    if (su.step_type === 'tool' && typeof su.tool_name === 'string' && su.state !== 'DONE') {
+      step = `Using ${su.tool_name}`;
+    } else if (
       typeof su.step_type === 'string' &&
       su.step_type !== 'user_input' &&
-      su.step_type !== 'agent_response'
-        ? `Running ${su.step_type}`
-        : undefined;
+      su.step_type !== 'agent_response' &&
+      su.step_type !== 'tool' &&
+      su.state !== 'DONE'
+    ) {
+      step = `Running ${su.step_type}`;
+    }
     return {
-      ...(text ? { text } : {}),
+      ...(delta ? { delta } : {}),
       ...(step ? { step } : {}),
     };
   }
   if (obj.event === 'result' && typeof obj.result === 'object' && obj.result !== null) {
-    const res = obj.result as { response?: string };
+    const res = obj.result as { status?: string; response?: string; error?: string };
+    if (res.status === 'ERROR' || (typeof res.error === 'string' && res.error.length > 0)) {
+      return { error: res.error || res.response || 'Antigravity CLI failed' };
+    }
     if (typeof res.response === 'string' && res.response.length > 0) {
       return { text: res.response };
     }
@@ -156,10 +195,34 @@ async function runCliProcess(
     }
   }
 
+  // Drain stderr concurrently so a chatty CLI can never block on a full pipe buffer.
+  const stderrPromise = new Response(proc.stderr).text();
+
   let log = '';
   let finalText = '';
+  let accumulatedDeltas = '';
+  let streamError = '';
   const decoder = new TextDecoder();
   let buffer = '';
+
+  const processLine = (rawLine: string) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return;
+    const parsed = parseLine(trimmed);
+    if (parsed.step && onStep) onStep(parsed.step);
+    if (parsed.error) {
+      streamError = parsed.error;
+      log = `${log}\n${parsed.error}`.slice(-4000);
+    }
+    if (parsed.delta) {
+      accumulatedDeltas += parsed.delta;
+      log = `${log}${parsed.delta}`.slice(-4000);
+    }
+    if (parsed.text) {
+      finalText = parsed.text;
+      log = `${log}\n${parsed.text}`.slice(-4000);
+    }
+  };
 
   const reader = proc.stdout.getReader();
   while (true) {
@@ -169,30 +232,21 @@ async function runCliProcess(
     const parts = buffer.split('\n');
     buffer = parts.pop() ?? '';
     for (const part of parts) {
-      const trimmed = part.trim();
-      if (!trimmed) continue;
-      const parsed = parseLine(trimmed);
-      if (parsed.step && onStep) onStep(parsed.step);
-      if (parsed.text) {
-        finalText = parsed.text;
-        log = `${log}\n${parsed.text}`.slice(-4000);
-      }
+      processLine(part);
     }
   }
   if (buffer.trim()) {
-    const parsed = parseLine(buffer.trim());
-    if (parsed.text) {
-      finalText = parsed.text;
-      log = `${log}\n${parsed.text}`.slice(-4000);
-    }
+    processLine(buffer);
   }
 
-  const stderrText = await new Response(proc.stderr).text();
-  const exitCode = await proc.exited;
+  const [stderrText, exitCode] = await Promise.all([stderrPromise, proc.exited]);
   if (exitCode !== 0) {
-    throw new Error(stderrText.trim() || `CLI process exited with code ${exitCode}`);
+    throw new Error(stderrText.trim() || streamError || `CLI process exited with code ${exitCode}`);
   }
-  return { finalText, log };
+  if (streamError && !finalText && !accumulatedDeltas) {
+    throw new Error(streamError);
+  }
+  return { finalText: finalText || accumulatedDeltas, log };
 }
 
 /** Single-shot text completion via `codex` or `agy` CLI. */
@@ -207,7 +261,7 @@ export async function cliCompleteText(
     const { finalText } = await runCliProcess(cfg.cliPath, args, cwd, parseCodexJsonLine);
     return finalText;
   }
-  const args = buildAgyExecArgs(prompt, cfg.model);
+  const args = buildAgyExecArgs(prompt, cfg.model, true);
   const { finalText } = await runCliProcess(cfg.cliPath, args, cwd, parseAgyJsonLine);
   return finalText;
 }
@@ -218,6 +272,7 @@ export async function runCliAgent(
   opts: {
     prompt: string;
     baseDir: string;
+    capabilitySpecDir?: string;
     onStep: (step: string) => void;
     abortSignal?: AbortSignal;
   },
@@ -234,7 +289,8 @@ export async function runCliAgent(
       opts.abortSignal,
     );
   }
-  const args = buildAgyExecArgs(opts.prompt, cfg.model);
+  const extraDirs = opts.capabilitySpecDir ? [opts.capabilitySpecDir] : [];
+  const args = buildAgyExecArgs(opts.prompt, cfg.model, false, extraDirs);
   return runCliProcess(
     cfg.cliPath,
     args,
