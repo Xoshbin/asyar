@@ -570,6 +570,9 @@ export class ExtensionIpcRouter {
         import('./snippetsService'),
         import('./viewManager.svelte'),
       ]);
+      if (!viewManager.hasExtension('org.asyar.snippets')) {
+        throw new Error('Snippets extension (org.asyar.snippets) is not installed or enabled.');
+      }
       snippetsService.setCreatePrefill(opts?.expansion ?? null);
       viewManager.navigateToView('org.asyar.snippets/SnippetFormView', { searchable: false });
       return undefined;

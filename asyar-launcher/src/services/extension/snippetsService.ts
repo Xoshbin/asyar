@@ -1,4 +1,5 @@
 import * as commands from '../../lib/ipc/commands';
+import { logService } from '../log/logService';
 import { postToExtension } from './extensionDelivery';
 import { snippetStore, type Snippet } from '../snippets/snippetStore.svelte';
 import {
@@ -53,6 +54,14 @@ function toRecord(snippet: Snippet): SnippetRecord {
   };
 }
 
+async function syncKeywordsBestEffort(): Promise<void> {
+  try {
+    await snippetService.syncToRust();
+  } catch (err) {
+    logService.warn(`[snippetsService] syncToRust failed: ${err}`);
+  }
+}
+
 export const snippetsService = {
   setCreatePrefill(expansion: string | null): void {
     pendingCreatePrefill = expansion;
@@ -95,6 +104,9 @@ export const snippetsService = {
   },
 
   async create(input: SnippetCreateInput): Promise<SnippetRecord> {
+    if (input.id && snippetStore.getAll().some((s) => s.id === input.id)) {
+      throw new Error(`Snippet with id "${input.id}" already exists`);
+    }
     const { expansion, redactedKinds } = await processSnippetExpansion(input.expansion);
     const snippet: Snippet = {
       id: input.id || crypto.randomUUID(),
@@ -107,7 +119,7 @@ export const snippetsService = {
       redactedKinds,
     };
     snippetStore.add(snippet);
-    await snippetService.syncToRust();
+    await syncKeywordsBestEffort();
     return toRecord(snippet);
   },
 
@@ -115,36 +127,42 @@ export const snippetsService = {
     const existing = snippetStore.getAll().find((s) => s.id === id);
     if (!existing) return null;
 
-    let nextChanges: Partial<Snippet> = { ...changes };
+    const nextChanges: Partial<Snippet> = {};
+    if (changes.name !== undefined) nextChanges.name = changes.name;
+    if (changes.keyword !== undefined) nextChanges.keyword = changes.keyword;
+    if (changes.pinned !== undefined) nextChanges.pinned = changes.pinned;
+    if (changes.isPrivate !== undefined) nextChanges.isPrivate = changes.isPrivate;
+    if (changes.redactedKinds !== undefined) nextChanges.redactedKinds = changes.redactedKinds;
     if (changes.expansion !== undefined) {
       const { expansion, redactedKinds } = await processSnippetExpansion(changes.expansion);
-      nextChanges = { ...nextChanges, expansion, redactedKinds };
+      nextChanges.expansion = expansion;
+      nextChanges.redactedKinds = redactedKinds;
     }
 
     snippetStore.update(id, nextChanges);
-    await snippetService.syncToRust();
+    await syncKeywordsBestEffort();
     const updated = snippetStore.getAll().find((s) => s.id === id);
     return updated ? toRecord(updated) : null;
   },
 
   async remove(id: string): Promise<void> {
     snippetStore.remove(id);
-    await snippetService.syncToRust();
+    await syncKeywordsBestEffort();
   },
 
   async togglePin(id: string): Promise<void> {
     snippetStore.togglePin(id);
-    await snippetService.syncToRust();
+    await syncKeywordsBestEffort();
   },
 
   async togglePrivate(id: string): Promise<void> {
     snippetStore.togglePrivate(id);
-    await snippetService.syncToRust();
+    await syncKeywordsBestEffort();
   },
 
   async clearAll(): Promise<void> {
     snippetStore.clearAll();
-    await snippetService.syncToRust();
+    await syncKeywordsBestEffort();
   },
 
   async paste(expansion: string): Promise<void> {

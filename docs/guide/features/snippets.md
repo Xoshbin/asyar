@@ -1,6 +1,8 @@
 # Snippets
 
 > Text expansion: type a keyword, paste the full text.
+>
+> Snippets management is provided by the **Snippets** (`org.asyar.snippets`) extension. Install it from **Store** inside Asyar to browse, create, edit, and manage your snippets.
 
 ![Snippets list view](../../images/feature-snippets-hero.png)
 _Figure: the snippets list view._

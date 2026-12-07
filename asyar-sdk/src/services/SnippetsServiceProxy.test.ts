@@ -168,4 +168,17 @@ describe('SnippetsServiceProxy', () => {
       undefined,
     );
   });
+
+  it('retries onChanged subscription on a subsequent call after a failed registration', async () => {
+    invoke.mockRejectedValueOnce(new Error('not ready')).mockResolvedValueOnce('sub-2');
+    const dispose1 = proxy.onChanged(vi.fn());
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const dispose2 = proxy.onChanged(vi.fn());
+    await Promise.resolve();
+    expect(invoke).toHaveBeenCalledTimes(2);
+    dispose1();
+    dispose2();
+  });
 });

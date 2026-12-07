@@ -68,7 +68,7 @@ export class SnippetsServiceProxy extends BaseServiceProxy implements ISnippetsS
 
   onChanged(callback: () => void): () => void {
     this.ensureChangedListener();
-    if (this.changedCallbacks.size === 0 && !this.changedSubPromise) {
+    if (!this.changedSubPromise) {
       const subPromise = this.invoke<string>('snippets:subscribeChanged').catch(() => {
         if (this.changedSubPromise === subPromise) {
           this.changedSubPromise = null;
