@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
 import { emit, type BuilderCommand } from './protocol';
 import { buildGatePrompt, parseVerdict, type Capabilities } from './feasibilityGate';
@@ -174,16 +174,19 @@ export async function run(argv: string[]): Promise<void> {
   };
 
   try {
+    const targetDir = args.targetDir ? resolve(args.targetDir) : process.cwd();
+    const capabilitySpecDir = args.capabilitySpec ? resolve(args.capabilitySpec) : '';
+
     // ---- read the capability spec ----
-    const caps = readCapabilities(args.capabilitySpec);
-    const authoringGuide = readAuthoringGuide(args.capabilitySpec);
+    const caps = readCapabilities(capabilitySpecDir);
+    const authoringGuide = readAuthoringGuide(capabilitySpecDir);
 
     // ---- feasibility gate ----
     if (args.targetDir) {
-      ensureBaseDir(args.targetDir);
+      ensureBaseDir(targetDir);
     }
     const gatePrompt = buildGatePrompt(args.prompt, caps);
-    const raw = await modelComplete(gatePrompt, provider, args.targetDir || process.cwd());
+    const raw = await modelComplete(gatePrompt, provider, targetDir);
     const verdict = parseVerdict(raw);
     emit({
       kind: 'verdict',
@@ -199,8 +202,8 @@ export async function run(argv: string[]): Promise<void> {
     // ---- builder ----
     const out = await runBuilder({
       prompt: args.prompt,
-      baseDir: args.targetDir,
-      capabilitySpecDir: args.capabilitySpec,
+      baseDir: targetDir,
+      capabilitySpecDir,
       authoringGuide,
       askUser,
       abortController,

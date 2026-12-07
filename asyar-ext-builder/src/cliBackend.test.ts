@@ -31,10 +31,22 @@ describe('buildAgyExecArgs', () => {
     expect(buildAgyExecArgs('hi', 'gemini-2.5-flash')).not.toContain('--model');
     expect(buildAgyExecArgs('hi', 'gemini-3-pro')).toContain('--model');
   });
+
+  it('uses --sandbox for readOnly feasibility gate and --dangerously-skip-permissions + --add-dir for builds', () => {
+    const ro = buildAgyExecArgs('check', undefined, true);
+    expect(ro).toContain('--sandbox');
+    expect(ro).not.toContain('--dangerously-skip-permissions');
+
+    const rw = buildAgyExecArgs('build', undefined, false, ['/res/capabilitySpec']);
+    expect(rw).not.toContain('--sandbox');
+    expect(rw).toContain('--dangerously-skip-permissions');
+    expect(rw).toContain('--add-dir');
+    expect(rw).toContain('/res/capabilitySpec');
+  });
 });
 
 describe('CLI JSONL line parsers', () => {
-  it('extracts codex agent_message text and command step', () => {
+  it('extracts codex agent_message text, command step, and error events', () => {
     const cmdLine = JSON.stringify({
       type: 'item.completed',
       item: { type: 'command_execution', command: 'pnpm run build' },
@@ -46,9 +58,21 @@ describe('CLI JSONL line parsers', () => {
       item: { type: 'agent_message', text: 'EXTENSION_ID=com.test.codex' },
     });
     expect(parseCodexJsonLine(msgLine).text).toBe('EXTENSION_ID=com.test.codex');
+
+    const errLine = JSON.stringify({
+      type: 'turn.failed',
+      error: { message: 'model_not_found' },
+    });
+    expect(parseCodexJsonLine(errLine)).toEqual({ error: 'model_not_found', fatal: true });
+
+    const warnLine = JSON.stringify({
+      type: 'error',
+      message: 'transient warning',
+    });
+    expect(parseCodexJsonLine(warnLine)).toEqual({ error: 'transient warning' });
   });
 
-  it('extracts agy assistant text and real stream-json step_update/result events', () => {
+  it('extracts agy assistant text, deltas, tool_name steps, and result/error events', () => {
     const line = JSON.stringify({
       type: 'assistant',
       message: { content: [{ type: 'text', text: 'EXTENSION_ID=com.test.agy' }] },
@@ -59,12 +83,24 @@ describe('CLI JSONL line parsers', () => {
       event: 'step_update',
       step_update: { step_type: 'agent_response', text_delta: '{"possible":true}' },
     });
-    expect(parseAgyJsonLine(stepLine).text).toBe('{"possible":true}');
+    expect(parseAgyJsonLine(stepLine).delta).toBe('{"possible":true}');
+
+    const toolLine = JSON.stringify({
+      event: 'step_update',
+      step_update: { step_type: 'tool', tool_name: 'write_file', state: 'ACTIVE' },
+    });
+    expect(parseAgyJsonLine(toolLine).step).toBe('Using write_file');
 
     const resultLine = JSON.stringify({
       event: 'result',
       result: { status: 'SUCCESS', response: 'EXTENSION_ID=com.test.realagy' },
     });
     expect(parseAgyJsonLine(resultLine).text).toBe('EXTENSION_ID=com.test.realagy');
+
+    const errorResult = JSON.stringify({
+      event: 'result',
+      result: { status: 'ERROR', error: 'auth expired' },
+    });
+    expect(parseAgyJsonLine(errorResult)).toEqual({ error: 'auth expired', fatal: true });
   });
 });

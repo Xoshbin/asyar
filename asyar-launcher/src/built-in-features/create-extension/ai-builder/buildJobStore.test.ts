@@ -59,4 +59,23 @@ describe('buildJobStore', () => {
     expect(buildJobStore.job!.failure).toMatchObject({ step: 'build' });
     expect(buildJobStore.buildSecret).toBeNull();
   });
+
+  it('finishFailed() does not overwrite an existing terminal failure or done result', () => {
+    buildJobStore.start('p', '/tmp/ext');
+    buildJobStore.finishFailed({
+      step: 'feasibility',
+      error: 'needs native hook',
+      log: 'needs native hook',
+    });
+    buildJobStore.finishFailed({
+      step: 'process',
+      error: 'builder exited',
+      log: 'sidecar stdout closed',
+    });
+    expect(buildJobStore.job!.failure).toEqual({
+      step: 'feasibility',
+      error: 'needs native hook',
+      log: 'needs native hook',
+    });
+  });
 });
