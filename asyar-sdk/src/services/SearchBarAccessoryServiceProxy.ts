@@ -38,6 +38,10 @@ export class SearchBarAccessoryServiceProxy
     return this.broker.invoke('searchBar:clear', {});
   }
 
+  setQuery(query: string): Promise<void> {
+    return this.broker.invoke('searchBar:setQuery', { query });
+  }
+
   onChange(handler: SearchBarAccessoryListener): () => void {
     const listener = (payload: unknown) => {
       const p = payload as FilterChangePushPayload | undefined;

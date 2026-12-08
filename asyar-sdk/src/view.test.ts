@@ -43,6 +43,8 @@ const VIEW_PROXY_NAMESPACES = [
   'calculator',
   'ai',
   'mcp',
+  'snippets',
+  'webPreview',
 ] as const;
 
 function setRole(role: string | undefined) {

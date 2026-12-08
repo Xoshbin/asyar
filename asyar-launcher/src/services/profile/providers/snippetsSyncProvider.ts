@@ -1,7 +1,4 @@
-import {
-  snippetStore,
-  type Snippet,
-} from '../../../built-in-features/snippets/snippetStore.svelte';
+import { snippetStore, type Snippet } from '../../snippets/snippetStore.svelte';
 import type {
   ISyncProvider,
   SyncProviderData,

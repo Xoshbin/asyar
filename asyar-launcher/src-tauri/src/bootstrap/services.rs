@@ -230,6 +230,7 @@ pub fn init_services(
         crate::file_index::watcher::FileIndexWatcherHandle::new(),
     ));
     app.manage(Arc::new(crate::thumbnail::ThumbnailState::default()));
+    app.manage(Arc::new(crate::web_preview::WebPreviewState::default()));
 
     // Re-open every pinned note's sticky window
     crate::bootstrap::windows::restore_stickies(app.handle());

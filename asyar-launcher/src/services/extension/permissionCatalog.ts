@@ -111,6 +111,10 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     description:
       "Create new notes and add text to the end of existing ones. Cannot overwrite or delete a note's existing content.",
   },
+  'notes:manage': {
+    title: 'Manage notes and sticky notes',
+    description: 'Edit, pin, delete, export notes, and open or close desktop sticky-note windows.',
+  },
   'shell:spawn': {
     title: 'Run programs',
     description: 'Spawn OS processes and read their output. Grants broad system access.',
@@ -246,6 +250,14 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     title: 'Contribute snippets',
     description:
       'Contribute shortcode expansions to the global keystroke matcher, replacing typed shortcodes in any app.',
+  },
+  'snippets:read': {
+    title: 'Read snippets',
+    description: 'Read saved text expansion snippets and expansion status.',
+  },
+  'snippets:manage': {
+    title: 'Manage snippets',
+    description: 'Create, edit, delete, paste, and toggle global text expansion snippets.',
   },
   'runs:track': {
     title: 'Track background runs',

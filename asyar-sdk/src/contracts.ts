@@ -53,6 +53,9 @@ export type {
   INotesService,
   NoteSearchHit,
   NoteDetail,
+  StoredNoteRecord,
+  NoteSearchResult,
+  NoteUpdateChanges,
   IPreferencesService,
   PreferenceValue,
   IOAuthService,
@@ -197,8 +200,22 @@ export { ToolsServiceProxy } from './services/ToolsServiceProxy';
 
 export type { CompletionRule, WalkthroughTaskDecl } from './contracts/walkthrough';
 
-export type { ShortcodeMap, ISnippetsService } from './contracts/snippets';
+export type {
+  ShortcodeMap,
+  SnippetRecord,
+  SnippetCreateInput,
+  SnippetChanges,
+  SnippetExpansionStatus,
+  ISnippetsService,
+} from './contracts/snippets';
 export { SHORTCODE_PATTERN, isValidShortcode } from './contracts/snippets';
+
+export type {
+  IWebPreviewService,
+  WebPreviewResult,
+  WebPreviewUrlOptions,
+  WebPreviewHtmlOptions,
+} from './types/WebPreviewType';
 
 export type {
   IBrowserService,

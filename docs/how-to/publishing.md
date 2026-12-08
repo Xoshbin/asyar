@@ -44,24 +44,24 @@ The command finds your repository in this priority order:
 
 #### Step 5 — Check that GitHub has your files
 
-The release tag must point at the same commit your zip is built from. When your extension folder is its own git repository and `origin` is the repository being published, the command stops if:
+The release tag must point at the same commit your zip is built from. When your extension folder is in a git repository (either its own standalone repo or an unignored monorepo subdirectory) and `origin` is the repository being published, the command stops if:
 
-- you have changes that are not committed (files ignored by `.gitignore`, like `dist/`, don't count), or
+- you have changes that are not committed (files ignored by `.gitignore`, like `dist/`, don't count; in a monorepo this check is scoped to the extension's subdirectory), or
 - your current commit is not pushed to GitHub yet.
 
-Commit and push, then run `asyar publish` again. When the folder is not its own git repository (for example with `--repo` from a plain folder), the command can't check this, so it warns and continues.
+Commit and push, then run `asyar publish` again. When the folder is not in a git repository (for example with `--repo` from a plain folder, or inside a gitignored directory), the command can't check this, so it warns and continues.
 
 #### Step 6 — Check for existing release
 
-Queries GitHub for a release with tag `v<version>`. If the tag already exists, it must point at your current commit; otherwise the command stops and asks you to bump the version. If both the release and its zip asset already exist, the command jumps directly to Step 9.
+Queries GitHub for a release with tag `v<version>` (or `<id>@v<version>` in a monorepo). If the tag already exists, it must point at your current commit; otherwise the command stops and asks you to bump the version. If both the release and its zip asset already exist, the command jumps directly to Step 9.
 
 #### Step 7 — Package
 
 Creates a zip from `dist/` and `manifest.json`. Computes a **SHA-256 checksum** for integrity verification.
 
-Your `README.md` goes into the zip too. Relative links in it are made absolute and pinned to the release tag, the same way `vsce` does for VS Code extensions, so they work in the Store:
+Your `README.md` goes into the zip too. Relative links in it are made absolute and pinned to the release tag (including the extension's subdirectory path in a monorepo), the same way `vsce` does for VS Code extensions, so they work in the Store:
 
-- images such as `docs/screenshot.png` become `https://raw.githubusercontent.com/<owner>/<repo>/v<version>/docs/screenshot.png`
+- images such as `docs/screenshot.png` become `https://raw.githubusercontent.com/<owner>/<repo>/v<version>/docs/screenshot.png` (or `.../<id>@v<version>/extensions/<name>/docs/screenshot.png` in a monorepo)
 - links such as `LICENSE` become `https://github.com/<owner>/<repo>/blob/v<version>/LICENSE`
 
 Code blocks are left alone. If the README shows an image that doesn't exist in your project, the command stops and lists it.
@@ -70,7 +70,7 @@ The Store also takes your **icon** out of the zip, like the VS Code Marketplace 
 
 #### Step 8 — Create GitHub Release
 
-Creates a GitHub Release tagged `v<version>` on your current commit and uploads the zip as a release asset.
+Creates a GitHub Release tagged `v<version>` (or `<id>@v<version>` in a monorepo) on your current commit and uploads the zip as a release asset.
 
 #### Step 9 — Submit to the Asyar Store
 
