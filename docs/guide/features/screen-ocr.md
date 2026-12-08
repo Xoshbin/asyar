@@ -1,8 +1,6 @@
 # Screen OCR
 
 > Extract and copy text from any region of your screen with on-device text recognition.
->
-> Screen OCR is provided by the **Screen OCR** (`org.asyar.screen-ocr`) extension. Install it from **Store** inside Asyar to enable the **Capture Text from Screen** command.
 
 ## What it does
 
@@ -41,14 +39,14 @@ Now you can snip and copy text from any application without opening Asyar first.
 
 - **On-device processing**: On macOS, text recognition runs locally via the Apple Vision framework. Your screen captures are never sent over the network or uploaded to cloud services.
 - **Secret redaction**: If the captured screen area contains sensitive strings matching recognized secret patterns (such as AWS keys, GitHub tokens, or private keys), Asyar redacts them before writing to the clipboard, adhering to your privacy settings in **Settings → Privacy → Secret Redaction**.
-- **Permissions**: Requires the `screen:capture` permission and screen capture accessibility permissions on macOS when prompted.
+- **Permissions**: Requires the `clipboard:write` permission and screen capture accessibility permissions on macOS when prompted.
 
 ## Tips
 
 - **Unselectable text**: Use Screen OCR on web apps that disable text selection, remote desktop sessions, PDF documents with image-based text, and error modals.
 - **Combine with Clipboard History**: Every captured text snippet is recorded in [Clipboard History](./clipboard-history.md), so you can retrieve previously extracted snippets at any time.
 - **Combine with Asyar AI**: Once text is captured, paste it into [AI & Agents](./ai-and-agents.md) (press `Tab` in the search bar) to summarize, translate, or explain it.
-- **Disabling Screen OCR** — You can turn off or uninstall the Screen OCR extension in **Settings → Extensions**. Disabling removes the `Capture Text from Screen` command, while the native platform OCR service remains active and available to Tier 2 extensions via `IScreenService` (`screen.captureText()` and `screen.recognizeImageFile()`) with the `screen:capture` permission.
+- **Disabling Screen OCR** — You can turn off the bundled Screen OCR feature in **Settings → Extensions**. Disabling removes the `Capture Text from Screen` command, while the native platform OCR service remains active and available to Tier 2 extensions via `IScreenService` (`screen.captureText()`) with the `screen:capture` permission.
 
 ## Related
 

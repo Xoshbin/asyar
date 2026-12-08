@@ -1,9 +1,6 @@
 # Window Management
 
-> Resize, arrange, and switch windows with layout presets, multi-app workspaces, and keyboard commands.
-
-> [!NOTE]
-> Window Management is provided by the **Window Management** (`org.asyar.window-layouts`) extension. Install it from **Store** inside Asyar to enable the commands and settings below.
+> Resize, arrange, and switch windows with layout presets and keyboard commands.
 
 ![Layout presets list](../../images/feature-window-management-hero.png)
 _Figure: the layout presets list._
@@ -44,11 +41,11 @@ If you use multiple displays, use display navigation commands:
 
 ### Manage custom layouts
 
-1. Open Asyar and search for **Create & Manage Window Layouts**, then press `Enter`.
-2. Click **Capture Current Screen** to snapshot your open windows, or **+ New Layout** to build a multi-app layout visually.
-3. Give your layout a descriptive name (e.g. "Coding Left Split") and click **Save Layout** (`⌘Enter`).
-4. Your saved layout now appears in search results alongside presets.
-5. To edit, duplicate, or delete custom layouts, open **Create & Manage Window Layouts** and use the action panel (`⌘K`).
+1. Position and resize an app window to your desired dimensions.
+2. Open Asyar, search for **Save Current Window as Layout**, and press `Enter` (or open **Manage Window Layouts**, press `⌘K`, and choose **Save Current Window as Layout**).
+3. Give your layout a descriptive name (e.g. "Coding Left Split").
+4. Your saved layout now appears in search results alongside built-in presets.
+5. To rename or delete custom layouts, open **Manage Window Layouts**, select the layout, and choose **Rename** or **Delete** from the action panel (`⌘K`).
 
 ### Undo the last layout change
 
@@ -56,28 +53,26 @@ If you use multiple displays, use display navigation commands:
 
 ## Shortcuts & actions
 
-| Action                   | How                                                                              |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| Apply any preset         | Search its name, then `Enter`                                                    |
-| Switch active windows    | Search `switch windows`, filter, then `Enter` (`↵`)                              |
-| Close selected window    | `⌃W` (in Switch Windows view)                                                    |
-| New / Add layout or slot | `⌘N` (in Create & Manage Window Layouts view)                                    |
-| Save layout              | `⌘Enter` (in layout editor)                                                      |
-| Capture current screen   | `⌘G` (in Create & Manage Window Layouts view)                                    |
-| Apply saved layout       | `Enter` (`↵`, in Create & Manage Window Layouts view)                            |
-| Delete layout or slot    | `⌃X` (in Create & Manage Window Layouts view, or `Backspace` on a selected slot) |
-| Move to next display     | Search `next display`, then `Enter`                                              |
-| Move to previous display | Search `previous display`, then `Enter`                                          |
-| Undo last layout         | Search `restore`, then `Enter`                                                   |
-| Open action panel        | `⌘K` (in Create & Manage Window Layouts or Switch Windows view)                  |
+| Action                   | How                                                    |
+| ------------------------ | ------------------------------------------------------ |
+| Apply any preset         | Search its name, then `Enter`                          |
+| Switch active windows    | Search `switch windows`, filter, then `Enter` (`↵`)    |
+| Close selected window    | `⌘W` (in Switch Windows view)                          |
+| Copy window title        | `⌘⇧C` (in Switch Windows view)                         |
+| Save current layout      | `⌘N` (in Manage Window Layouts view)                   |
+| Rename selected layout   | `⌘R` (in Manage Window Layouts view)                   |
+| Apply saved layout       | `Enter` (`↵`, in Manage Window Layouts view)           |
+| Delete selected layout   | `⌃X` (in Manage Window Layouts view, with confirm)     |
+| Move to next display     | Search `next display`, then `Enter`                    |
+| Move to previous display | Search `previous display`, then `Enter`                |
+| Undo last layout         | Search `restore`, then `Enter`                         |
+| Open action panel        | `⌘K` (in Manage Window Layouts or Switch Windows view) |
 
-**Action panel (⌘K) entries in Create & Manage Window Layouts:**
+**Action panel (⌘K) entries in Manage Layouts:**
 
-- **Apply** (`↵`) — applies the selected saved layout.
-- **Edit** (`⌘E`) — opens the visual layout editor for the selected layout.
-- **Duplicate** (`⌘D`) — duplicates the selected layout.
-- **Capture Current Screen** (`⌘G`) — snapshots open windows into a layout.
-- **New Layout** (`⌘N`) — creates a new layout in the visual editor.
+- **Apply Layout** (`↵`) — applies the selected saved layout.
+- **Save Current Window as Layout** (`⌘N`) — captures the active window's current bounds.
+- **Rename** (`⌘R`) — renames the selected custom layout.
 - **Delete** (`⌃X`) — removes the selected custom layout (with confirmation).
 
 ## Built-in presets

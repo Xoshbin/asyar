@@ -242,7 +242,6 @@ pub mod tray;
 pub mod uri_schemes;
 pub mod usage;
 pub mod walkthrough;
-pub mod web_preview;
 pub mod window_drag;
 pub mod window_management;
 

@@ -22,7 +22,6 @@ import { gate } from '../auth/gateService.svelte';
 import { authService } from '../auth/authService.svelte';
 import { extensionStorageService } from '../storage/extensionStorageService';
 import { notesService } from './notesService';
-import { snippetsService } from './snippetsService';
 import { extensionPreferencesService } from './extensionPreferencesService.svelte';
 import { extensionCacheService } from '../storage/extensionCacheService';
 import { feedbackService } from '../feedback/feedbackService.svelte';
@@ -60,7 +59,6 @@ import { calculatorEvaluateForExtension } from '../../lib/ipc/calculatorCommands
 import { completeExtensionOnboarding } from '../../lib/ipc/extensionLifecycleCommands';
 import { aiService } from '../ai/aiService';
 import { extensionMcpService } from '../mcp/extensionMcpService';
-import { webPreviewService } from '../webPreview/webPreviewService';
 import type { ManifestTool } from 'asyar-sdk/contracts';
 
 export function buildServiceRegistry(deps: {
@@ -95,22 +93,9 @@ export function buildServiceRegistry(deps: {
       // positionally after the injected extensionId.
       set: (
         extensionId: string,
-        opts: {
-          options?: SearchBarAccessoryDropdownOption[];
-          value?: string;
-          buttonTitle?: string;
-        },
+        opts: { options?: SearchBarAccessoryDropdownOption[]; value?: string },
       ) => searchBarAccessoryService.set(extensionId, opts ?? {}),
       clear: (extensionId: string) => searchBarAccessoryService.clearForExtension(extensionId),
-      setQuery: async (extensionId: string, query: string) => {
-        const [{ viewManager }, { searchStores }] = await Promise.all([
-          import('./viewManager.svelte'),
-          import('../search/stores/search.svelte'),
-        ]);
-        if (viewManager.activeView?.startsWith(`${extensionId}/`)) {
-          searchStores.query = query;
-        }
-      },
     },
     entitlements: {
       check: (entitlement: string) => gate.allows(entitlement as any),
@@ -118,7 +103,6 @@ export function buildServiceRegistry(deps: {
     },
     storage: extensionStorageService,
     notes: notesService,
-    snippets: snippetsService,
     preferences: {
       getAll: (extensionId: string) =>
         extensionPreferencesService.getEffectivePreferences(extensionId),
@@ -285,6 +269,5 @@ export function buildServiceRegistry(deps: {
     },
     ai: aiService,
     mcp: extensionMcpService,
-    webPreview: webPreviewService,
   });
 }

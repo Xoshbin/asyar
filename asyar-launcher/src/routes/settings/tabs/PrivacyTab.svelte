@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
-    ClipboardPrivacySection,
     CrashReportSection,
     EncryptionStatusSection,
     SecretRedactionSection,
@@ -45,10 +44,6 @@
 
   <div id="privacy-shell-trust" class="anchor-group">
     <ShellTrustManager />
-  </div>
-
-  <div id="privacy-clipboard" class="anchor-group">
-    <ClipboardPrivacySection />
   </div>
 </div>
 

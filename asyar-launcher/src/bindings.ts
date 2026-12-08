@@ -763,18 +763,6 @@ export type UpdateCommandMetadataInput = {
 	subtitle: string | null,
 };
 
-export type WebPreviewResult = {
-	status: string,
-	previewUrl?: string | null,
-	token?: string | null,
-	finalUrl?: string | null,
-	contentType?: string | null,
-	title?: string | null,
-	description?: string | null,
-	isLikelySpa?: boolean | null,
-	error?: string | null,
-};
-
 export type WebReaderConfig = {
 	reader: string | null,
 	baseUrl: string | null,

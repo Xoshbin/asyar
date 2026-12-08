@@ -21,10 +21,10 @@ import * as commands from '../lib/ipc/commands';
 import { runWhenIdle } from '../lib/idle';
 import { shortcutService } from '../built-in-features/shortcuts/shortcutService';
 import { shortcutStore } from '../built-in-features/shortcuts/shortcutStore.svelte';
-import { snippetStore } from './snippets/snippetStore.svelte';
-import { snippetService } from './snippets/snippetService';
+import { snippetStore } from '../built-in-features/snippets/snippetStore.svelte';
+import { snippetService } from '../built-in-features/snippets/snippetService';
 import { portalStore } from '../built-in-features/portals/portalStore.svelte';
-import { initNoteCountProbe, refreshNoteCountProbe } from './walkthrough/probeSources';
+import { noteStore } from '../built-in-features/notes/noteStore.svelte';
 import { clipboardHistoryStore } from './clipboard/stores/clipboardHistoryStore.svelte';
 import { profileService } from './profile/profileService';
 import { extensionUpdateService } from './extension/extensionUpdateService.svelte';
@@ -178,7 +178,7 @@ export const appInitializer = {
       await shortcutStore.init();
       await snippetStore.init();
       await portalStore.init();
-      await initNoteCountProbe();
+      await noteStore.init();
 
       // After a cloud restore from the settings window, reload stores so the main window
       // picks up the newly written data without requiring a full restart.
@@ -186,7 +186,7 @@ export const appInitializer = {
         await shortcutStore.reload();
         await snippetStore.reload();
         await portalStore.reload();
-        await refreshNoteCountProbe();
+        await noteStore.reload();
         await clipboardHistoryStore.loadInitial();
         logService.info('Stores reloaded after cloud restore.');
       }).catch((err: any) => {

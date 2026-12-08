@@ -38,7 +38,8 @@ describe('searchSettings', () => {
     expect(searchSettings('pop to root', exts, false)[0].target.tab).toBe('general');
     expect(searchSettings('escape key', exts, false)[0].target.tab).toBe('general');
     expect(searchSettings('denylist', exts, false)[0].target).toEqual({
-      tab: 'privacy',
+      tab: 'built-in-features',
+      extensionId: 'clipboard-history',
     });
   });
 
@@ -46,18 +47,13 @@ describe('searchSettings', () => {
     ['search roots', 'file-search'],
     ['exclude patterns', 'file-search'],
     ['script directories', 'scripts'],
+    ['text expansion', 'snippets'],
     ['providers', 'agents'],
     ['companion', 'browsers'],
   ])('finds built-in feature row "%s" under %s', (query, extensionId) => {
     expect(searchSettings(query, [], false)[0].target).toEqual({
       tab: 'built-in-features',
       extensionId,
-    });
-  });
-
-  it('finds text expansion under advanced', () => {
-    expect(searchSettings('text expansion', [], false)[0].target).toEqual({
-      tab: 'advanced',
     });
   });
 
