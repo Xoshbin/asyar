@@ -1729,6 +1729,10 @@
       "action_publish_store_desc": "Publish this extension to the Asyar Store via asyar publish",
       "action_retry_build": "Refine & Retry",
       "action_retry_build_desc": "Retry the build with the same prompt",
+      "action_edit_prompt": "Edit Prompt",
+      "action_edit_prompt_desc": "Restore your prompt to edit and try again",
+      "action_copy_error": "Copy Error & Log",
+      "action_copy_error_desc": "Copy the failure message and build log to the clipboard",
       "action_start_over": "Start Over",
       "action_start_over_desc": "Clear the failed build and start fresh",
       "act": {
@@ -1782,6 +1786,7 @@
         "ready_post": "to open the action panel — you can open in editor, load the extension, or start a new build from there.",
         "failed": "❌ Build failed",
         "build_log": "Build log",
+        "copy": "Copy",
         "failed_pre": "Open the action panel (",
         "failed_post": ") to refine your prompt, retry, or start over.",
         "choose_answer": "Choose an answer",

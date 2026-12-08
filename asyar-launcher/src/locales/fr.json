@@ -1729,6 +1729,10 @@
       "action_publish_store_desc": "Publier cette extension sur la boutique Asyar via asyar publish",
       "action_retry_build": "Affiner et réessayer",
       "action_retry_build_desc": "Relancer la création avec le même prompt",
+      "action_edit_prompt": "Modifier le prompt",
+      "action_edit_prompt_desc": "Restaurer votre prompt pour le modifier et réessayer",
+      "action_copy_error": "Copier l'erreur et le journal",
+      "action_copy_error_desc": "Copier le message d'erreur et le journal de création dans le presse-papiers",
       "action_start_over": "Recommencer",
       "action_start_over_desc": "Effacer la création échouée et repartir de zéro",
       "act": {
@@ -1782,6 +1786,7 @@
         "ready_post": "pour ouvrir le panneau d'actions : vous pourrez l'ouvrir dans l'éditeur, charger l'extension ou lancer une nouvelle création.",
         "failed": "❌ Échec de la création",
         "build_log": "Journal de création",
+        "copy": "Copier",
         "failed_pre": "Ouvrez le panneau d'actions (",
         "failed_post": ") pour affiner votre prompt, réessayer ou recommencer.",
         "choose_answer": "Choisissez une réponse",

@@ -1729,6 +1729,10 @@
       "action_publish_store_desc": "透過 asyar publish 將此擴充套件釋出到 Asyar 商店",
       "action_retry_build": "最佳化並重試",
       "action_retry_build_desc": "使用相同的提示詞重試建置",
+      "action_edit_prompt": "編輯提示詞",
+      "action_edit_prompt_desc": "還原先前的提示詞以便修改後重試",
+      "action_copy_error": "複製錯誤與日誌",
+      "action_copy_error_desc": "將失敗訊息與建置日誌複製到剪貼簿",
       "action_start_over": "重新開始",
       "action_start_over_desc": "清除失敗的建置並重新開始",
       "act": {
@@ -1782,6 +1786,7 @@
         "ready_post": "開啟操作面板——你可以在那裡用編輯器開啟、載入擴充功能或開始新的建置。",
         "failed": "❌ 建置失敗",
         "build_log": "建置記錄",
+        "copy": "複製",
         "failed_pre": "開啟操作面板（",
         "failed_post": "）以調整提示詞、重試或重新開始。",
         "choose_answer": "請選擇一個答案",
