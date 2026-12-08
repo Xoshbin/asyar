@@ -2,7 +2,13 @@ import { describe, it, expect } from 'bun:test';
 import { mkdtempSync, existsSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { ensureBaseDir, isSafeExtensionId, resolveExtensionId, buildInstructions } from './builder';
+import {
+  ensureBaseDir,
+  isSafeExtensionId,
+  resolveExtensionId,
+  buildInstructions,
+  buildClaudeAgentOptions,
+} from './builder';
 import { knowledgePromptSection } from './knowledge';
 
 describe('isSafeExtensionId', () => {
@@ -69,5 +75,29 @@ describe('buildInstructions includes live knowledge URLs', () => {
       expect(text).toContain(line);
     }
     expect(text).toContain('WebFetch');
+  });
+});
+
+describe('buildClaudeAgentOptions (security isolation)', () => {
+  it('disables filesystem settings and enforces strict MCP config so user MCP servers never load', () => {
+    const fakeServer = { type: 'sdk', name: 'asyar-builder', instance: {} } as any;
+    const opts = buildClaudeAgentOptions(
+      {
+        prompt: 'make a timer',
+        baseDir: '/tmp/AsyarExtensions',
+        capabilitySpecDir: '/tmp/spec',
+        authoringGuide: 'rules',
+        askUser: async () => '',
+      },
+      { engine: 'anthropic', mode: 'cli', model: 'claude-sonnet-4-6' },
+      fakeServer,
+      'mcp__asyar-builder__ask_user',
+    );
+    expect(opts.permissionMode).toBe('acceptEdits');
+    expect(opts.settingSources).toEqual([]);
+    expect(opts.strictMcpConfig).toBe(true);
+    expect(Object.keys(opts.mcpServers ?? {})).toEqual(['asyar-builder']);
+    expect(opts.additionalDirectories).toEqual(['/tmp/spec']);
+    expect(opts.model).toBe('claude-sonnet-4-6');
   });
 });
