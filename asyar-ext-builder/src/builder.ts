@@ -242,6 +242,47 @@ export async function runBuilder(input: BuilderInput): Promise<BuilderOutput> {
   return { extensionId, path, smoke };
 }
 
+/**
+ * Builds isolated Claude Agent SDK options for extension builds.
+ * Disables filesystem settings (`settingSources: []`) and enables `strictMcpConfig`
+ * so the user's personal MCP servers and settings are never exposed to the builder.
+ */
+export function buildClaudeAgentOptions(
+  input: BuilderInput,
+  provider: BuilderProviderConfig,
+  askServer: ReturnType<typeof createSdkMcpServer>,
+  askToolName: string,
+): Options {
+  return {
+    cwd: input.baseDir,
+    permissionMode: 'acceptEdits',
+    settingSources: [],
+    strictMcpConfig: true,
+    systemPrompt: { type: 'preset', preset: 'claude_code', append: input.authoringGuide },
+    mcpServers: { 'asyar-builder': askServer },
+    allowedTools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebFetch', 'WebSearch', askToolName],
+    canUseTool: async (toolName, toolInput) => {
+      if (toolName === 'Bash') {
+        const command = typeof toolInput.command === 'string' ? toolInput.command : '';
+        if (isAllowedBashCommand(command)) {
+          return { behavior: 'allow', updatedInput: toolInput };
+        }
+        return {
+          behavior: 'deny',
+          message: 'Blocked by Asyar: only build commands (pnpm/npm/node) are permitted.',
+        };
+      }
+      return { behavior: 'allow', updatedInput: toolInput };
+    },
+    additionalDirectories: [input.capabilitySpecDir],
+    ...(provider.model ? { model: provider.model } : {}),
+    ...(input.abortController ? { abortController: input.abortController } : {}),
+    ...(claudeExecutablePath() !== undefined
+      ? { pathToClaudeCodeExecutable: claudeExecutablePath() }
+      : {}),
+  };
+}
+
 async function runClaudeSdkAgent(
   input: BuilderInput,
   provider: BuilderProviderConfig,
@@ -268,33 +309,7 @@ async function runClaudeSdkAgent(
   });
 
   const askToolName = 'mcp__asyar-builder__ask_user';
-
-  const options: Options = {
-    cwd: input.baseDir,
-    permissionMode: 'acceptEdits',
-    systemPrompt: { type: 'preset', preset: 'claude_code', append: input.authoringGuide },
-    mcpServers: { 'asyar-builder': askServer },
-    allowedTools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'WebFetch', 'WebSearch', askToolName],
-    canUseTool: async (toolName, toolInput) => {
-      if (toolName === 'Bash') {
-        const command = typeof toolInput.command === 'string' ? toolInput.command : '';
-        if (isAllowedBashCommand(command)) {
-          return { behavior: 'allow', updatedInput: toolInput };
-        }
-        return {
-          behavior: 'deny',
-          message: 'Blocked by Asyar: only build commands (pnpm/npm/node) are permitted.',
-        };
-      }
-      return { behavior: 'allow', updatedInput: toolInput };
-    },
-    additionalDirectories: [input.capabilitySpecDir],
-    ...(provider.model ? { model: provider.model } : {}),
-    ...(input.abortController ? { abortController: input.abortController } : {}),
-    ...(claudeExecutablePath() !== undefined
-      ? { pathToClaudeCodeExecutable: claudeExecutablePath() }
-      : {}),
-  };
+  const options = buildClaudeAgentOptions(input, provider, askServer, askToolName);
 
   let log = '';
   let finalText = '';

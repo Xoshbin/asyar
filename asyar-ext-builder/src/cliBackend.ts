@@ -19,6 +19,8 @@ export function buildCodexExecArgs(
     'exec',
     '--json',
     '--skip-git-repo-check',
+    '-c',
+    'mcp_servers={}',
     ...(readOnly ? ['--sandbox', 'read-only'] : ['--full-auto']),
     '-C',
     baseDir,
@@ -32,9 +34,10 @@ export function buildCodexExecArgs(
 
 /**
  * Builds CLI arguments for non-interactive `agy` runs.
- * - `readOnly = true` (feasibility gate): enables `--sandbox` so no files or commands run.
- * - `readOnly = false` (extension build): enables `--dangerously-skip-permissions` so `agy`
- *   can write extension files and run `pnpm install` / `pnpm run build` non-interactively,
+ * Always enables `--sandbox` and never passes `--dangerously-skip-permissions`.
+ * - `readOnly = true` (feasibility gate): sandboxed read-only run.
+ * - `readOnly = false` (extension build): pairs `--sandbox` with `--mode accept-edits`
+ *   so `agy` can write extension files and run sandboxed build commands inside `cwd`,
  *   and attaches `extraDirs` via `--add-dir` (e.g. capabilitySpecDir).
  */
 export function buildAgyExecArgs(
@@ -43,11 +46,16 @@ export function buildAgyExecArgs(
   readOnly = true,
   extraDirs: string[] = [],
 ): string[] {
-  const args = ['-p', prompt, '--output-format', 'stream-json', '--disable-slash-commands'];
-  if (readOnly) {
-    args.push('--sandbox');
-  } else {
-    args.push('--dangerously-skip-permissions');
+  const args = [
+    '-p',
+    prompt,
+    '--output-format',
+    'stream-json',
+    '--disable-slash-commands',
+    '--sandbox',
+  ];
+  if (!readOnly) {
+    args.push('--mode', 'accept-edits');
   }
   for (const dir of extraDirs) {
     if (dir.trim().length > 0) {

@@ -7,22 +7,28 @@ import {
 } from './cliBackend';
 
 describe('buildCodexExecArgs', () => {
-  it('builds read-only args for feasibility gate', () => {
+  it('builds read-only args for feasibility gate and disables user MCP servers', () => {
     const args = buildCodexExecArgs('check this', '/tmp/ext', 'gpt-5-codex', true);
     expect(args).toContain('exec');
     expect(args).toContain('--json');
     expect(args).toContain('--sandbox');
     expect(args).toContain('read-only');
+    expect(args).toContain('-c');
+    expect(args).toContain('mcp_servers={}');
     expect(args).toContain('--model');
     expect(args).toContain('gpt-5-codex');
+    expect(args).not.toContain('--dangerously-bypass-approvals-and-sandbox');
   });
 
-  it('builds full-auto args for extension build', () => {
+  it('builds full-auto args for extension build and disables user MCP servers', () => {
     const args = buildCodexExecArgs('build it', '/tmp/ext', undefined, false);
     expect(args).toContain('--full-auto');
+    expect(args).toContain('-c');
+    expect(args).toContain('mcp_servers={}');
     expect(args).toContain('-C');
     expect(args).toContain('/tmp/ext');
     expect(args).not.toContain('--model');
+    expect(args).not.toContain('--dangerously-bypass-approvals-and-sandbox');
   });
 });
 
@@ -32,14 +38,18 @@ describe('buildAgyExecArgs', () => {
     expect(buildAgyExecArgs('hi', 'gemini-3-pro')).toContain('--model');
   });
 
-  it('uses --sandbox for readOnly feasibility gate and --dangerously-skip-permissions + --add-dir for builds', () => {
+  it('always enables --sandbox, never skips permissions, and adds --mode accept-edits + --add-dir for builds', () => {
     const ro = buildAgyExecArgs('check', undefined, true);
     expect(ro).toContain('--sandbox');
+    expect(ro).not.toContain('--mode');
     expect(ro).not.toContain('--dangerously-skip-permissions');
 
     const rw = buildAgyExecArgs('build', undefined, false, ['/res/capabilitySpec']);
-    expect(rw).not.toContain('--sandbox');
-    expect(rw).toContain('--dangerously-skip-permissions');
+    expect(rw).toContain('--sandbox');
+    expect(rw).not.toContain('--dangerously-skip-permissions');
+    const modeIdx = rw.indexOf('--mode');
+    expect(modeIdx).toBeGreaterThan(-1);
+    expect(rw[modeIdx + 1]).toBe('accept-edits');
     expect(rw).toContain('--add-dir');
     expect(rw).toContain('/res/capabilitySpec');
   });

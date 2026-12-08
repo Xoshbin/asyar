@@ -73,6 +73,26 @@ export function takeLines(buffer: string): { lines: string[]; rest: string } {
 }
 
 /**
+ * Builds isolated Claude Agent SDK options for the single-shot feasibility gate.
+ * Disables tools, filesystem settings, and external MCP configs.
+ */
+export function buildFeasibilityClaudeOptions(provider: BuilderProviderConfig): Options {
+  // `tools: []` fully removes built-in tools from the model's context, so a
+  // stray tool_use can't trigger a permission prompt that would corrupt the
+  // JSON event stream on stdout. (allowedTools:[] alone keeps them in context.)
+  return {
+    maxTurns: 1,
+    tools: [],
+    settingSources: [],
+    strictMcpConfig: true,
+    ...(provider.model ? { model: provider.model } : {}),
+    ...(claudeExecutablePath() !== undefined
+      ? { pathToClaudeCodeExecutable: claudeExecutablePath() }
+      : {}),
+  };
+}
+
+/**
  * Single-shot model call for the feasibility gate. No tools, no cwd writes.
  * Concatenates the streamed assistant text. ANTHROPIC_API_KEY is read from env
  * by the SDK automatically; we guard for its absence in run().
@@ -89,17 +109,7 @@ export async function modelComplete(
     return apiCompleteText(provider, prompt);
   }
 
-  // `tools: []` fully removes built-in tools from the model's context, so a
-  // stray tool_use can't trigger a permission prompt that would corrupt the
-  // JSON event stream on stdout. (allowedTools:[] alone keeps them in context.)
-  const options: Options = {
-    maxTurns: 1,
-    tools: [],
-    ...(provider.model ? { model: provider.model } : {}),
-    ...(claudeExecutablePath() !== undefined
-      ? { pathToClaudeCodeExecutable: claudeExecutablePath() }
-      : {}),
-  };
+  const options = buildFeasibilityClaudeOptions(provider);
   let text = '';
   const q = query({ prompt, options });
   for await (const message of q) {
