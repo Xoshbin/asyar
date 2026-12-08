@@ -27,6 +27,12 @@
   import { runtimeService } from '../../../services/runtime/runtimeService.svelte';
   import { formatRuntimeDownloadStatus } from '../../../services/runtime/runtimeDownloadStatus';
   import { t } from '../../../services/i18n';
+  import { copyText } from '../../../utils/copyText';
+
+  function formatFailureText(failure: { step: string; error: string; log: string }): string {
+    const summary = `${failure.step}: ${failure.error}`;
+    return failure.log && failure.log !== failure.error ? `${summary}\n\n${failure.log}` : summary;
+  }
 
   // ── local reactive state ──────────────────────────────────────────────────
   let prompt = $state('');
@@ -206,6 +212,34 @@
 
     if (status === 'failed' && job?.failure) {
       const failedPrompt = job.prompt;
+      const failureText = formatFailureText(job.failure);
+      actionService.registerAction({
+        id: 'ai-builder:edit-prompt',
+        label: t('features.create_extension.action_edit_prompt'),
+        icon: 'icon:pencil',
+        primary: true,
+        description: t('features.create_extension.action_edit_prompt_desc'),
+        category: t('categories.ai_builder'),
+        extensionId: 'create-extension',
+        context: ActionContext.EXTENSION_VIEW,
+        execute: async () => {
+          prompt = failedPrompt;
+          buildJobStore.reset();
+        },
+      });
+      actionService.registerAction({
+        id: 'ai-builder:copy-error',
+        label: t('features.create_extension.action_copy_error'),
+        icon: 'icon:copy',
+        shortcut: 'Mod+Shift+C',
+        description: t('features.create_extension.action_copy_error_desc'),
+        category: t('categories.ai_builder'),
+        extensionId: 'create-extension',
+        context: ActionContext.EXTENSION_VIEW,
+        execute: async () => {
+          await copyText(failureText);
+        },
+      });
       actionService.registerAction({
         id: 'ai-builder:retry',
         label: t('features.create_extension.action_retry_build'),
@@ -216,7 +250,7 @@
         context: ActionContext.EXTENSION_VIEW,
         execute: async () => {
           buildJobStore.reset();
-          await startBuild(failedPrompt);
+          await startBuild(failedPrompt, selectedProviderId || undefined);
         },
       });
       actionService.registerAction({
@@ -232,6 +266,8 @@
         },
       });
       return () => {
+        actionService.unregisterAction('ai-builder:edit-prompt');
+        actionService.unregisterAction('ai-builder:copy-error');
         actionService.unregisterAction('ai-builder:retry');
         actionService.unregisterAction('ai-builder:start-over');
       };
@@ -442,17 +478,23 @@
 
       <!-- ── FAILED ─────────────────────────────────────────────────────── -->
     {:else if job.status === 'failed' && job.failure}
+      {@const failureText = formatFailureText(job.failure)}
       <div class="header">
         <h1 class="text-page-title">{t('features.create_extension.view.failed')}</h1>
-        <p class="text-subtitle">
+        <p class="text-subtitle selectable-text">
           <span class="text-mono">{job.failure.step}</span>: {job.failure.error}
         </p>
       </div>
 
       {#if job.failure.log}
         <div class="log-section">
-          <span class="section-header">{t('features.create_extension.view.build_log')}</span>
-          <pre class="build-log custom-scrollbar">{job.failure.log}</pre>
+          <div class="log-header">
+            <span class="section-header">{t('features.create_extension.view.build_log')}</span>
+            <Button size="sm" onclick={() => void copyText(failureText)}>
+              {t('features.create_extension.view.copy')}
+            </Button>
+          </div>
+          <pre class="build-log custom-scrollbar selectable-text">{job.failure.log}</pre>
         </div>
       {/if}
 
@@ -602,10 +644,23 @@
   }
 
   /* ── failed state: build log ───────────────────────────────────────────── */
+  .selectable-text {
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+  }
+
   .log-section {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  .log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
   }
 
   .build-log {

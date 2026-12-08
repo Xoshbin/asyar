@@ -1729,6 +1729,10 @@
       "action_publish_store_desc": "Publica esta extensão na Loja do Asyar através de asyar publish",
       "action_retry_build": "Refinar e Tentar Novamente",
       "action_retry_build_desc": "Tenta construir novamente com as mesmas instruções",
+      "action_edit_prompt": "Editar Prompt",
+      "action_edit_prompt_desc": "Restaura seu prompt para editar e tentar novamente",
+      "action_copy_error": "Copiar Erro e Log",
+      "action_copy_error_desc": "Copia a mensagem de erro e o log de construção para a área de transferência",
       "action_start_over": "Começar do Zero",
       "action_start_over_desc": "Limpa a construção com erro e reinicia",
       "act": {
@@ -1782,6 +1786,7 @@
         "ready_post": "para abrir o painel de ações — de lá você pode abrir no editor, carregar a extensão ou iniciar uma nova construção.",
         "failed": "❌ Falha na construção",
         "build_log": "Log de construção",
+        "copy": "Copiar",
         "failed_pre": "Abra o painel de ações (",
         "failed_post": ") para refinar seu prompt, tentar novamente ou recomeçar.",
         "choose_answer": "Escolha uma resposta",
