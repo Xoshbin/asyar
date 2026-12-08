@@ -63,48 +63,4 @@ export interface ClipboardHistoryItem {
    * Optional match-centered snippet with highlight delimiters when returned from search.
    */
   snippet?: string;
-  /**
-   * Host-resolved data URL for image items backed by a local cache file.
-   */
-  imageDataUrl?: string;
-}
-
-export interface ClipboardCursor {
-  createdAt: number;
-  id: string;
-}
-
-export interface ClipboardFilter {
-  types?: ClipboardItemType[];
-  sourceApp?: string;
-  onlyFavorites?: boolean;
-  createdAfter?: number;
-  createdBefore?: number;
-}
-
-export interface ClipboardInitialPage {
-  favorites: ClipboardHistoryItem[];
-  recent: ClipboardHistoryItem[];
-  nextCursor?: ClipboardCursor;
-}
-
-export interface ClipboardOlderPage {
-  items: ClipboardHistoryItem[];
-  nextCursor?: ClipboardCursor;
-}
-
-export interface ClipboardSearchResult {
-  items: ClipboardHistoryItem[];
-  indexState: 'ready' | 'indexing';
-}
-
-export interface SourceAppSummary {
-  name: string;
-  bundleId?: string;
-  count: number;
-}
-
-export interface ClipboardMergePasteResult {
-  pasted: boolean;
-  skippedCount: number;
 }

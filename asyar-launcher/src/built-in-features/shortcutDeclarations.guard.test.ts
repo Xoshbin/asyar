@@ -168,8 +168,9 @@ describe('built-in action shortcut declarations', () => {
         for (const [chord, count] of chordCounts) {
           if (count > 1) {
             if (chord === 'Mod+.' && count === 2) continue;
+            if (feature === 'clipboard-history' && chord === 'Mod+O' && count === 2) continue;
             if (
-              (feature === 'scripts' || feature === 'portals') &&
+              (feature === 'scripts' || feature === 'snippets' || feature === 'portals') &&
               chord === 'Enter' &&
               count === 2
             )
@@ -214,10 +215,24 @@ describe('built-in action shortcut declarations', () => {
   });
 
   it('migrated the known duplicated and standardized Raycast chords', () => {
+    const clipboard = sourceDeclarations('clipboard-history').map((d) => d.shortcut);
+    const notes = sourceDeclarations('notes').map((d) => d.shortcut);
+    const snippets = sourceDeclarations('snippets').map((d) => d.shortcut);
     const portals = sourceDeclarations('portals').map((d) => d.shortcut);
     const fileSearch = sourceDeclarations('file-search').map((d) => d.shortcut);
     const agents = sourceDeclarations('agents').map((d) => d.shortcut);
 
+    expect(clipboard).toContain('Mod+.');
+    expect(clipboard).toContain('Mod+Shift+H');
+    expect(clipboard).toContain('Control+X');
+    expect(clipboard).toContain('Control+Shift+X');
+    expect(notes).toContain('Mod+N');
+    expect(notes).toContain('Mod+.');
+    expect(notes).toContain('Control+X');
+    expect(snippets).toContain('Mod+N');
+    expect(snippets).toContain('Mod+.');
+    expect(snippets).toContain('Control+X');
+    expect(snippets).toContain('Control+Shift+X');
     expect(portals).toContain('Mod+N');
     expect(portals).toContain('Control+X');
     expect(fileSearch).toContain('Mod+.');

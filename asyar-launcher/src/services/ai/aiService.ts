@@ -147,20 +147,6 @@ export class AiService {
       stream.dispose();
     }
   }
-
-  async openChat(extensionIdOrPrompt: string, maybePrompt?: string): Promise<void> {
-    const prompt = typeof maybePrompt === 'string' ? maybePrompt : extensionIdOrPrompt;
-    const [{ viewManager }, { contextModeService }, { searchStores }] = await Promise.all([
-      import('../extension/viewManager.svelte'),
-      import('../context/contextModeService.svelte'),
-      import('../search/stores/search.svelte'),
-    ]);
-    if (viewManager.activeView) {
-      viewManager.goBack();
-    }
-    contextModeService.pinHint('agents:default');
-    searchStores.query = prompt;
-  }
 }
 
 export const aiService = new AiService();

@@ -366,12 +366,11 @@ export class ExtensionManager implements IExtensionManager {
 
   private async syncWalkthroughTasks(): Promise<void> {
     try {
-      const { walkthroughProbeSources, setInstalledExtensionCountProvider, refreshNoteCountProbe } =
+      const { walkthroughProbeSources, setInstalledExtensionCountProvider } =
         await import('../walkthrough/probeSources');
       setInstalledExtensionCountProvider(
         () => this.extensionRecords.filter((r) => !r.isBuiltIn).length,
       );
-      await refreshNoteCountProbe?.();
 
       await walkthroughService.sync(
         Array.from(this.manifestsById.values()),

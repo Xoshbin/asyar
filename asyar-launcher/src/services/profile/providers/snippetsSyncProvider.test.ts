@@ -15,7 +15,7 @@ const mockSnippets = [
   { id: '2', keyword: ';email', expansion: 'me@example.com', name: 'Email', createdAt: 2000 },
 ];
 
-vi.mock('../../snippets/snippetStore.svelte', () => {
+vi.mock('../../../built-in-features/snippets/snippetStore.svelte', () => {
   type ChangeCb = (e: { type: 'upsert' | 'delete'; itemId: string }) => void;
   const subscribers = new Set<ChangeCb>();
   return {
@@ -99,7 +99,8 @@ describe('SnippetsSyncProvider', () => {
 
   describe('applyImport', () => {
     it('replaces all items on replace strategy', async () => {
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       const incoming: SyncProviderData = {
         providerId: 'snippets',
         version: 1,
@@ -115,7 +116,8 @@ describe('SnippetsSyncProvider', () => {
     });
 
     it('merges new items and updates newer ones', async () => {
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       const incoming: SyncProviderData = {
         providerId: 'snippets',
         version: 1,
@@ -174,7 +176,8 @@ describe('SnippetsSyncProvider', () => {
 
   describe('applyItemUpsert routes to snippetStore.add', () => {
     it('adds the snippet content via the store', async () => {
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       const content = { id: '99', keyword: ';n', expansion: 'new', name: 'New', createdAt: 9000 };
       await provider.applyItemUpsert({ id: '99', categoryId: 'snippets', content });
       expect(snippetStore.add).toHaveBeenCalledWith(content);
@@ -183,7 +186,8 @@ describe('SnippetsSyncProvider', () => {
 
   describe('applyItemDelete routes to snippetStore.remove', () => {
     it('removes the snippet by id', async () => {
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       await provider.applyItemDelete('1');
       expect(snippetStore.remove).toHaveBeenCalledWith('1');
     });
@@ -194,7 +198,8 @@ describe('SnippetsSyncProvider', () => {
       const events: Array<{ type: string; itemId: string; categoryId: string }> = [];
       const unsub = provider.subscribeToChanges((ev) => events.push(ev));
 
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       const emit = (
         snippetStore as unknown as {
           __emit: (e: { type: 'upsert' | 'delete'; itemId: string; isPrivate?: boolean }) => void;
@@ -214,7 +219,8 @@ describe('SnippetsSyncProvider', () => {
       const events: Array<{ type: string; itemId: string; categoryId: string }> = [];
       const unsub = provider.subscribeToChanges((ev) => events.push(ev));
 
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       const emit = (
         snippetStore as unknown as {
           __emit: (e: { type: 'upsert' | 'delete'; itemId: string; isPrivate?: boolean }) => void;
@@ -230,7 +236,8 @@ describe('SnippetsSyncProvider', () => {
 
   describe('private snippet local-only sync opt-out', () => {
     it('exportForSync omits private snippets', async () => {
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       vi.mocked(snippetStore.getAll).mockReturnValueOnce([
         {
           id: '1',
@@ -257,7 +264,8 @@ describe('SnippetsSyncProvider', () => {
     });
 
     it('exportItems omits private snippets from cloud delta sync', async () => {
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       vi.mocked(snippetStore.getAll).mockReturnValueOnce([
         {
           id: '1',
@@ -283,7 +291,8 @@ describe('SnippetsSyncProvider', () => {
     });
 
     it('applyItemUpsert does not overwrite existing local private snippet', async () => {
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       vi.mocked(snippetStore.getAll).mockReturnValueOnce([
         {
           id: 'priv-1',
@@ -311,7 +320,8 @@ describe('SnippetsSyncProvider', () => {
     });
 
     it('applyItemDelete does not remove local private snippet', async () => {
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       vi.mocked(snippetStore.getAll).mockReturnValueOnce([
         {
           id: 'priv-1',
@@ -328,7 +338,8 @@ describe('SnippetsSyncProvider', () => {
     });
 
     it('applyImport preserves local private snippets when replace strategy is used', async () => {
-      const { snippetStore } = await import('../../snippets/snippetStore.svelte');
+      const { snippetStore } =
+        await import('../../../built-in-features/snippets/snippetStore.svelte');
       vi.mocked(snippetStore.getAll).mockReturnValueOnce([
         {
           id: 'priv-1',

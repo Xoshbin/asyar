@@ -45,7 +45,6 @@ export const NAMESPACES = [
   'calculator',
   'ai',
   'mcp',
-  'webPreview',
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];

@@ -1,8 +1,6 @@
 # Notes
 
 > Write, organize, pin, and search Markdown notes without leaving your keyboard.
->
-> Notes is provided by the **Notes** (`org.asyar.notes`) extension. Install it from **Store** inside Asyar to enable the Notes editor, Quick Note, New Sticky Note, and Add to Today commands.
 
 ## What it does
 
@@ -59,7 +57,6 @@ Keep important information visible over your workspace:
 
 - **New Note** (`⌘N`) — creates a blank note and places the cursor in the editor.
 - **Pin Note / Unpin Note** (`⌘.`) — pins or unpins the selected note. Pinned notes always sort to the top.
-- **Edit Note** (`↵` or `⌘E`) — opens the selected note in the editor.
 - **Duplicate Note** (`⌘D`) — clones the note into a new copy.
 - **Copy as Markdown** (`⌘⇧C`) — copies the note's formatted title and body to your clipboard.
 - **Stick to Desktop** — floats the note as a desktop sticky window.
@@ -71,7 +68,7 @@ Keep important information visible over your workspace:
 - **Fast capture with hotkeys** — Assign a global shortcut to **Quick Note** or **Add to Today** in **Settings → Extensions** to capture thoughts in a single keystroke.
 - **Markdown formatting** — Notes supports headers (`#`), bold/italic (`**bold**`), lists (`- [ ] task`), code blocks, and blockquotes with live preview.
 - **Daily notes keep history organized** — Using `today <text>` groups your sporadic thoughts under a single daily note, keeping your note list tidy.
-- **Disabling Notes** — You can disable or uninstall the **Notes** extension in **Settings → Extensions**. Existing notes stored in SQLite are preserved intact and will reappear when re-enabled. Authorized Tier 2 extensions with `notes:read` and `notes:write` permissions retain access to query and create notes via the `INotesService` platform API.
+- **Disabling Notes** — You can turn off the Notes feature in **Settings → Extensions**. When disabled, its commands (`Notes`, `Quick Note`, `New Sticky Note`, `Add to Today`), views, and search entries are hidden. Existing notes stored in SQLite are preserved intact and will reappear upon re-enabling. Authorized Tier 2 extensions with `notes:read` and `notes:write` permissions retain full access to query and create notes via the `INotesService` platform API even while the bundled UI is disabled.
 
 ## Related
 

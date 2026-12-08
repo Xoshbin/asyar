@@ -1,12 +1,8 @@
-### 8.32 `SnippetsService` — Contribute `:shortcode:` expansions and manage snippets
+### 8.32 `SnippetsService` — Contribute `:shortcode:` expansions to the global keystroke matcher
 
-**Runs in:** both (worker and view).
+**Runs in:** worker only.
 
-**Permissions:**
-
-- `snippets:contribute` for `registerShortcodes()`, `unregisterShortcodes()`, and `openCreateForm()`.
-- `snippets:read` for `getAll()`, `getStatus()`, `consumeCreatePrefill()`, and `onChanged()`.
-- `snippets:manage` for `create()`, `update()`, `remove()`, `togglePin()`, `togglePrivate()`, `clearAll()`, `paste()`, `setExpansionEnabled()`, and `openAccessibilityPreferences()`.
+**Permission required:** `snippets:contribute`.
 
 `SnippetsService` lets an extension contribute a static dictionary of `:shortcode:` → expansion pairs to Asyar's system-wide snippets engine. Once registered, typing one of your shortcodes in **any** text input on **any** application — browser address bar, code editor, chat client — triggers an in-place replacement, just as if the user had created a snippet manually. No window opens, no UI flickers.
 
@@ -27,23 +23,6 @@ export interface ISnippetsService {
 
   /** Remove the calling extension's entire contribution. Idempotent. */
   unregisterShortcodes(): Promise<void>;
-
-  /** Navigate to the Snippet creation form, optionally prefilling expansion text. */
-  openCreateForm(opts?: { expansion?: string }): Promise<void>;
-
-  getAll(): Promise<SnippetRecord[]>;
-  getStatus(): Promise<SnippetExpansionStatus>;
-  consumeCreatePrefill(): Promise<string | null>;
-  onChanged(callback: () => void): () => void;
-  create(input: SnippetCreateInput): Promise<SnippetRecord>;
-  update(id: string, changes: SnippetChanges): Promise<SnippetRecord | null>;
-  remove(id: string): Promise<void>;
-  togglePin(id: string): Promise<void>;
-  togglePrivate(id: string): Promise<void>;
-  clearAll(): Promise<void>;
-  paste(expansion: string): Promise<void>;
-  setExpansionEnabled(enabled: boolean): Promise<{ ok: boolean; error?: string }>;
-  openAccessibilityPreferences(): Promise<void>;
 }
 ```
 
@@ -69,7 +48,7 @@ await snippets.unregisterShortcodes();
 
 **How it works under the hood:**
 
-The SDK proxy (`SnippetsServiceProxy`) validates every key against the SHORTCODE_PATTERN regex (`^:[a-z0-9_+-]{1,32}:$`) before dispatch. On success it sends `snippets:registerShortcodes` to the launcher via the IPC broker. The launcher's `ExtensionIpcRouter` validates the `snippets:contribute` permission and forwards shortcode contributions directly to Rust (`contribute_shortcodes` / `revoke_shortcodes`), while `snippets:openCreateForm` navigates to `org.asyar.snippets/SnippetFormView`. Read and management methods dispatch through `snippetsService` in `ServiceRegistry`.
+The SDK proxy (`SnippetsServiceProxy`) validates every key against the SHORTCODE_PATTERN regex (`^:[a-z0-9_+-]{1,32}:$`) before dispatch. On success it sends `snippets:registerShortcodes` to the launcher via the IPC broker. The launcher's `ExtensionIpcRouter` validates the `snippets:contribute` permission, then forwards the payload directly to the Rust `contribute_shortcodes` Tauri command (the snippets namespace bypasses the JS service registry and routes Tauri-direct).
 
 On the Rust side, contributions are namespaced by extension id and stored in a separate `contributed_snippets` map on `AppState`. The keystroke matcher merges the user's manually-created snippets (the existing snippets engine catalog) on top of every extension's contribution at lookup time. **User snippets always shadow extension contributions on key collision** — if the user has `:party:` mapped to `PARTY!`, your `:party: → 🎉` contribution is silently masked for that user.
 

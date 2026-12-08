@@ -218,9 +218,6 @@ importers:
       keytar:
         specifier: ^7.9.0
         version: 7.9.0
-      marked:
-        specifier: ^17.0.6
-        version: 17.0.6
       ora:
         specifier: ^8.2.0
         version: 8.2.0

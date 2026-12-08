@@ -17,7 +17,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const MAX_GZIPPED_BYTES = 56 * 1024;
+const MAX_GZIPPED_BYTES = 50 * 1024;
 const ENTRY = resolve(__dirname, 'worker.ts');
 
 function resolveImport(fromFile: string, spec: string): string | null {
@@ -81,6 +81,7 @@ describe('asyar-sdk/worker — bundle size cap', () => {
     const files = Array.from(graph.keys()).map((p) => p.replace(/\\/g, '/'));
     const forbidden = [
       '/services/SelectionServiceProxy.ts',
+      '/services/ClipboardHistoryServiceProxy.ts',
       '/services/InteropServiceProxy.ts',
       '/icons/AsyarIconElement.ts',
       '/lib/focusTracker.ts',

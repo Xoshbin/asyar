@@ -74,7 +74,6 @@ export const ALWAYS_INJECTS_CALLER_ID = new Set<Namespace>([
   'files',
   'opener',
   'browser',
-  'webPreview',
 ] as const satisfies readonly Namespace[]);
 
 /**
@@ -91,41 +90,10 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'notes:get': ['idOrTitle'],
   'notes:create': ['title', 'body'],
   'notes:append': ['idOrTitle', 'text'],
-  'notes:getAll': [],
-  'notes:searchFull': ['query', 'limit'],
-  'notes:backlinks': ['idOrTitle'],
-  'notes:upsert': ['note'],
-  'notes:update': ['id', 'changes', 'updatedAt'],
-  'notes:remove': ['id'],
-  'notes:togglePin': ['id'],
-  'notes:exportMarkdown': ['id'],
-  'notes:stickyOpen': ['noteId'],
-  'notes:stickyClose': ['noteId'],
-  'notes:stickyNew': [],
-  'notes:stickyIsStuck': ['noteId'],
-  'notes:subscribeChanged': [],
-  'notes:unsubscribeChanged': ['subscriptionId'],
-
-  // snippets
-  'snippets:getAll': [],
-  'snippets:getStatus': [],
-  'snippets:consumeCreatePrefill': [],
-  'snippets:subscribeChanged': [],
-  'snippets:unsubscribeChanged': ['subscriptionId'],
-  'snippets:create': ['input'],
-  'snippets:update': ['id', 'changes'],
-  'snippets:remove': ['id'],
-  'snippets:togglePin': ['id'],
-  'snippets:togglePrivate': ['id'],
-  'snippets:clearAll': [],
-  'snippets:paste': ['expansion'],
-  'snippets:setExpansionEnabled': ['enabled'],
-  'snippets:openAccessibilityPreferences': [],
 
   // ai
   'ai:complete': ['prompt', 'options'],
   'ai:streamChat': ['prompt', 'streamId', 'options'],
-  'ai:openChat': ['prompt'],
 
   // mcp
   'mcp:listServers': [],
@@ -142,12 +110,6 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'clipboard:writeToClipboard': ['item'],
   'clipboard:getRecentItems': ['limit'],
   'clipboard:searchHistory': ['query'],
-  'clipboard:listInitial': ['limit', 'filter'],
-  'clipboard:listOlder': ['cursor', 'limit', 'filter'],
-  'clipboard:search': ['query', 'limit', 'filter'],
-  'clipboard:listSourceApps': [],
-  'clipboard:getItem': ['id'],
-  'clipboard:pasteMerged': ['ids'],
   'clipboard:toggleItemFavorite': ['itemId'],
   'clipboard:deleteItem': ['itemId'],
   'clipboard:clearNonFavorites': [],
@@ -216,7 +178,6 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   // screen
   'screen:pickColor': [],
   'screen:captureText': [],
-  'screen:recognizeImageFile': ['path'],
 
   // process
   'process:list': ['query', 'sortBy'],
@@ -251,7 +212,6 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   // searchBar
   'searchBar:set': ['opts'],
   'searchBar:clear': [],
-  'searchBar:setQuery': ['query'],
 
   // feedback
   'feedback:report': ['feedback'],
@@ -332,18 +292,12 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'browser:subscribePageChanged': [],
   'browser:unsubscribePageChanged': ['subscriptionId'],
 
-  // webPreview
-  'webPreview:createFromUrl': ['url', 'options'],
-  'webPreview:createFromHtml': ['html', 'options'],
-  'webPreview:revoke': ['token'],
-
   // actions
   'actions:registerAction': ['action'],
   'actions:unregisterAction': ['actionId'],
   'actions:executeAction': ['actionId'],
   'actions:setContext': ['context', 'data'],
   'actions:registerActionHandler': ['actionId'],
-  'actions:openPrompt': ['options'],
 
   // application
   'application:getFrontmostApplication': [],
@@ -408,15 +362,12 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'statusBar:clearItemsForExtension': [],
 
   // window
-  'window:getWindowBounds': ['windowId'],
+  'window:getWindowBounds': [],
   'window:setFullscreen': ['enable'],
   'window:getMonitors': [],
   'window:applyPreset': ['presetId'],
   'window:previousDisplay': [],
   'window:nextDisplay': [],
-  'window:listWindows': [],
-  'window:focusWindow': ['id'],
-  'window:closeWindow': ['id'],
 };
 
 export class ExtensionIpcRouter {
@@ -564,20 +515,6 @@ export class ExtensionIpcRouter {
       return undefined;
     }
 
-    if (type === 'asyar:api:snippets:openCreateForm') {
-      const { opts } = (payload ?? {}) as { opts?: { expansion?: string } };
-      const [{ snippetsService }, { viewManager }] = await Promise.all([
-        import('./snippetsService'),
-        import('./viewManager.svelte'),
-      ]);
-      if (!viewManager.hasExtension('org.asyar.snippets')) {
-        throw new Error('Snippets extension (org.asyar.snippets) is not installed or enabled.');
-      }
-      snippetsService.setCreatePrefill(opts?.expansion ?? null);
-      viewManager.navigateToView('org.asyar.snippets/SnippetFormView', { searchable: false });
-      return undefined;
-    }
-
     if (type === 'asyar:api:actions:registerAction' && !isPrivilegedHostContext) {
       if (!extensionId) {
         throw new Error('Caller identity missing for actions:registerAction');
@@ -667,13 +604,6 @@ export class ExtensionIpcRouter {
           }
         }
       }
-    }
-    if ((ns === 'notes' || ns === 'snippets') && methodName === 'subscribeChanged') {
-      const callerId = isPrivilegedHostContext ? (extensionId ?? ns) : extensionId;
-      if (!callerId) {
-        throw new Error(`Caller identity missing for ${type}`);
-      }
-      args = [callerId, originRole ?? 'view'];
     }
     if (
       ns === 'clipboard' &&

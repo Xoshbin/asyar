@@ -193,10 +193,12 @@ Asyar enforces an explicit lifecycle policy distinguishing required core infrast
      - Custom web shortcuts and portals are purged from the search index on deactivation and re-indexed cleanly on activation.
      - Active portal manager views close cleanly upon deactivation.
      - Re-enabling restores the portal manager view and repopulates quick-launch portal search results idempotently.
-   - **Screen OCR** service/extension boundary:
-     - Screen OCR (`org.asyar.screen-ocr`) is a Tier 2 extension; disabling or uninstalling it removes its `capture-text` command without affecting the host OCR platform service.
-     - The native platform OCR service in Rust (`ocr_capture_screen_text`, `ocr_recognize_image_file`, `ocr_copy_image_text` / Apple Vision & Tesseract OCR backends) remains active in the host.
-     - Permission-authorized Tier 2 extensions retain full access to capture and extract screen text via `IScreenService` (`screen.captureText()`, `screen.recognizeImageFile()`) with the `screen:capture` permission.
+   - **Screen OCR** service/UI boundary:
+     - Disabling the bundled `screen-ocr` feature removes its commands (`cmd_screen-ocr_capture`), views, and deeplink entry points.
+     - Disabling does not stop or disable the native platform OCR service in Rust (`ocr_capture_screen_text` / Apple Vision & Tesseract OCR backends).
+     - Permission-authorized Tier 2 extensions retain full access to capture and extract screen text via `IScreenService` (`screen.captureText()`) with the `screen:capture` permission while the bundled UI is disabled.
+     - Re-enabling restores the screen capture OCR command and action bindings idempotently.
+     - Any active capture overlays or views close cleanly upon deactivation.
    - **Scripts** service/UI boundary:
      - Disabling the bundled `scripts` feature removes its commands (`cmd_scripts_library`, `cmd_scripts_create`), views (`scripts/DefaultView`), and view actions (`scripts:run`, `scripts:edit`, `scripts:delete`, `scripts:toggle-pin`).
      - Disabling does not stop or disable process execution in Rust or purge user scripts from SQLite (`user_scripts`).

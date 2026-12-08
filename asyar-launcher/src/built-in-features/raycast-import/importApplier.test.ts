@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../../services/snippets/snippetStore.svelte', () => ({
+vi.mock('../snippets/snippetStore.svelte', () => ({
   snippetStore: { getAll: vi.fn(() => []), add: vi.fn() },
 }));
-vi.mock('../../services/snippets/snippetService', () => ({
+vi.mock('../snippets/snippetService', () => ({
   snippetService: { syncToRust: vi.fn(async () => {}) },
 }));
 vi.mock('../portals/portalStore.svelte', () => ({
@@ -39,8 +39,8 @@ vi.mock('../../services/log/logService', () => ({
 
 import { applyBundle } from './importApplier';
 import type { ImportBundle } from './types';
-import { snippetStore } from '../../services/snippets/snippetStore.svelte';
-import { snippetService } from '../../services/snippets/snippetService';
+import { snippetStore } from '../snippets/snippetStore.svelte';
+import { snippetService } from '../snippets/snippetService';
 import { portalStore } from '../portals/portalStore.svelte';
 import { syncPortalToIndex } from '../portals/portalLifecycle';
 import { shortcutService } from '../shortcuts/shortcutService';
