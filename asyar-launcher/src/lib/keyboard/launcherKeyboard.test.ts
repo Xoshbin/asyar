@@ -1969,6 +1969,22 @@ describe('launcherKeyboard characterization tests', () => {
       expect(argField.focus).toHaveBeenCalledWith({ preventScroll: true });
       expect((deps.getSearchInput() as any).focus).not.toHaveBeenCalled();
     });
+
+    it('does not steal focus when the user has an active text selection', () => {
+      vi.useFakeTimers();
+      const deps = createMockDeps();
+      const prevGetSelection = (document as any).getSelection;
+      (document as any).getSelection = () => ({
+        isCollapsed: false,
+        toString: () => 'selected error',
+      });
+      try {
+        clickOn(deps);
+        expect((deps.getSearchInput() as any).focus).not.toHaveBeenCalled();
+      } finally {
+        (document as any).getSelection = prevGetSelection;
+      }
+    });
   });
 
   describe('Tab — AI chip default behavior', () => {
