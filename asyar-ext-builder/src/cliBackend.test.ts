@@ -33,16 +33,28 @@ describe('buildCodexExecArgs', () => {
 });
 
 describe('buildAgyExecArgs', () => {
+  const parseSettingsArg = (args: string[]): Record<string, any> => {
+    const idx = args.indexOf('--settings');
+    expect(idx).toBeGreaterThan(-1);
+    return JSON.parse(args[idx + 1]);
+  };
+
   it('skips obsolete gemini-1/2 models and keeps valid models', () => {
     expect(buildAgyExecArgs('hi', 'gemini-2.5-flash')).not.toContain('--model');
     expect(buildAgyExecArgs('hi', 'gemini-3-pro')).toContain('--model');
   });
 
-  it('always enables --sandbox, never skips permissions, and adds --mode accept-edits + --add-dir for builds', () => {
+  it('always enables --sandbox, never skips permissions, and configures scoped --settings for readOnly vs builds', () => {
     const ro = buildAgyExecArgs('check', undefined, true);
     expect(ro).toContain('--sandbox');
     expect(ro).not.toContain('--mode');
     expect(ro).not.toContain('--dangerously-skip-permissions');
+    const roSettings = parseSettingsArg(ro);
+    expect(roSettings.enableTerminalSandbox).toBe(true);
+    expect(roSettings.toolPermission).toBe('request-review');
+    expect(roSettings.permissions.deny).toContain('mcp(*)');
+    expect(roSettings.permissions.deny).toContain('command(*)');
+    expect(roSettings.permissions.deny).toContain('write_file(*)');
 
     const rw = buildAgyExecArgs('build', undefined, false, ['/res/capabilitySpec']);
     expect(rw).toContain('--sandbox');
@@ -52,6 +64,17 @@ describe('buildAgyExecArgs', () => {
     expect(rw[modeIdx + 1]).toBe('accept-edits');
     expect(rw).toContain('--add-dir');
     expect(rw).toContain('/res/capabilitySpec');
+
+    const rwSettings = parseSettingsArg(rw);
+    expect(rwSettings.enableTerminalSandbox).toBe(true);
+    expect(rwSettings.toolPermission).toBe('proceed-in-sandbox');
+    expect(rwSettings.permissions.allow).toContain('read_url(registry.npmjs.org)');
+    expect(rwSettings.permissions.allow).toContain('read_url(raw.githubusercontent.com)');
+    // Never grant command(...) allow rules that would also permit unsandboxed execution.
+    expect(rwSettings.permissions.allow.some((rule: string) => rule.startsWith('command('))).toBe(
+      false,
+    );
+    expect(rwSettings.permissions.deny).toContain('mcp(*)');
   });
 });
 

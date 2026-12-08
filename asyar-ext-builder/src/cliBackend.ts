@@ -33,12 +33,44 @@ export function buildCodexExecArgs(
 }
 
 /**
+ * Session-only `agy --settings` policy for read-only feasibility checks:
+ * keeps the terminal sandbox on and denies all MCP tools, shell commands, and writes.
+ */
+const AGY_READ_ONLY_SETTINGS = JSON.stringify({
+  enableTerminalSandbox: true,
+  toolPermission: 'request-review',
+  permissions: {
+    deny: ['mcp(*)', 'command(*)', 'write_file(*)'],
+  },
+});
+
+/**
+ * Session-only `agy --settings` policy for unattended extension builds:
+ * - `proceed-in-sandbox` auto-approves commands ONLY while they stay inside the OS
+ *   sandbox (deliberately avoiding `command(...)` allow rules, which would also permit
+ *   unsandboxed host execution via `BypassSandbox`).
+ * - `read_url(...)` scopes sandbox outbound network access to npm packages and Asyar's
+ *   authoring examples/docs; all other domains remain blocked.
+ * - `deny: ["mcp(*)"]` blocks the user's personal MCP servers from the builder run.
+ */
+const AGY_BUILD_SETTINGS = JSON.stringify({
+  enableTerminalSandbox: true,
+  toolPermission: 'proceed-in-sandbox',
+  permissions: {
+    allow: ['read_url(registry.npmjs.org)', 'read_url(raw.githubusercontent.com)'],
+    deny: ['mcp(*)'],
+  },
+});
+
+/**
  * Builds CLI arguments for non-interactive `agy` runs.
- * Always enables `--sandbox` and never passes `--dangerously-skip-permissions`.
- * - `readOnly = true` (feasibility gate): sandboxed read-only run.
- * - `readOnly = false` (extension build): pairs `--sandbox` with `--mode accept-edits`
- *   so `agy` can write extension files and run sandboxed build commands inside `cwd`,
- *   and attaches `extraDirs` via `--add-dir` (e.g. capabilitySpecDir).
+ * Always enables `--sandbox`, passes a session-only `--settings` policy, and never
+ * passes `--dangerously-skip-permissions`.
+ * - `readOnly = true` (feasibility gate): sandboxed read-only run with commands, writes,
+ *   and personal MCP servers denied.
+ * - `readOnly = false` (extension build): pairs `--sandbox` + `--mode accept-edits` with
+ *   `proceed-in-sandbox` and scoped registry/docs `read_url` grants, attaching `extraDirs`
+ *   via `--add-dir` (e.g. capabilitySpecDir).
  */
 export function buildAgyExecArgs(
   prompt: string,
@@ -53,6 +85,8 @@ export function buildAgyExecArgs(
     'stream-json',
     '--disable-slash-commands',
     '--sandbox',
+    '--settings',
+    readOnly ? AGY_READ_ONLY_SETTINGS : AGY_BUILD_SETTINGS,
   ];
   if (!readOnly) {
     args.push('--mode', 'accept-edits');
