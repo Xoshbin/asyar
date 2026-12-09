@@ -68,6 +68,10 @@ describe('RaycastImportServiceProxy', () => {
     const res = await proxy.apply(bundle, selection);
 
     expect(res).toEqual(summary);
-    expect(invokeSpy).toHaveBeenCalledWith('raycastImport:apply', { bundle, selection });
+    expect(invokeSpy).toHaveBeenCalledWith(
+      'raycastImport:apply',
+      { bundle, selection },
+      2 * 60 * 1000,
+    );
   });
 });

@@ -8,6 +8,8 @@ import type {
 import { portalPickPath, raycastImportParse, setFocusLock } from '../../lib/ipc/commands';
 import { applyBundle } from './importApplier';
 
+const pickedPaths = new Set<string>();
+
 export const raycastImportService: IRaycastImportService = {
   async pickExportFile(): Promise<string | null> {
     // The native file dialog steals window focus; without a lock the
@@ -15,13 +17,20 @@ export const raycastImportService: IRaycastImportService = {
     await setFocusLock(true);
     try {
       const selected = await portalPickPath('raycast');
-      return typeof selected === 'string' && selected.trim() ? selected : null;
+      if (typeof selected === 'string' && selected.trim()) {
+        pickedPaths.add(selected);
+        return selected;
+      }
+      return null;
     } finally {
       await setFocusLock(false);
     }
   },
 
   async parse(path: string, password?: string): Promise<RaycastParseOutcome> {
+    if (!pickedPaths.has(path)) {
+      throw new Error('Raycast export file must be selected via pickExportFile()');
+    }
     return raycastImportParse(path, password);
   },
 
@@ -32,3 +41,7 @@ export const raycastImportService: IRaycastImportService = {
     return applyBundle(bundle, selection);
   },
 };
+
+export function clearPickedRaycastExportPathsForTest(): void {
+  pickedPaths.clear();
+}

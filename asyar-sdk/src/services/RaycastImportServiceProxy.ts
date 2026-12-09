@@ -10,6 +10,7 @@ import type {
 /** SDK-side proxy for the host Raycast import service. */
 export class RaycastImportServiceProxy extends BaseServiceProxy implements IRaycastImportService {
   private static readonly DIALOG_TIMEOUT_MS = 5 * 60 * 1000;
+  private static readonly IMPORT_TIMEOUT_MS = 2 * 60 * 1000;
 
   async pickExportFile(): Promise<string | null> {
     return this.invoke<string | null>(
@@ -27,6 +28,10 @@ export class RaycastImportServiceProxy extends BaseServiceProxy implements IRayc
     bundle: RaycastImportBundle,
     selection: RaycastImportSelection,
   ): Promise<RaycastImportSummary> {
-    return this.invoke<RaycastImportSummary>('raycastImport:apply', { bundle, selection });
+    return this.invoke<RaycastImportSummary>(
+      'raycastImport:apply',
+      { bundle, selection },
+      RaycastImportServiceProxy.IMPORT_TIMEOUT_MS,
+    );
   }
 }

@@ -10,7 +10,7 @@ vi.mock('../portals/portalStore.svelte', () => ({
   portalStore: { getAll: vi.fn(() => []), add: vi.fn() },
 }));
 vi.mock('../portals/portalLifecycle', () => ({
-  syncPortalToIndex: vi.fn(async () => {}),
+  syncAllPortalsToIndex: vi.fn(async () => {}),
   portalObjectId: (id: string) => `cmd_portals_dyn_${id}`,
 }));
 vi.mock('../../built-in-features/shortcuts/shortcutService', () => ({
@@ -42,7 +42,7 @@ import type { RaycastImportBundle } from 'asyar-sdk/contracts';
 import { snippetStore } from '../snippets/snippetStore.svelte';
 import { snippetService } from '../snippets/snippetService';
 import { portalStore } from '../portals/portalStore.svelte';
-import { syncPortalToIndex } from '../portals/portalLifecycle';
+import { syncAllPortalsToIndex } from '../portals/portalLifecycle';
 import { shortcutService } from '../../built-in-features/shortcuts/shortcutService';
 import { aliasService } from '../../built-in-features/aliases/aliasService';
 import { aliasStore } from '../../built-in-features/aliases/aliasStore.svelte';
@@ -130,7 +130,7 @@ describe('applyBundle', () => {
     const added = vi.mocked(portalStore.add).mock.calls[0][0];
     expect(added.name).toBe('Google');
     expect(added.id).toBeTruthy();
-    expect(syncPortalToIndex).toHaveBeenCalledWith(added);
+    expect(syncAllPortalsToIndex).toHaveBeenCalledTimes(1);
   });
 
   it('registers app shortcuts through shortcutService', async () => {
@@ -360,5 +360,18 @@ describe('applyBundle', () => {
     expect(portalStore.add).not.toHaveBeenCalled();
     expect(shortcutService.register).not.toHaveBeenCalled();
     expect(aliasService.register).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed portal fields before writing snippets or portals', async () => {
+    const bundle = makeBundle({
+      snippets: [{ name: 'S', expansion: 'x', pinned: false }],
+      portals: [{ name: 'Bad', url: 42 as unknown as string, icon: '🔗' }],
+    });
+
+    await expect(applyBundle(bundle, ALL)).rejects.toThrow(
+      'Invalid portal at index 0: url must be a non-empty string',
+    );
+    expect(snippetStore.add).not.toHaveBeenCalled();
+    expect(portalStore.add).not.toHaveBeenCalled();
   });
 });

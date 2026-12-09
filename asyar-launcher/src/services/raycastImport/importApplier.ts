@@ -1,7 +1,7 @@
 import { snippetStore } from '../snippets/snippetStore.svelte';
 import { snippetService } from '../snippets/snippetService';
 import { portalStore, type Portal } from '../portals/portalStore.svelte';
-import { portalObjectId, syncPortalToIndex } from '../portals/portalLifecycle';
+import { portalObjectId, syncAllPortalsToIndex } from '../portals/portalLifecycle';
 import { shortcutService } from '../../built-in-features/shortcuts/shortcutService';
 import { aliasService } from '../../built-in-features/aliases/aliasService';
 import { aliasStore } from '../../built-in-features/aliases/aliasStore.svelte';
@@ -53,6 +53,32 @@ function resolveTarget(
   };
 }
 
+function validateBundleBeforeApply(
+  bundle: RaycastImportBundle,
+  selection: RaycastImportSelection,
+): void {
+  if (selection.snippets) {
+    for (const [i, snippet] of bundle.snippets.entries()) {
+      if (typeof snippet.name !== 'string' || snippet.name.trim().length === 0) {
+        throw new Error(`Invalid snippet at index ${i}: name must be a non-empty string`);
+      }
+      if (typeof snippet.expansion !== 'string') {
+        throw new Error(`Invalid snippet at index ${i}: expansion must be a string`);
+      }
+    }
+  }
+  if (selection.portals) {
+    for (const [i, portal] of bundle.portals.entries()) {
+      if (typeof portal.name !== 'string' || portal.name.trim().length === 0) {
+        throw new Error(`Invalid portal at index ${i}: name must be a non-empty string`);
+      }
+      if (typeof portal.url !== 'string' || portal.url.trim().length === 0) {
+        throw new Error(`Invalid portal at index ${i}: url must be a non-empty string`);
+      }
+    }
+  }
+}
+
 /**
  * Write a parsed Raycast bundle into Asyar through the same paths manual
  * creation uses (snippet upsert -> encryption + secret detection, portal
@@ -66,6 +92,8 @@ export async function applyBundle(
   bundle: RaycastImportBundle,
   selection: RaycastImportSelection,
 ): Promise<RaycastImportSummary> {
+  validateBundleBeforeApply(bundle, selection);
+
   const summary: RaycastImportSummary = {
     snippets: { added: 0, skipped: 0 },
     portals: { added: 0, skipped: 0 },
@@ -123,9 +151,11 @@ export async function applyBundle(
         createdAt: Date.now(),
       };
       portalStore.add(created);
-      await syncPortalToIndex(created);
       if (portal.raycastId) portalByRaycastId.set(portal.raycastId, created);
       summary.portals.added++;
+    }
+    if (summary.portals.added > 0) {
+      await syncAllPortalsToIndex();
     }
   }
 

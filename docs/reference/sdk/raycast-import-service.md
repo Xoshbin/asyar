@@ -4,7 +4,7 @@
 
 **Permission:** `raycast-import:manage`
 
-`RaycastImportService` exposes the host's native `.rayconfig` decryption/parsing pipeline and conflict-checked import applier so extensions can import Raycast snippets, quicklinks (as portals), app/portal hotkeys, and aliases into Asyar.
+`RaycastImportService` exposes the host's native `.rayconfig` decryption/parsing pipeline and conflict-checked import applier so extensions can import Raycast snippets, quicklinks (as portals), app/portal hotkeys, and aliases into Asyar. `parse(path, password?)` only accepts paths previously returned by `pickExportFile()`.
 
 ```typescript
 export interface IRaycastImportService {
