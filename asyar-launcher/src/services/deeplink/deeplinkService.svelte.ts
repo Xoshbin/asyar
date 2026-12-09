@@ -18,6 +18,13 @@ interface ExtensionDeeplinkPayload {
   args: Record<string, string>;
 }
 
+const LEGACY_EXTENSION_ID_MAP: Readonly<Record<string, string>> = {
+  'clipboard-history': 'org.asyar.clipboard-history',
+  notes: 'org.asyar.notes',
+  'window-management': 'org.asyar.window-layouts',
+  snippets: 'org.asyar.snippets',
+};
+
 export class DeeplinkService {
   constructor(private deps: DeeplinkDeps) {}
 
@@ -30,7 +37,10 @@ export class DeeplinkService {
 
   /** Validate and dispatch an extension deep link. Errors are logged, never thrown. */
   async handleExtensionDeeplink(payload: ExtensionDeeplinkPayload): Promise<void> {
-    const { extensionId, commandId, args } = payload;
+    const mappedId = LEGACY_EXTENSION_ID_MAP[payload.extensionId];
+    const extensionId =
+      mappedId && !this.deps.getManifestById(payload.extensionId) ? mappedId : payload.extensionId;
+    const { commandId, args } = payload;
     const objectId = `cmd_${extensionId}_${commandId}`;
 
     try {

@@ -408,4 +408,36 @@ describe('DeeplinkService.handleExtensionDeeplink', () => {
       }),
     );
   });
+
+  it.each([
+    ['clipboard-history', 'org.asyar.clipboard-history', 'show-clipboard'],
+    ['notes', 'org.asyar.notes', 'open-notes'],
+    ['window-management', 'org.asyar.window-layouts', 'left-half'],
+    ['snippets', 'org.asyar.snippets', 'open-snippets'],
+  ])('remaps legacy Tier 1 extensionId "%s" to "%s"', async (legacyId, tier2Id, commandId) => {
+    const manifest = makeManifest({
+      id: tier2Id,
+      commandId,
+      mode: 'view',
+      component: 'DefaultView',
+    });
+    vi.mocked(deps.getManifestById).mockImplementation((id) =>
+      id === tier2Id ? manifest : undefined,
+    );
+    vi.mocked(deps.isExtensionEnabled).mockReturnValue(true);
+    vi.mocked(deps.hasCommand).mockReturnValue(true);
+
+    await service.handleExtensionDeeplink({
+      extensionId: legacyId,
+      commandId,
+      args: {},
+    });
+
+    expect(deps.getManifestById).toHaveBeenCalledWith(tier2Id);
+    expect(deps.navigateToView).toHaveBeenCalledWith(`${tier2Id}/DefaultView`);
+    expect(deps.executeCommand).toHaveBeenCalledWith(
+      `cmd_${tier2Id}_${commandId}`,
+      expect.objectContaining({ deeplinkTrigger: true }),
+    );
+  });
 });
