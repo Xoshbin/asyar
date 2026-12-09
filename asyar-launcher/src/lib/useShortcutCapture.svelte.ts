@@ -68,6 +68,8 @@ export function useShortcutCapture(config: CaptureConfig) {
   let failedChips = $state<string[]>([]);
   let conflictInfo = $state<string | null>(null);
   let pendingReassign = $state<{ modifier: string; key: string } | null>(null);
+  // True from "Reassign" until the transfer (and any rollback) has settled.
+  let transferInProgress = false;
   let rejectedTimer: ReturnType<typeof setTimeout> | null = null;
   let savedWithoutCancel = false;
   let completionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -144,28 +146,33 @@ export function useShortcutCapture(config: CaptureConfig) {
     pendingReassign = null;
     resetRejectedState();
     failedChips = [];
-    // Block startRecording while the chord is being freed.
+    // Block startRecording until the chord is freed and any rollback is done.
     saveState = 'saving';
-    let undo: (() => Promise<void>) | void;
+    transferInProgress = true;
     try {
-      undo = await config.onReassign(shortcutStringFor(pending.modifier, pending.key));
-    } catch (err) {
-      if (generation !== captureGeneration) return;
-      showSaveError(
-        pending.modifier,
-        pending.key,
-        err instanceof Error ? err.message : String(err),
-      );
-      return;
-    }
-    const saved = generation === captureGeneration && (await save(pending.modifier, pending.key));
-    if (!saved && undo) {
-      // The new binding didn't land: give the chord back to its previous holder.
+      let undo: (() => Promise<void>) | void;
       try {
-        await undo();
+        undo = await config.onReassign(shortcutStringFor(pending.modifier, pending.key));
       } catch (err) {
-        logService.warn(`Failed to restore previous shortcut holder: ${err}`);
+        if (generation !== captureGeneration) return;
+        showSaveError(
+          pending.modifier,
+          pending.key,
+          err instanceof Error ? err.message : String(err),
+        );
+        return;
       }
+      const saved = generation === captureGeneration && (await save(pending.modifier, pending.key));
+      if (!saved && undo) {
+        // The new binding didn't land: give the chord back to its previous holder.
+        try {
+          await undo();
+        } catch (err) {
+          logService.warn(`Failed to restore previous shortcut holder: ${err}`);
+        }
+      }
+    } finally {
+      transferInProgress = false;
     }
   }
 
@@ -256,7 +263,7 @@ export function useShortcutCapture(config: CaptureConfig) {
   }
 
   function startRecording() {
-    if (saveState === 'saving') return;
+    if (saveState === 'saving' || transferInProgress) return;
     if (pendingReassign) {
       pendingReassign = null;
       failedChips = [];

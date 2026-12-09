@@ -75,8 +75,15 @@ class ShortcutService {
     }
     const resolvedIcon = itemIcon ?? existing?.itemIcon;
 
-    const registered = await registerItemShortcut(objectId, modifier, key);
+    let registered: boolean;
+    try {
+      registered = await registerItemShortcut(objectId, modifier, key);
+    } catch (err) {
+      if (existing) await this.#restoreQuietly(existing);
+      throw err;
+    }
     if (!registered) {
+      if (existing) await this.#restoreQuietly(existing);
       logService.error(`Failed to register shortcut for ${objectId}`);
       return {
         ok: false,
@@ -158,11 +165,33 @@ class ShortcutService {
     return released;
   }
 
-  /** Re-binds a shortcut previously removed by `releaseShortcut`. */
+  /**
+   * Re-binds a shortcut previously removed by `releaseShortcut`. Skipped when
+   * the binding was superseded in the meantime (the item got a new shortcut,
+   * e.g. via sync, or another item took the chord), so a rollback never
+   * overwrites a newer choice.
+   */
   async restoreShortcut(item: ItemShortcut): Promise<void> {
+    const superseded = async () =>
+      shortcutStore.getByObjectId(item.objectId) !== undefined ||
+      (await this.isConflict(item.shortcut, item.objectId)) !== null;
+    if (await superseded()) return;
     const [modifier, key] = parseShortcut(item.shortcut);
     await registerItemShortcut(item.objectId, modifier, key);
+    if (await superseded()) {
+      // Lost a race while registering: drop the OS binding we just made.
+      await unregisterItemShortcut(modifier, key).catch(() => {});
+      return;
+    }
     shortcutStore.add(item);
+  }
+
+  async #restoreQuietly(item: ItemShortcut): Promise<void> {
+    try {
+      await this.restoreShortcut(item);
+    } catch (err) {
+      logService.warn(`Failed to restore ${item.shortcut} for ${item.itemName}: ${err}`);
+    }
   }
 
   getShortcutForItem(objectId: string): ItemShortcut | undefined {

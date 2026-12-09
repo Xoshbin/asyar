@@ -321,6 +321,24 @@ describe('releaseShortcut', () => {
     expect(mockStoreAdd).toHaveBeenCalledWith(zen);
   });
 
+  it('restoreShortcut does not overwrite a newer binding for the same item', async () => {
+    const old = makeShortcut({ objectId: 'app_zen', shortcut: 'Alt+B' });
+    mockStoreGetByObjectId.mockReturnValue(
+      makeShortcut({ objectId: 'app_zen', shortcut: 'Alt+A' }),
+    );
+    await shortcutService.restoreShortcut(old);
+    expect(mockRegisterItemShortcut).not.toHaveBeenCalled();
+    expect(mockStoreAdd).not.toHaveBeenCalled();
+  });
+
+  it('restoreShortcut skips when another item now holds the chord', async () => {
+    const old = makeShortcut({ objectId: 'app_zen', shortcut: 'Alt+B' });
+    mockStoreGetAll.mockReturnValue([makeShortcut({ objectId: 'app_other', shortcut: 'Alt+B' })]);
+    await shortcutService.restoreShortcut(old);
+    expect(mockRegisterItemShortcut).not.toHaveBeenCalled();
+    expect(mockStoreAdd).not.toHaveBeenCalled();
+  });
+
   it('throws when the holder cannot be unregistered', async () => {
     const zen = makeShortcut({ objectId: 'app_zen', itemName: 'Zen', shortcut: 'Alt+B' });
     mockStoreGetAll.mockReturnValue([zen]);
@@ -391,6 +409,28 @@ describe('unregisterApplicationByPath', () => {
     const listener = mockOnUninstalled.mock.calls[0][0] as (path: string) => void;
     listener('/Applications/Zen.app');
     await vi.waitFor(() => expect(mockStoreRemove).toHaveBeenCalledWith('app_zen'));
+  });
+});
+
+describe('register rollback', () => {
+  it("restores the item's previous shortcut when the new one fails to register", async () => {
+    const previous = makeShortcut({ objectId: 'obj-1', shortcut: 'Alt+A' });
+    let stored: typeof previous | undefined = previous;
+    mockStoreGetByObjectId.mockImplementation((id: string) =>
+      id === 'obj-1' ? stored : undefined,
+    );
+    mockStoreRemove.mockImplementation(() => (stored = undefined));
+    mockRegisterItemShortcut
+      .mockRejectedValueOnce(new Error('OS refused'))
+      .mockResolvedValueOnce(true);
+
+    await expect(
+      shortcutService.register('obj-1', 'Test App', 'application', 'Alt+B'),
+    ).rejects.toThrow('OS refused');
+
+    expect(mockRegisterItemShortcut).toHaveBeenLastCalledWith('obj-1', 'Alt', 'A');
+    expect(mockStoreAdd).toHaveBeenCalledWith(previous);
+    mockStoreRemove.mockReset();
   });
 });
 

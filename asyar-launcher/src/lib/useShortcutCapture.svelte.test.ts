@@ -335,6 +335,28 @@ describe('useShortcutCapture', () => {
       expect(capture.state.errorMessage).toBe('OS refused');
     });
 
+    it('blocks a new recording until the rollback has settled', async () => {
+      let finishUndo!: () => void;
+      const undo = vi.fn(() => new Promise<void>((r) => (finishUndo = r)));
+      const conflictChecker = vi.fn().mockResolvedValue({ name: 'Zen', reassignable: true });
+      const capture = useShortcutCapture({
+        onCapture: vi.fn().mockResolvedValue('OS refused'),
+        conflictChecker,
+        onReassign: vi.fn().mockResolvedValue(undo),
+      });
+      capture.startRecording();
+      pressCmdK();
+      await vi.waitFor(() => expect(capture.state.awaitingReassign).toBe(true));
+      const pending = capture.confirmReassign();
+      await vi.waitFor(() => expect(undo).toHaveBeenCalled());
+      capture.startRecording();
+      expect(capture.state.isRecording).toBe(false);
+      finishUndo();
+      await pending;
+      capture.startRecording();
+      expect(capture.state.isRecording).toBe(true);
+    });
+
     it('keeps the new binding (no undo) when saving succeeds', async () => {
       const undo = vi.fn();
       const { capture } = setup(vi.fn().mockResolvedValue(undo));
