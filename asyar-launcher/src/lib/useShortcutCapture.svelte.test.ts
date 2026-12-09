@@ -236,6 +236,85 @@ describe('useShortcutCapture', () => {
     expect(onCapture).not.toHaveBeenCalled();
   });
 
+  describe('reassignable conflict', () => {
+    function pressCmdK() {
+      window.dispatchEvent(makeKeyEvent('keydown', { key: 'k', code: 'KeyK', metaKey: true }));
+    }
+
+    function setup(onReassign = vi.fn().mockResolvedValue(undefined)) {
+      const conflictChecker = vi.fn().mockResolvedValue({ name: 'Zen', reassignable: true });
+      const onCapture = vi.fn().mockResolvedValue(true);
+      const onCancel = vi.fn();
+      const capture = useShortcutCapture({ onCapture, conflictChecker, onReassign, onCancel });
+      return { capture, onCapture, onCancel, onReassign };
+    }
+
+    it('stops recording and waits for the user instead of auto-dismissing', async () => {
+      const { capture, onCapture, onCancel } = setup();
+      capture.startRecording();
+      pressCmdK();
+      await vi.waitFor(() => expect(capture.state.awaitingReassign).toBe(true));
+      expect(capture.state.isRecording).toBe(false);
+      expect(capture.state.conflictInfo).toBe('Zen');
+      expect(onCancel).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(5000);
+      expect(capture.state.awaitingReassign).toBe(true);
+      expect(onCapture).not.toHaveBeenCalled();
+    });
+
+    it('confirmReassign frees the chord, then saves it', async () => {
+      const { capture, onCapture, onReassign } = setup();
+      capture.startRecording();
+      pressCmdK();
+      await vi.waitFor(() => expect(capture.state.awaitingReassign).toBe(true));
+      await capture.confirmReassign();
+      expect(onReassign).toHaveBeenCalledWith('Super+K');
+      expect(onCapture).toHaveBeenCalledWith({ modifier: 'Super', key: 'K' });
+      expect(capture.state.saveState).toBe('success');
+      expect(capture.state.awaitingReassign).toBe(false);
+    });
+
+    it('confirmReassign surfaces a release failure without saving', async () => {
+      const { capture, onCapture } = setup(vi.fn().mockRejectedValue(new Error('nope')));
+      capture.startRecording();
+      pressCmdK();
+      await vi.waitFor(() => expect(capture.state.awaitingReassign).toBe(true));
+      await capture.confirmReassign();
+      expect(onCapture).not.toHaveBeenCalled();
+      expect(capture.state.saveState).toBe('error');
+      expect(capture.state.errorMessage).toBe('nope');
+    });
+
+    it('cancelReassign leaves the holder alone and resumes recording', async () => {
+      const { capture, onCapture, onReassign } = setup();
+      capture.startRecording();
+      pressCmdK();
+      await vi.waitFor(() => expect(capture.state.awaitingReassign).toBe(true));
+      capture.cancelReassign();
+      expect(onReassign).not.toHaveBeenCalled();
+      expect(onCapture).not.toHaveBeenCalled();
+      expect(capture.state.awaitingReassign).toBe(false);
+      expect(capture.state.errorType).toBe('');
+      expect(capture.state.isRecording).toBe(true);
+    });
+
+    it('a non-reassignable conflict keeps the plain error', async () => {
+      const conflictChecker = vi
+        .fn()
+        .mockResolvedValue({ name: 'Launcher Toggle', reassignable: false });
+      const capture = useShortcutCapture({
+        onCapture: vi.fn(),
+        conflictChecker,
+        onReassign: vi.fn(),
+      });
+      capture.startRecording();
+      pressCmdK();
+      await vi.waitFor(() => expect(capture.state.errorType).toBe('conflict'));
+      expect(capture.state.awaitingReassign).toBe(false);
+      expect(capture.state.isRecording).toBe(true);
+    });
+  });
+
   it('collapses partialChips to ✦ when all 4 modifiers are held during recording', () => {
     const capture = useShortcutCapture({ onCapture: async () => true });
     capture.startRecording();

@@ -1,6 +1,7 @@
 import { tick } from 'svelte';
 import { shortcutStore, type ItemShortcut } from './shortcutStore.svelte';
 import { applicationService } from '../../services/application/applicationsService';
+import { applicationService as appLifecycleService } from '../../services/application/applicationService';
 import extensionManager from '../../services/extension/extensionManager.svelte';
 import { parseShortcut, normalizeShortcut, VALID_KEYS, initValidKeys } from './shortcutFormatter';
 import { settingsService } from '../../services/settings/settingsService.svelte';
@@ -15,12 +16,21 @@ import { openPortal, portalObjectId } from '../portals/portalLifecycle';
 import { extractPortalArguments } from '../portals/portalPlaceholders';
 import { commandArgumentsService } from '../../services/search/commandArguments';
 import { logService } from '../../services/log/logService';
+import { t } from '../../services/i18n';
 import { commandService } from '../../services/extension/commandService.svelte';
 import { showWindow, registerItemShortcut, unregisterItemShortcut } from '../../lib/ipc/commands';
 
 class ShortcutService {
+  #uninstallUnsubscribe: (() => void) | null = null;
+
   async init(): Promise<void> {
     await initValidKeys();
+
+    // An app uninstalled through Asyar must not keep holding its hotkey:
+    // the chord would stay "taken" by an app that no longer exists.
+    this.#uninstallUnsubscribe ??= appLifecycleService.onUninstalled((path) => {
+      void this.unregisterApplicationByPath(path);
+    });
 
     const shortcuts = shortcutStore.shortcuts;
     await Promise.all(
@@ -94,6 +104,33 @@ class ShortcutService {
       shortcutStore.remove(objectId);
     } else {
       logService.error(`Failed to unregister shortcut for ${objectId}`);
+    }
+  }
+
+  /** Drops every application shortcut bound to the app at `path`. */
+  async unregisterApplicationByPath(path: string): Promise<void> {
+    const stale = shortcutStore
+      .getAll()
+      .filter((s) => s.itemType === 'application' && s.itemPath === path);
+    await Promise.all(stale.map((s) => this.unregister(s.objectId)));
+  }
+
+  /**
+   * Frees `shortcut` from whichever item holds it (other than
+   * `excludeObjectId`) so it can be reassigned. The launcher toggle is never
+   * released here — it is changed from General settings.
+   */
+  async releaseShortcut(shortcut: string, excludeObjectId?: string): Promise<void> {
+    const holder = await this.isConflict(shortcut, excludeObjectId);
+    if (!holder) return;
+    if (holder.objectId === 'launcher') {
+      throw new Error(
+        t('components.shortcut_recorder.already_assigned', { name: holder.itemName }),
+      );
+    }
+    await this.unregister(holder.objectId);
+    if (shortcutStore.getByObjectId(holder.objectId)) {
+      throw new Error(t('components.shortcut_recorder.release_failed', { name: holder.itemName }));
     }
   }
 

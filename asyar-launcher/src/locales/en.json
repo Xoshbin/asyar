@@ -2141,7 +2141,11 @@
   },
   "components": {
     "shortcut_recorder": {
-      "placeholder": "Click to record shortcut"
+      "placeholder": "Click to record shortcut",
+      "already_assigned": "Already assigned to “{name}”",
+      "reassign_prompt": "“{name}” already uses this shortcut. Reassign it?",
+      "reassign": "Reassign",
+      "release_failed": "Couldn’t remove the shortcut from “{name}”"
     },
     "arg_input": {
       "placeholder": "Input…"

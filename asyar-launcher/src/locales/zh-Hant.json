@@ -2141,7 +2141,11 @@
   },
   "components": {
     "shortcut_recorder": {
-      "placeholder": "點選錄製快速鍵"
+      "placeholder": "點選錄製快速鍵",
+      "already_assigned": "已指派給「{name}」",
+      "reassign_prompt": "「{name}」已在使用此快速鍵。要重新指派嗎？",
+      "reassign": "重新指派",
+      "release_failed": "無法從「{name}」移除快速鍵"
     },
     "arg_input": {
       "placeholder": "輸入……"

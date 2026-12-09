@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { useShortcutCapture } from '../../lib/useShortcutCapture.svelte';
+  import { useShortcutCapture, type CaptureConflict } from '../../lib/useShortcutCapture.svelte';
+  import Button from './Button.svelte';
   import {
     MODIFIER_ORDER,
     isHyperModifier,
@@ -18,6 +19,7 @@
     oncancel,
     ondone,
     conflictChecker,
+    onreassign,
   }: {
     modifier?: string;
     key?: string;
@@ -27,7 +29,9 @@
     onsave?: (detail: { modifier: string; key: string }) => Promise<string | true>;
     oncancel?: () => void;
     ondone?: () => void;
-    conflictChecker?: (shortcut: string) => Promise<{ name: string } | null>;
+    conflictChecker?: (shortcut: string) => Promise<CaptureConflict | null>;
+    /** Frees a chord held by another item; enables the Reassign / Cancel prompt. */
+    onreassign?: (shortcut: string) => Promise<void>;
   } = $props();
 
   let buttonEl = $state<HTMLButtonElement>();
@@ -35,6 +39,9 @@
   const capture = useShortcutCapture({
     get conflictChecker() {
       return conflictChecker;
+    },
+    get onReassign() {
+      return onreassign;
     },
     onCapture: async (result) => {
       const previousModifier = modifier;
@@ -178,6 +185,17 @@
           </div>
         {/if}
       </div>
+    {:else if capture.state.awaitingReassign}
+      <div class="recorder-content">
+        <div class="key-chips">
+          {#each capture.state.failedChips as chip, i}
+            {#if i === capture.state.failedChips.length - 1 && capture.state.failedChips.length > 1}<span
+                class="chip-separator error-separator">+</span
+              >{/if}
+            <span class="chip error-chip">{chip}</span>
+          {/each}
+        </div>
+      </div>
     {:else if capture.state.saveState === 'success'}
       <div class="recorder-content">
         <div class="key-chips">
@@ -222,6 +240,22 @@
     {/if}
   </button>
 
+  {#if capture.state.awaitingReassign}
+    <div class="reassign-prompt" role="alert">
+      <div class="reassign-message">
+        {t('components.shortcut_recorder.reassign_prompt', {
+          name: capture.state.conflictInfo ?? '',
+        })}
+      </div>
+      <div class="reassign-actions">
+        <Button onclick={() => capture.cancelReassign()}>{t('common.cancel')}</Button>
+        <Button class="btn-primary" autofocus onclick={() => capture.confirmReassign()}>
+          {t('components.shortcut_recorder.reassign')}
+        </Button>
+      </div>
+    </div>
+  {/if}
+
   <div
     class="message-slot"
     class:visible={capture.state.saveState === 'success' ||
@@ -233,9 +267,11 @@
       <div class="error-message">
         Invalid {capture.state.invalidKeys.size > 1 ? 'keys' : 'key'}
       </div>
-    {:else if capture.state.errorType === 'conflict'}
+    {:else if capture.state.errorType === 'conflict' && !capture.state.awaitingReassign}
       <div class="error-message">
-        Already assigned to '{capture.state.conflictInfo}'
+        {t('components.shortcut_recorder.already_assigned', {
+          name: capture.state.conflictInfo ?? '',
+        })}
       </div>
     {:else if capture.state.errorType === 'generic'}
       <div class="error-message">{capture.state.errorMessage}</div>
@@ -399,6 +435,25 @@
     color: var(--text-primary);
     font-size: var(--font-size-base);
     text-align: center;
+  }
+
+  .reassign-prompt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+  }
+
+  .reassign-message {
+    color: var(--text-primary);
+    font-size: var(--font-size-base);
+    text-align: center;
+  }
+
+  .reassign-actions {
+    display: flex;
+    gap: var(--space-2);
   }
 
   .error-message {

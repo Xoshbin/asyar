@@ -12,8 +12,19 @@ import {
   HYPER_SYMBOL,
 } from '../built-in-features/shortcuts/shortcutFormatter';
 
+export interface CaptureConflict {
+  name: string;
+  /** The holder can give the chord up (an item shortcut, not the launcher toggle). */
+  reassignable?: boolean;
+}
+
 export interface CaptureConfig {
-  conflictChecker?: (shortcut: string) => Promise<{ name: string } | null>;
+  conflictChecker?: (shortcut: string) => Promise<CaptureConflict | null>;
+  /**
+   * Frees `shortcut` from its current holder after the user chose "Reassign".
+   * Without it, a conflict is only reported and the user must pick another chord.
+   */
+  onReassign?: (shortcut: string) => Promise<void>;
   onCapture: (result: { modifier: string; key: string }) => Promise<string | true>;
   onCancel?: () => void;
   onDone?: () => void;
@@ -30,6 +41,8 @@ export interface CaptureState {
   rejectedKeysHeld: Set<string>;
   failedChips: string[];
   conflictInfo: string | null;
+  /** A reassignable conflict is waiting for the user to reassign or cancel. */
+  awaitingReassign: boolean;
 }
 
 function modifierSymbol(mod: string): string {
@@ -51,6 +64,7 @@ export function useShortcutCapture(config: CaptureConfig) {
   let rejectedKeysHeld = $state<Set<string>>(new Set());
   let failedChips = $state<string[]>([]);
   let conflictInfo = $state<string | null>(null);
+  let pendingReassign = $state<{ modifier: string; key: string } | null>(null);
   let rejectedTimer: ReturnType<typeof setTimeout> | null = null;
   let savedWithoutCancel = false;
   let completionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -80,28 +94,90 @@ export function useShortcutCapture(config: CaptureConfig) {
     rejectedTimer = setTimeout(() => resetRejectedState(), 3000);
   }
 
+  function chipsFor(capturedModifier: string, capturedKey: string): string[] {
+    if (!capturedModifier) return [displayKey(capturedKey)];
+    if (isHyperModifier(capturedModifier)) return [HYPER_SYMBOL, displayKey(capturedKey)];
+    return [...capturedModifier.split('+').map((m) => modifierSymbol(m)), displayKey(capturedKey)];
+  }
+
+  function shortcutStringFor(capturedModifier: string, capturedKey: string): string {
+    return capturedModifier ? `${capturedModifier}+${capturedKey}` : capturedKey;
+  }
+
   async function attemptSave(capturedModifier: string, capturedKey: string) {
     const generation = captureGeneration;
     if (config.conflictChecker) {
-      const shortcutString = capturedModifier ? `${capturedModifier}+${capturedKey}` : capturedKey;
-      const conflict = await config.conflictChecker(shortcutString);
+      const conflict = await config.conflictChecker(
+        shortcutStringFor(capturedModifier, capturedKey),
+      );
       if (generation !== captureGeneration) return;
       if (conflict) {
+        if (conflict.reassignable && config.onReassign) {
+          // Stop listening so the Reassign / Cancel buttons get the keyboard,
+          // without notifying onCancel (that would close the host modal).
+          savedWithoutCancel = true;
+          stopRecording({ preserveCompletion: true });
+          pendingReassign = { modifier: capturedModifier, key: capturedKey };
+          errorType = 'conflict';
+          conflictInfo = conflict.name;
+          failedChips = chipsFor(capturedModifier, capturedKey);
+          return;
+        }
         errorType = 'conflict';
         conflictInfo = conflict.name;
-        failedChips = capturedModifier
-          ? isHyperModifier(capturedModifier)
-            ? [HYPER_SYMBOL, displayKey(capturedKey)]
-            : [
-                ...capturedModifier.split('+').map((m) => modifierSymbol(m)),
-                displayKey(capturedKey),
-              ]
-          : [displayKey(capturedKey)];
+        failedChips = chipsFor(capturedModifier, capturedKey);
         startRejectedTimeout();
         return;
       }
     }
 
+    await save(capturedModifier, capturedKey);
+  }
+
+  async function confirmReassign() {
+    const pending = pendingReassign;
+    if (!pending || !config.onReassign) return;
+    const generation = captureGeneration;
+    pendingReassign = null;
+    resetRejectedState();
+    failedChips = [];
+    try {
+      await config.onReassign(shortcutStringFor(pending.modifier, pending.key));
+    } catch (err) {
+      if (generation !== captureGeneration) return;
+      showSaveError(
+        pending.modifier,
+        pending.key,
+        err instanceof Error ? err.message : String(err),
+      );
+      return;
+    }
+    if (generation !== captureGeneration) return;
+    await save(pending.modifier, pending.key);
+  }
+
+  function cancelReassign() {
+    if (!pendingReassign) return;
+    startRecording();
+  }
+
+  function showSaveError(capturedModifier: string, capturedKey: string, message: string) {
+    saveState = 'error';
+    errorType = 'generic';
+    failedChips = chipsFor(capturedModifier, capturedKey);
+    errorMessage = message || 'Failed to save shortcut';
+    savedModifier = '';
+    savedKey = '';
+    completionTimer = setTimeout(() => {
+      saveState = 'idle';
+      errorType = '';
+      errorMessage = '';
+      failedChips = [];
+    }, 3000);
+  }
+
+  async function save(capturedModifier: string, capturedKey: string) {
+    const generation = captureGeneration;
     savedWithoutCancel = true;
     stopRecording({ preserveCompletion: true });
 
@@ -121,22 +197,7 @@ export function useShortcutCapture(config: CaptureConfig) {
         config.onDone?.();
       }, 1500);
     } else {
-      saveState = 'error';
-      errorType = 'generic';
-      failedChips = capturedModifier
-        ? isHyperModifier(capturedModifier)
-          ? [HYPER_SYMBOL, displayKey(capturedKey)]
-          : [...capturedModifier.split('+').map((m) => modifierSymbol(m)), displayKey(capturedKey)]
-        : [displayKey(capturedKey)];
-      errorMessage = result || 'Failed to save shortcut';
-      savedModifier = '';
-      savedKey = '';
-      completionTimer = setTimeout(() => {
-        saveState = 'idle';
-        errorType = '';
-        errorMessage = '';
-        failedChips = [];
-      }, 3000);
+      showSaveError(capturedModifier, capturedKey, result);
     }
   }
 
@@ -154,6 +215,7 @@ export function useShortcutCapture(config: CaptureConfig) {
   function stopRecording(options: { notifyCancel?: boolean; preserveCompletion?: boolean } = {}) {
     if (!options.preserveCompletion) {
       ++captureGeneration;
+      pendingReassign = null;
       if (completionTimer !== null) clearTimeout(completionTimer);
       completionTimer = null;
     }
@@ -175,6 +237,11 @@ export function useShortcutCapture(config: CaptureConfig) {
 
   function startRecording() {
     if (saveState === 'saving') return;
+    if (pendingReassign) {
+      pendingReassign = null;
+      failedChips = [];
+      resetRejectedState();
+    }
     isRecording = true;
     saveState = 'idle';
     errorMessage = '';
@@ -397,6 +464,7 @@ export function useShortcutCapture(config: CaptureConfig) {
         rejectedKeysHeld,
         failedChips,
         conflictInfo,
+        awaitingReassign: pendingReassign !== null,
       };
     },
     get partialChips() {
@@ -421,5 +489,7 @@ export function useShortcutCapture(config: CaptureConfig) {
     modifierSymbol,
     startRecording,
     stopRecording,
+    confirmReassign,
+    cancelReassign,
   };
 }

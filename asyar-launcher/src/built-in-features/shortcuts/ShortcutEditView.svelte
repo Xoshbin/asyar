@@ -7,6 +7,7 @@
   import { shortcutService } from './shortcutService';
   import { shortcutStore } from './shortcutStore.svelte';
   import { shortcutViewState } from './shortcutViewState.svelte';
+  import type { CaptureConflict } from '../../lib/useShortcutCapture.svelte';
 
   let mounted = true;
 
@@ -30,13 +31,19 @@
     };
   });
 
-  async function conflictChecker(shortcut: string): Promise<{ name: string } | null> {
+  async function conflictChecker(shortcut: string): Promise<CaptureConflict | null> {
     const conflict = await shortcutService.isConflict(
       normalizeShortcut(shortcut),
       targetShortcut?.objectId,
     );
-    if (conflict) return { name: conflict.itemName };
+    if (conflict) {
+      return { name: conflict.itemName, reassignable: conflict.objectId !== 'launcher' };
+    }
     return null;
+  }
+
+  async function releaseConflict(shortcut: string): Promise<void> {
+    await shortcutService.releaseShortcut(normalizeShortcut(shortcut), targetShortcut?.objectId);
   }
 
   async function handleSave(detail: { modifier: string; key: string }): Promise<string | true> {
@@ -87,6 +94,7 @@
         oncancel={handleClose}
         ondone={handleClose}
         {conflictChecker}
+        onreassign={releaseConflict}
       />
     </div>
 

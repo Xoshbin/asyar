@@ -6,6 +6,7 @@
   import { ShortcutRecorder, KeyboardHint } from '../../components';
   import { normalizeShortcut } from './shortcutFormatter';
   import { t } from '../../services/i18n';
+  import type { CaptureConflict } from '../../lib/useShortcutCapture.svelte';
 
   let {
     onsave,
@@ -22,10 +23,16 @@
   let modifier = $state('');
   let key = $state('');
 
-  async function conflictChecker(shortcut: string): Promise<{ name: string } | null> {
+  async function conflictChecker(shortcut: string): Promise<CaptureConflict | null> {
     const conflict = await shortcutService.isConflict(normalizeShortcut(shortcut), excludeObjectId);
-    if (conflict) return { name: conflict.itemName };
+    if (conflict) {
+      return { name: conflict.itemName, reassignable: conflict.objectId !== 'launcher' };
+    }
     return null;
+  }
+
+  async function releaseConflict(shortcut: string): Promise<void> {
+    await shortcutService.releaseShortcut(normalizeShortcut(shortcut), excludeObjectId);
   }
 
   function handleCancel() {
@@ -61,6 +68,7 @@
       oncancel={handleCancel}
       {ondone}
       {conflictChecker}
+      onreassign={releaseConflict}
     />
   </div>
 
