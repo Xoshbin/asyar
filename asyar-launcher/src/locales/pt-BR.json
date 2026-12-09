@@ -2141,7 +2141,11 @@
   },
   "components": {
     "shortcut_recorder": {
-      "placeholder": "Clique para gravar o atalho"
+      "placeholder": "Clique para gravar o atalho",
+      "already_assigned": "Já atribuído a “{name}”",
+      "reassign_prompt": "“{name}” já usa este atalho. Reatribuir?",
+      "reassign": "Reatribuir",
+      "release_failed": "Não foi possível remover o atalho de “{name}”"
     },
     "arg_input": {
       "placeholder": "Entrada…"

@@ -2141,7 +2141,11 @@
   },
   "components": {
     "shortcut_recorder": {
-      "placeholder": "点击录制快捷键"
+      "placeholder": "点击录制快捷键",
+      "already_assigned": "已分配给“{name}”",
+      "reassign_prompt": "“{name}”已在使用此快捷键。要重新分配吗？",
+      "reassign": "重新分配",
+      "release_failed": "无法从“{name}”移除快捷键"
     },
     "arg_input": {
       "placeholder": "输入……"
