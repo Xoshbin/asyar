@@ -356,6 +356,22 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         | "asyar:api:snippets:paste"
         | "asyar:api:snippets:setExpansionEnabled"
         | "asyar:api:snippets:openAccessibilityPreferences" => Some("snippets:manage"),
+        // Portals — extension reads or manages saved portals
+        "asyar:api:portals:getAll"
+        | "asyar:api:portals:getById"
+        | "asyar:api:portals:subscribeChanged"
+        | "asyar:api:portals:unsubscribeChanged" => Some("portals:read"),
+        "asyar:api:portals:create"
+        | "asyar:api:portals:update"
+        | "asyar:api:portals:remove"
+        | "asyar:api:portals:togglePin"
+        | "asyar:api:portals:toggleHiddenInRootSearch"
+        | "asyar:api:portals:importPortals"
+        | "asyar:api:portals:importFromJsonDialog"
+        | "asyar:api:portals:open"
+        | "asyar:api:portals:execute"
+        | "asyar:api:portals:fetchFavicon"
+        | "asyar:api:portals:pickPath" => Some("portals:manage"),
         // Browser bridge — tabs (read = list/inspect, write = act/open/search).
         "asyar:api:browser:listTabs" => Some("browser:tabs.read"),
         "asyar:api:browser:getActiveTab" => Some("browser:tabs.read"),
@@ -1925,6 +1941,70 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:snippets:openAccessibilityPreferences"),
             Some("snippets:manage"),
+        );
+    }
+
+    #[test]
+    fn portals_permissions_map_correctly() {
+        assert_eq!(
+            get_required_permission("asyar:api:portals:getAll"),
+            Some("portals:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:getById"),
+            Some("portals:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:subscribeChanged"),
+            Some("portals:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:unsubscribeChanged"),
+            Some("portals:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:create"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:update"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:remove"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:togglePin"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:toggleHiddenInRootSearch"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:importPortals"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:importFromJsonDialog"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:open"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:execute"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:fetchFavicon"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:pickPath"),
+            Some("portals:manage"),
         );
     }
 

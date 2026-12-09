@@ -23,6 +23,7 @@ import { authService } from '../auth/authService.svelte';
 import { extensionStorageService } from '../storage/extensionStorageService';
 import { notesService } from './notesService';
 import { snippetsService } from './snippetsService';
+import { portalsService } from './portalsService';
 import { extensionPreferencesService } from './extensionPreferencesService.svelte';
 import { extensionCacheService } from '../storage/extensionCacheService';
 import { feedbackService } from '../feedback/feedbackService.svelte';
@@ -119,6 +120,7 @@ export function buildServiceRegistry(deps: {
     storage: extensionStorageService,
     notes: notesService,
     snippets: snippetsService,
+    portals: portalsService,
     preferences: {
       getAll: (extensionId: string) =>
         extensionPreferencesService.getEffectivePreferences(extensionId),

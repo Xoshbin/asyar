@@ -51,6 +51,7 @@ describe('NAMESPACES', () => {
       'ai',
       'mcp',
       'webPreview',
+      'portals',
     ]);
   });
 

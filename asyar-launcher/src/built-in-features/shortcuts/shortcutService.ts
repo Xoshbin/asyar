@@ -10,9 +10,9 @@ import {
 } from '../../services/context/contextModeService.svelte';
 import { viewManager } from '../../services/extension/viewManager.svelte';
 import { searchStores } from '../../services/search/stores/search.svelte';
-import { portalStore } from '../portals/portalStore.svelte';
-import { openPortal, portalObjectId } from '../portals/portalLifecycle';
-import { extractPortalArguments } from '../portals/portalPlaceholders';
+import { portalStore } from '../../services/portals/portalStore.svelte';
+import { openPortal, portalObjectId } from '../../services/portals/portalLifecycle';
+import { extractPortalArguments } from '../../services/portals/portalPlaceholders';
 import { commandArgumentsService } from '../../services/search/commandArguments';
 import { logService } from '../../services/log/logService';
 import { commandService } from '../../services/extension/commandService.svelte';

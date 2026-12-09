@@ -44,6 +44,8 @@ export const GATED_PERMISSIONS = [
   "notes:write",
   "notifications:send",
   "oauth:use",
+  "portals:manage",
+  "portals:read",
   "power:inhibit",
   "preferences:read",
   "preferences:write",

@@ -122,6 +122,23 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'snippets:setExpansionEnabled': ['enabled'],
   'snippets:openAccessibilityPreferences': [],
 
+  // portals
+  'portals:getAll': [],
+  'portals:getById': ['id'],
+  'portals:subscribeChanged': [],
+  'portals:unsubscribeChanged': ['subscriptionId'],
+  'portals:create': ['input'],
+  'portals:update': ['id', 'changes'],
+  'portals:remove': ['id'],
+  'portals:togglePin': ['id'],
+  'portals:toggleHiddenInRootSearch': ['id'],
+  'portals:importPortals': ['items'],
+  'portals:importFromJsonDialog': [],
+  'portals:open': ['id', 'opts'],
+  'portals:execute': ['id', 'args'],
+  'portals:fetchFavicon': ['url'],
+  'portals:pickPath': ['kind'],
+
   // ai
   'ai:complete': ['prompt', 'options'],
   'ai:streamChat': ['prompt', 'streamId', 'options'],
@@ -668,7 +685,10 @@ export class ExtensionIpcRouter {
         }
       }
     }
-    if ((ns === 'notes' || ns === 'snippets') && methodName === 'subscribeChanged') {
+    if (
+      (ns === 'notes' || ns === 'snippets' || ns === 'portals') &&
+      methodName === 'subscribeChanged'
+    ) {
       const callerId = isPrivilegedHostContext ? (extensionId ?? ns) : extensionId;
       if (!callerId) {
         throw new Error(`Caller identity missing for ${type}`);

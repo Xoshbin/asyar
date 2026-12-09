@@ -259,6 +259,14 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     title: 'Manage snippets',
     description: 'Create, edit, delete, paste, and toggle global text expansion snippets.',
   },
+  'portals:read': {
+    title: 'Read portals',
+    description: 'Read saved portals and subscribe to portal list changes.',
+  },
+  'portals:manage': {
+    title: 'Manage portals',
+    description: 'Create, edit, delete, import, and open saved portals.',
+  },
   'runs:track': {
     title: 'Track background runs',
     description: "Start and manage long-running work shown in the launcher's runs UI.",

@@ -211,6 +211,17 @@ export type {
 export { SHORTCODE_PATTERN, isValidShortcode } from './contracts/snippets';
 
 export type {
+  PortalRecord,
+  PortalCreateInput,
+  PortalUpdateChanges,
+  PortalImportItem,
+  PortalImportResult,
+  PortalImportDialogResult,
+  PortalOpenOptions,
+  IPortalsService,
+} from './contracts/portals';
+
+export type {
   IWebPreviewService,
   WebPreviewResult,
   WebPreviewUrlOptions,

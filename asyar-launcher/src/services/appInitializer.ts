@@ -23,7 +23,8 @@ import { shortcutService } from '../built-in-features/shortcuts/shortcutService'
 import { shortcutStore } from '../built-in-features/shortcuts/shortcutStore.svelte';
 import { snippetStore } from './snippets/snippetStore.svelte';
 import { snippetService } from './snippets/snippetService';
-import { portalStore } from '../built-in-features/portals/portalStore.svelte';
+import { portalStore } from './portals/portalStore.svelte';
+import { initPortalsHost, syncAllPortalsToIndex } from './portals/portalLifecycle';
 import { initNoteCountProbe, refreshNoteCountProbe } from './walkthrough/probeSources';
 import { clipboardHistoryStore } from './clipboard/stores/clipboardHistoryStore.svelte';
 import { profileService } from './profile/profileService';
@@ -178,6 +179,11 @@ export const appInitializer = {
       await shortcutStore.init();
       await snippetStore.init();
       await portalStore.init();
+      try {
+        await initPortalsHost();
+      } catch (err: unknown) {
+        logService.warn(`Portals host initialization failed: ${err}`);
+      }
       await initNoteCountProbe();
 
       // After a cloud restore from the settings window, reload stores so the main window
@@ -186,6 +192,9 @@ export const appInitializer = {
         await shortcutStore.reload();
         await snippetStore.reload();
         await portalStore.reload();
+        await syncAllPortalsToIndex().catch((err: unknown) => {
+          logService.warn(`Failed to sync portals after restore: ${err}`);
+        });
         await refreshNoteCountProbe();
         await clipboardHistoryStore.loadInitial();
         logService.info('Stores reloaded after cloud restore.');

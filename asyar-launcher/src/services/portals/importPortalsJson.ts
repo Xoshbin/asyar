@@ -2,9 +2,9 @@ import { readTextFile } from '@tauri-apps/plugin-fs';
 import { portalPickPath, setFocusLock } from '../../lib/ipc/commands';
 import { portalStore } from './portalStore.svelte';
 import { syncAllPortalsToIndex } from './portalLifecycle';
-import { feedbackService } from '../../services/feedback/feedbackService.svelte';
-import { logService } from '../../services/log/logService';
-import { t } from '../../services/i18n';
+import { feedbackService } from '../feedback/feedbackService.svelte';
+import { logService } from '../log/logService';
+import { t } from '../i18n';
 
 interface RawQuicklinkJson {
   name?: unknown;
@@ -71,19 +71,29 @@ export function parseQuicklinksJsonText(rawText: string): Array<{
   return out;
 }
 
-export async function importPortalsFromJsonDialog(): Promise<void> {
+export async function importPortalsFromJsonDialog(): Promise<{
+  addedCount: number;
+  skipped: number;
+  cancelled: boolean;
+}> {
+  let addedCount = 0;
+  let skipped = 0;
   await setFocusLock(true);
   try {
     const selected = await portalPickPath('json');
-    if (typeof selected !== 'string') return;
+    if (typeof selected !== 'string') {
+      return { addedCount: 0, skipped: 0, cancelled: true };
+    }
 
     const text = await readTextFile(selected);
     const items = parseQuicklinksJsonText(text);
-    const { added, skipped } = portalStore.importPortals(items);
+    const result = portalStore.importPortals(items);
+    addedCount = result.added.length;
+    skipped = result.skipped;
     await syncAllPortalsToIndex();
 
     const portalNoun =
-      added.length === 1
+      addedCount === 1
         ? t('features.portals.ui.portal_singular')
         : t('features.portals.ui.portal_plural');
     const dupNoun =
@@ -102,12 +112,13 @@ export async function importPortalsFromJsonDialog(): Promise<void> {
       retryable: false,
       context: {
         message: t('features.portals.ui.imported_summary', {
-          count: added.length,
+          count: addedCount,
           noun: portalNoun,
           skipped: skippedPart,
         }),
       },
     });
+    return { addedCount, skipped, cancelled: false };
   } catch (err) {
     logService.warn(`[portals] importPortalsFromJsonDialog failed: ${err}`);
     feedbackService.report({
@@ -121,6 +132,7 @@ export async function importPortalsFromJsonDialog(): Promise<void> {
         }),
       },
     });
+    return { addedCount, skipped, cancelled: false };
   } finally {
     await setFocusLock(false);
   }

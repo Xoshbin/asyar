@@ -40,6 +40,7 @@ const WORKER_PROXY_NAMESPACES = [
   'mcp',
   'window',
   'webPreview',
+  'portals',
 ] as const;
 
 const VIEW_ONLY_NAMESPACES = ['selection', 'interop'] as const;

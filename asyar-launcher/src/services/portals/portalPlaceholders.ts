@@ -1,5 +1,5 @@
 import type { CommandArgument } from 'asyar-sdk/contracts';
-import { t } from '../../services/i18n';
+import { t } from '../i18n';
 
 const MAX_PORTAL_ARGUMENTS = 3;
 

@@ -32,6 +32,7 @@ import { CalculatorServiceProxy } from './services/CalculatorServiceProxy';
 import { AiServiceProxy } from './services/AiServiceProxy';
 import { McpServiceProxy } from './services/McpServiceProxy';
 import { SnippetsServiceProxy } from './services/SnippetsServiceProxy';
+import { PortalsServiceProxy } from './services/PortalsServiceProxy';
 import { ProcessServiceProxy } from './services/ProcessServiceProxy';
 import { SystemEventsServiceProxy } from './services/SystemEventsServiceProxy';
 import { TimerServiceProxy } from './services/TimerServiceProxy';
@@ -96,6 +97,7 @@ function buildFullProxyBag(): Partial<Record<Namespace, BaseServiceProxy>> {
     mcp: new McpServiceProxy(),
     snippets: new SnippetsServiceProxy(),
     webPreview: new WebPreviewServiceProxy(),
+    portals: new PortalsServiceProxy(),
   };
 }
 

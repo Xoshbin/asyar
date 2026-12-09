@@ -7,7 +7,7 @@ _Figure: a portal result appearing in search._
 
 ## What it does
 
-Portals turn the websites, search engines, local folders, and app deeplinks you open every day into named shortcuts you can run directly from the Asyar search bar.
+Portals (bundled as the `org.asyar.portals` extension) turn the websites, search engines, local folders, and app deeplinks you open every day into named shortcuts you can run directly from the Asyar search bar.
 
 A portal can be a web URL (`https://github.com`), a search URL with inline arguments (`https://google.com/search?q={argument name="Query"}`), a local file or folder path (`~/Projects`), or a deeplink (`spotify://...`). Portals appear directly in root search as soon as you type their name.
 
