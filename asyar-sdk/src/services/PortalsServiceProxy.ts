@@ -12,6 +12,7 @@ import type {
 
 /** SDK-side proxy for the host portals service. */
 export class PortalsServiceProxy extends BaseServiceProxy implements IPortalsService {
+  private static readonly DIALOG_TIMEOUT_MS = 5 * 60 * 1000;
   private changedCallbacks = new Set<() => void>();
   private changedListenerAttached = false;
   private changedSubPromise: Promise<string> | null = null;
@@ -93,7 +94,11 @@ export class PortalsServiceProxy extends BaseServiceProxy implements IPortalsSer
   }
 
   async importFromJsonDialog(): Promise<PortalImportDialogResult> {
-    return this.invoke<PortalImportDialogResult>('portals:importFromJsonDialog');
+    return this.invoke<PortalImportDialogResult>(
+      'portals:importFromJsonDialog',
+      undefined,
+      PortalsServiceProxy.DIALOG_TIMEOUT_MS,
+    );
   }
 
   async open(id: string, opts?: PortalOpenOptions): Promise<void> {
@@ -109,6 +114,10 @@ export class PortalsServiceProxy extends BaseServiceProxy implements IPortalsSer
   }
 
   async pickPath(kind: 'file' | 'json'): Promise<string | null> {
-    return this.invoke<string | null>('portals:pickPath', { kind });
+    return this.invoke<string | null>(
+      'portals:pickPath',
+      { kind },
+      PortalsServiceProxy.DIALOG_TIMEOUT_MS,
+    );
   }
 }

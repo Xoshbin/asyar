@@ -69,6 +69,10 @@ let stagedCount = 0;
 for (const name of DEFAULT_EXTENSION_DIRS) {
   const extDir = resolve(extensionsRepo, 'extensions', name);
   if (!existsSync(extDir)) {
+    if (requireRepo) {
+      console.error(`✗ Missing required default extension directory: ${extDir}`);
+      process.exit(1);
+    }
     console.warn(`⚠ Skipping missing default extension directory: ${extDir}`);
     continue;
   }

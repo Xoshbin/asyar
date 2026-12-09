@@ -89,14 +89,26 @@ export const portalsService = {
   },
 
   async create(input: PortalCreateInput): Promise<PortalRecord> {
-    if (input.id && portalStore.getById(input.id)) {
-      throw new Error(`Portal with id "${input.id}" already exists`);
+    const id = input.id !== undefined ? input.id : crypto.randomUUID();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) {
+      throw new Error(`Invalid portal id "${id}"`);
+    }
+    if (portalStore.getById(id)) {
+      throw new Error(`Portal with id "${id}" already exists`);
+    }
+    const name = input.name?.trim();
+    const url = input.url?.trim();
+    if (!name) {
+      throw new Error('Portal name must not be empty');
+    }
+    if (!url) {
+      throw new Error('Portal URL must not be empty');
     }
     const tags = input.tags?.map((tag) => tag.trim()).filter(Boolean);
     const portal: Portal = {
-      id: input.id || crypto.randomUUID(),
-      name: input.name.trim(),
-      url: input.url.trim(),
+      id,
+      name,
+      url,
       icon: input.icon?.trim() || 'icon:link',
       openWith: input.openWith?.trim() || undefined,
       tags: tags && tags.length > 0 ? tags : undefined,
@@ -114,8 +126,20 @@ export const portalsService = {
     if (!existing) return null;
 
     const nextChanges: Partial<Portal> = {};
-    if (changes.name !== undefined) nextChanges.name = changes.name.trim();
-    if (changes.url !== undefined) nextChanges.url = changes.url.trim();
+    if (changes.name !== undefined) {
+      const trimmedName = changes.name.trim();
+      if (!trimmedName) {
+        throw new Error('Portal name must not be empty');
+      }
+      nextChanges.name = trimmedName;
+    }
+    if (changes.url !== undefined) {
+      const trimmedUrl = changes.url.trim();
+      if (!trimmedUrl) {
+        throw new Error('Portal URL must not be empty');
+      }
+      nextChanges.url = trimmedUrl;
+    }
     if (changes.icon !== undefined) nextChanges.icon = changes.icon.trim() || 'icon:link';
     if (changes.openWith !== undefined) {
       nextChanges.openWith = changes.openWith?.trim() || undefined;

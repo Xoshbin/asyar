@@ -76,6 +76,8 @@ export async function importPortalsFromJsonDialog(): Promise<{
   skipped: number;
   cancelled: boolean;
 }> {
+  let addedCount = 0;
+  let skipped = 0;
   await setFocusLock(true);
   try {
     const selected = await portalPickPath('json');
@@ -85,11 +87,13 @@ export async function importPortalsFromJsonDialog(): Promise<{
 
     const text = await readTextFile(selected);
     const items = parseQuicklinksJsonText(text);
-    const { added, skipped } = portalStore.importPortals(items);
+    const result = portalStore.importPortals(items);
+    addedCount = result.added.length;
+    skipped = result.skipped;
     await syncAllPortalsToIndex();
 
     const portalNoun =
-      added.length === 1
+      addedCount === 1
         ? t('features.portals.ui.portal_singular')
         : t('features.portals.ui.portal_plural');
     const dupNoun =
@@ -108,13 +112,13 @@ export async function importPortalsFromJsonDialog(): Promise<{
       retryable: false,
       context: {
         message: t('features.portals.ui.imported_summary', {
-          count: added.length,
+          count: addedCount,
           noun: portalNoun,
           skipped: skippedPart,
         }),
       },
     });
-    return { addedCount: added.length, skipped, cancelled: false };
+    return { addedCount, skipped, cancelled: false };
   } catch (err) {
     logService.warn(`[portals] importPortalsFromJsonDialog failed: ${err}`);
     feedbackService.report({
@@ -128,7 +132,7 @@ export async function importPortalsFromJsonDialog(): Promise<{
         }),
       },
     });
-    return { addedCount: 0, skipped: 0, cancelled: false };
+    return { addedCount, skipped, cancelled: false };
   } finally {
     await setFocusLock(false);
   }

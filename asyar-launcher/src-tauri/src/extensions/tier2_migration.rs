@@ -12,6 +12,10 @@ use tauri::AppHandle;
 use tauri_plugin_store::StoreExt;
 
 pub const LEGACY_TIER2_MIGRATED_FLAG: &str = "legacyTier2Migrated";
+pub const LEGACY_PORTALS_MIGRATED_FLAG: &str = "legacyPortalsTier2Migrated";
+
+const LEGACY_PORTALS_STATIC_COMMANDS: &[&str] =
+    &["open-portals", "manage", "create-portal", "import-portals"];
 
 /// Explicit mapping from legacy Tier 1 built-in IDs to Tier 2 extension IDs.
 pub const LEGACY_EXTENSION_ID_MAP: &[(&str, &str)] = &[
@@ -39,7 +43,8 @@ pub fn remap_legacy_extension_id(id: &str) -> Option<&'static str> {
 }
 
 /// Map a legacy `cmd_<old>_<cmd>` object ID to `cmd_<new>_<cmd>`.
-/// Preserves `cmd_portals_dyn_*` dynamic portal commands, which remain host-managed.
+/// Preserves `cmd_portals_dyn_*` and legacy per-portal `cmd_portals_<id>`
+/// shortcuts, which remain host-managed, while remapping static Portals commands.
 pub fn remap_legacy_object_id(object_id: &str) -> Option<String> {
     if object_id.starts_with("cmd_portals_dyn_") {
         return None;
@@ -47,6 +52,9 @@ pub fn remap_legacy_object_id(object_id: &str) -> Option<String> {
     let rest = object_id.strip_prefix("cmd_")?;
     for (old_id, new_id) in LEGACY_EXTENSION_ID_MAP {
         if let Some(cmd_suffix) = rest.strip_prefix(&format!("{old_id}_")) {
+            if *old_id == "portals" && !LEGACY_PORTALS_STATIC_COMMANDS.contains(&cmd_suffix) {
+                return None;
+            }
             return Some(format!("cmd_{new_id}_{cmd_suffix}"));
         }
     }
@@ -294,12 +302,17 @@ pub fn run_legacy_tier2_migration(
     let mut settings = store
         .get("settings")
         .unwrap_or_else(|| serde_json::json!({}));
-    let already_ran = settings
+    let already_ran_core = settings
         .get("extensions")
         .and_then(|e| e.get(LEGACY_TIER2_MIGRATED_FLAG))
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    if already_ran {
+    let already_ran_portals = settings
+        .get("extensions")
+        .and_then(|e| e.get(LEGACY_PORTALS_MIGRATED_FLAG))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if already_ran_core && already_ran_portals {
         return Ok(());
     }
 
@@ -314,6 +327,10 @@ pub fn run_legacy_tier2_migration(
         if let Some(ext_obj) = extensions.as_object_mut() {
             ext_obj.insert(
                 LEGACY_TIER2_MIGRATED_FLAG.to_string(),
+                serde_json::json!(true),
+            );
+            ext_obj.insert(
+                LEGACY_PORTALS_MIGRATED_FLAG.to_string(),
                 serde_json::json!(true),
             );
         }
@@ -387,7 +404,12 @@ mod tests {
             remap_legacy_object_id("cmd_portals_manage"),
             Some("cmd_org.asyar.portals_manage".to_string())
         );
+        assert_eq!(
+            remap_legacy_object_id("cmd_portals_open-portals"),
+            Some("cmd_org.asyar.portals_open-portals".to_string())
+        );
         assert_eq!(remap_legacy_object_id("cmd_portals_dyn_google"), None);
+        assert_eq!(remap_legacy_object_id("cmd_portals_p1"), None);
         assert_eq!(remap_legacy_object_id("app_finder"), None);
         assert_eq!(
             remap_legacy_object_id("cmd_org.asyar.notes_quick-note"),

@@ -9,8 +9,10 @@ import { feedbackService } from '../feedback/feedbackService.svelte';
 import { logService } from '../log/logService';
 import { t } from '../i18n';
 import { registerBuiltinDynamicDispatcher } from '../extension/builtinDynamicDispatchers';
+import { settingsService } from '../settings/settingsService.svelte';
 
 const PORTALS_EXTENSION_ID = 'portals';
+const PORTALS_TIER2_EXTENSION_ID = 'org.asyar.portals';
 let syncQueue: Promise<void> = Promise.resolve();
 
 export function portalObjectId(portalId: string): string {
@@ -19,6 +21,10 @@ export function portalObjectId(portalId: string): string {
 
 export function syncAllPortalsToIndex(): Promise<void> {
   const next = syncQueue.then(async () => {
+    if (!settingsService.isExtensionEnabled(PORTALS_TIER2_EXTENSION_ID)) {
+      await replaceDynamicCommandsBuiltin(PORTALS_EXTENSION_ID, []);
+      return;
+    }
     const portals = portalStore.getAll();
     const regs: DynamicCommandRegistration[] = portals
       .filter((portal) => !portal.hiddenInRootSearch)

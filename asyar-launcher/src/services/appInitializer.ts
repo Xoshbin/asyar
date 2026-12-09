@@ -179,7 +179,11 @@ export const appInitializer = {
       await shortcutStore.init();
       await snippetStore.init();
       await portalStore.init();
-      await initPortalsHost();
+      try {
+        await initPortalsHost();
+      } catch (err: unknown) {
+        logService.warn(`Portals host initialization failed: ${err}`);
+      }
       await initNoteCountProbe();
 
       // After a cloud restore from the settings window, reload stores so the main window
@@ -188,7 +192,9 @@ export const appInitializer = {
         await shortcutStore.reload();
         await snippetStore.reload();
         await portalStore.reload();
-        await syncAllPortalsToIndex();
+        await syncAllPortalsToIndex().catch((err: unknown) => {
+          logService.warn(`Failed to sync portals after restore: ${err}`);
+        });
         await refreshNoteCountProbe();
         await clipboardHistoryStore.loadInitial();
         logService.info('Stores reloaded after cloud restore.');

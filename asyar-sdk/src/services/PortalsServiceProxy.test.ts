@@ -79,7 +79,7 @@ describe('PortalsServiceProxy', () => {
       'portals:importFromJsonDialog',
       undefined,
       'ext.test',
-      undefined,
+      300_000,
     );
 
     await proxy.open('p1', { openWith: '/Applications/Safari.app' });
@@ -107,12 +107,7 @@ describe('PortalsServiceProxy', () => {
     );
 
     await proxy.pickPath('file');
-    expect(invoke).toHaveBeenCalledWith(
-      'portals:pickPath',
-      { kind: 'file' },
-      'ext.test',
-      undefined,
-    );
+    expect(invoke).toHaveBeenCalledWith('portals:pickPath', { kind: 'file' }, 'ext.test', 300_000);
   });
 
   it('subscribes and unsubscribes onChanged via portals:subscribeChanged / unsubscribeChanged', async () => {
