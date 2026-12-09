@@ -45,6 +45,7 @@ const VIEW_PROXY_NAMESPACES = [
   'mcp',
   'snippets',
   'webPreview',
+  'portals',
 ] as const;
 
 function setRole(role: string | undefined) {

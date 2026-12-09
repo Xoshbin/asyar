@@ -19,6 +19,7 @@ pub const LEGACY_EXTENSION_ID_MAP: &[(&str, &str)] = &[
     ("notes", "org.asyar.notes"),
     ("window-management", "org.asyar.window-layouts"),
     ("snippets", "org.asyar.snippets"),
+    ("portals", "org.asyar.portals"),
 ];
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -38,7 +39,11 @@ pub fn remap_legacy_extension_id(id: &str) -> Option<&'static str> {
 }
 
 /// Map a legacy `cmd_<old>_<cmd>` object ID to `cmd_<new>_<cmd>`.
+/// Preserves `cmd_portals_dyn_*` dynamic portal commands, which remain host-managed.
 pub fn remap_legacy_object_id(object_id: &str) -> Option<String> {
+    if object_id.starts_with("cmd_portals_dyn_") {
+        return None;
+    }
     let rest = object_id.strip_prefix("cmd_")?;
     for (old_id, new_id) in LEGACY_EXTENSION_ID_MAP {
         if let Some(cmd_suffix) = rest.strip_prefix(&format!("{old_id}_")) {
@@ -352,6 +357,10 @@ mod tests {
             remap_legacy_extension_id("snippets"),
             Some("org.asyar.snippets")
         );
+        assert_eq!(
+            remap_legacy_extension_id("portals"),
+            Some("org.asyar.portals")
+        );
         assert_eq!(remap_legacy_extension_id("calculator"), None);
         assert_eq!(remap_legacy_extension_id("org.asyar.notes"), None);
     }
@@ -374,6 +383,11 @@ mod tests {
             remap_legacy_object_id("cmd_snippets_open-snippets"),
             Some("cmd_org.asyar.snippets_open-snippets".to_string())
         );
+        assert_eq!(
+            remap_legacy_object_id("cmd_portals_manage"),
+            Some("cmd_org.asyar.portals_manage".to_string())
+        );
+        assert_eq!(remap_legacy_object_id("cmd_portals_dyn_google"), None);
         assert_eq!(remap_legacy_object_id("app_finder"), None);
         assert_eq!(
             remap_legacy_object_id("cmd_org.asyar.notes_quick-note"),

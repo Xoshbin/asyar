@@ -23,6 +23,7 @@ const LEGACY_EXTENSION_ID_MAP: Readonly<Record<string, string>> = {
   notes: 'org.asyar.notes',
   'window-management': 'org.asyar.window-layouts',
   snippets: 'org.asyar.snippets',
+  portals: 'org.asyar.portals',
 };
 
 export class DeeplinkService {

@@ -414,6 +414,7 @@ describe('DeeplinkService.handleExtensionDeeplink', () => {
     ['notes', 'org.asyar.notes', 'open-notes'],
     ['window-management', 'org.asyar.window-layouts', 'left-half'],
     ['snippets', 'org.asyar.snippets', 'open-snippets'],
+    ['portals', 'org.asyar.portals', 'open-portals'],
   ])('remaps legacy Tier 1 extensionId "%s" to "%s"', async (legacyId, tier2Id, commandId) => {
     const manifest = makeManifest({
       id: tier2Id,

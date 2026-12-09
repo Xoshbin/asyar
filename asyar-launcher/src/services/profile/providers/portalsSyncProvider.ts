@@ -1,5 +1,5 @@
-import { portalStore, type Portal } from '../../../built-in-features/portals/portalStore.svelte';
-import { deletePortal } from '../../../built-in-features/portals/portalLifecycle';
+import { portalStore, type Portal } from '../../portals/portalStore.svelte';
+import { deletePortal } from '../../portals/portalLifecycle';
 import type {
   ISyncProvider,
   SyncProviderData,

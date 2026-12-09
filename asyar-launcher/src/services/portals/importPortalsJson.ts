@@ -2,9 +2,9 @@ import { readTextFile } from '@tauri-apps/plugin-fs';
 import { portalPickPath, setFocusLock } from '../../lib/ipc/commands';
 import { portalStore } from './portalStore.svelte';
 import { syncAllPortalsToIndex } from './portalLifecycle';
-import { feedbackService } from '../../services/feedback/feedbackService.svelte';
-import { logService } from '../../services/log/logService';
-import { t } from '../../services/i18n';
+import { feedbackService } from '../feedback/feedbackService.svelte';
+import { logService } from '../log/logService';
+import { t } from '../i18n';
 
 interface RawQuicklinkJson {
   name?: unknown;
@@ -71,11 +71,17 @@ export function parseQuicklinksJsonText(rawText: string): Array<{
   return out;
 }
 
-export async function importPortalsFromJsonDialog(): Promise<void> {
+export async function importPortalsFromJsonDialog(): Promise<{
+  addedCount: number;
+  skipped: number;
+  cancelled: boolean;
+}> {
   await setFocusLock(true);
   try {
     const selected = await portalPickPath('json');
-    if (typeof selected !== 'string') return;
+    if (typeof selected !== 'string') {
+      return { addedCount: 0, skipped: 0, cancelled: true };
+    }
 
     const text = await readTextFile(selected);
     const items = parseQuicklinksJsonText(text);
@@ -108,6 +114,7 @@ export async function importPortalsFromJsonDialog(): Promise<void> {
         }),
       },
     });
+    return { addedCount: added.length, skipped, cancelled: false };
   } catch (err) {
     logService.warn(`[portals] importPortalsFromJsonDialog failed: ${err}`);
     feedbackService.report({
@@ -121,6 +128,7 @@ export async function importPortalsFromJsonDialog(): Promise<void> {
         }),
       },
     });
+    return { addedCount: 0, skipped: 0, cancelled: false };
   } finally {
     await setFocusLock(false);
   }

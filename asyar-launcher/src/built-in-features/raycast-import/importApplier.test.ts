@@ -6,10 +6,10 @@ vi.mock('../../services/snippets/snippetStore.svelte', () => ({
 vi.mock('../../services/snippets/snippetService', () => ({
   snippetService: { syncToRust: vi.fn(async () => {}) },
 }));
-vi.mock('../portals/portalStore.svelte', () => ({
+vi.mock('../../services/portals/portalStore.svelte', () => ({
   portalStore: { getAll: vi.fn(() => []), add: vi.fn() },
 }));
-vi.mock('../portals/portalLifecycle', () => ({
+vi.mock('../../services/portals/portalLifecycle', () => ({
   syncPortalToIndex: vi.fn(async () => {}),
   portalObjectId: (id: string) => `cmd_portals_dyn_${id}`,
 }));
@@ -41,8 +41,8 @@ import { applyBundle } from './importApplier';
 import type { ImportBundle } from './types';
 import { snippetStore } from '../../services/snippets/snippetStore.svelte';
 import { snippetService } from '../../services/snippets/snippetService';
-import { portalStore } from '../portals/portalStore.svelte';
-import { syncPortalToIndex } from '../portals/portalLifecycle';
+import { portalStore } from '../../services/portals/portalStore.svelte';
+import { syncPortalToIndex } from '../../services/portals/portalLifecycle';
 import { shortcutService } from '../shortcuts/shortcutService';
 import { aliasService } from '../aliases/aliasService';
 import { aliasStore } from '../aliases/aliasStore.svelte';

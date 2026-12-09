@@ -21,7 +21,13 @@ const launcherDir = resolve(root, 'asyar-launcher');
 const stagingDir = resolve(launcherDir, 'src-tauri', 'resources', 'default-extensions');
 const zipLibPath = resolve(root, 'asyar-sdk', 'dist', 'cli', 'lib', 'zip.js');
 
-const DEFAULT_EXTENSION_DIRS = ['clipboard-history', 'notes', 'window-layouts', 'snippets'];
+const DEFAULT_EXTENSION_DIRS = [
+  'clipboard-history',
+  'notes',
+  'window-layouts',
+  'snippets',
+  'portals',
+];
 
 const args = new Set(process.argv.slice(2));
 const shouldBuild = args.has('--build');

@@ -331,6 +331,8 @@ export const VALID_PERMISSIONS = [
   'snippets:contribute',
   'snippets:read',
   'snippets:manage',
+  'portals:read',
+  'portals:manage',
   'runs:track',
   'browser:tabs.read',
   'browser:tabs.write',

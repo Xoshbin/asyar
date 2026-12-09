@@ -123,6 +123,7 @@ expands the placement guidance.
 - **[SelectionService](./selection-service.md)**
 - **[ToolsService](./tools-service.md)**
 - **[SnippetsService](./snippets-service.md)**
+- **[PortalsService](./portals-service.md)**
 - **[OAuthService](./oauth-service.md)**
 - **[ShellService](./shell-service.md)**
 - **[InteropService](./interop-service.md)**

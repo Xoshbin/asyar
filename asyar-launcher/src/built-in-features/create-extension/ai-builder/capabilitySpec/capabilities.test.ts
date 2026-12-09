@@ -66,6 +66,8 @@ const GET_REQUIRED_PERMISSIONS = [
   'snippets:contribute',
   'snippets:read',
   'snippets:manage',
+  'portals:read',
+  'portals:manage',
   'storage:read',
   'storage:write',
   'systemEvents:read',

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const add = vi.hoisted(() => vi.fn());
 const portals = vi.hoisted(() => vi.fn().mockReturnValue([]));
-vi.mock('../../../built-in-features/portals/portalStore.svelte', () => ({
+vi.mock('../../../services/portals/portalStore.svelte', () => ({
   portalStore: {
     add,
     get portals() {

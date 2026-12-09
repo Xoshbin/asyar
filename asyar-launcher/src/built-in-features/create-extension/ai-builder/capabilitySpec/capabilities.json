@@ -47,6 +47,8 @@
     "snippets:contribute",
     "snippets:read",
     "snippets:manage",
+    "portals:read",
+    "portals:manage",
     "storage:read",
     "storage:write",
     "store:read",

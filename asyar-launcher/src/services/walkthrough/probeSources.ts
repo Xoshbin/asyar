@@ -1,5 +1,5 @@
 import { snippetStore } from '../snippets/snippetStore.svelte';
-import { portalStore } from '../../built-in-features/portals/portalStore.svelte';
+import { portalStore } from '../portals/portalStore.svelte';
 import { shortcutStore } from '../../built-in-features/shortcuts/shortcutStore.svelte';
 import { aliasStore } from '../../built-in-features/aliases/aliasStore.svelte';
 import { noteGetAll } from '../../lib/ipc/commands';

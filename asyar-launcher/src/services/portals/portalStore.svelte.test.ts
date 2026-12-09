@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PortalsSyncProvider } from '../../services/profile/providers/portalsSyncProvider';
-import type { SyncProviderData } from '../../services/profile/types';
+import { PortalsSyncProvider } from '../profile/providers/portalsSyncProvider';
+import type { SyncProviderData } from '../profile/types';
 
 const mockLoad = vi.hoisted(() => vi.fn(async (): Promise<Portal[]> => []));
 const mockLoadSync = vi.hoisted(() => vi.fn(() => []));

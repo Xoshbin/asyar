@@ -7,7 +7,7 @@ const mockResolvePortalTemplate = vi.hoisted(() => vi.fn(async (url: string) => 
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }));
-vi.mock('../../services/search/SearchService', () => ({
+vi.mock('../search/SearchService', () => ({
   searchService: {
     indexItem: vi.fn(),
     deleteItem: vi.fn().mockResolvedValue(undefined),
@@ -39,7 +39,7 @@ vi.mock('./portalStore.svelte', () => ({
     recordOpen: vi.fn(),
   },
 }));
-vi.mock('../shortcuts/shortcutService', () => ({
+vi.mock('../../built-in-features/shortcuts/shortcutService', () => ({
   shortcutService: { unregister: vi.fn().mockResolvedValue(undefined) },
 }));
 
@@ -50,7 +50,7 @@ import {
   syncAllPortalsToIndex,
 } from './portalLifecycle';
 import { portalStore } from './portalStore.svelte';
-import { shortcutService } from '../shortcuts/shortcutService';
+import { shortcutService } from '../../built-in-features/shortcuts/shortcutService';
 
 describe('deletePortal', () => {
   beforeEach(() => vi.clearAllMocks());
