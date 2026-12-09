@@ -31,8 +31,14 @@
     return null;
   }
 
-  async function releaseConflict(shortcut: string): Promise<void> {
-    await shortcutService.releaseShortcut(normalizeShortcut(shortcut), excludeObjectId);
+  async function releaseConflict(shortcut: string): Promise<() => Promise<void>> {
+    const released = await shortcutService.releaseShortcut(
+      normalizeShortcut(shortcut),
+      excludeObjectId,
+    );
+    return async () => {
+      if (released) await shortcutService.restoreShortcut(released);
+    };
   }
 
   function handleCancel() {

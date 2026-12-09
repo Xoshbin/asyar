@@ -1,4 +1,5 @@
 import { resumeAllShortcuts, pauseAllShortcuts } from './ipc/commands';
+import { logService } from '../services/log/logService';
 import {
   MODIFIER_KEYS,
   MODIFIER_ORDER,
@@ -22,9 +23,11 @@ export interface CaptureConfig {
   conflictChecker?: (shortcut: string) => Promise<CaptureConflict | null>;
   /**
    * Frees `shortcut` from its current holder after the user chose "Reassign".
-   * Without it, a conflict is only reported and the user must pick another chord.
+   * May return an undo that hands the chord back if the new binding isn't
+   * saved. Without it, a conflict is only reported and the user must pick
+   * another chord.
    */
-  onReassign?: (shortcut: string) => Promise<void>;
+  onReassign?: (shortcut: string) => Promise<(() => Promise<void>) | void>;
   onCapture: (result: { modifier: string; key: string }) => Promise<string | true>;
   onCancel?: () => void;
   onDone?: () => void;
@@ -141,8 +144,11 @@ export function useShortcutCapture(config: CaptureConfig) {
     pendingReassign = null;
     resetRejectedState();
     failedChips = [];
+    // Block startRecording while the chord is being freed.
+    saveState = 'saving';
+    let undo: (() => Promise<void>) | void;
     try {
-      await config.onReassign(shortcutStringFor(pending.modifier, pending.key));
+      undo = await config.onReassign(shortcutStringFor(pending.modifier, pending.key));
     } catch (err) {
       if (generation !== captureGeneration) return;
       showSaveError(
@@ -152,8 +158,15 @@ export function useShortcutCapture(config: CaptureConfig) {
       );
       return;
     }
-    if (generation !== captureGeneration) return;
-    await save(pending.modifier, pending.key);
+    const saved = generation === captureGeneration && (await save(pending.modifier, pending.key));
+    if (!saved && undo) {
+      // The new binding didn't land: give the chord back to its previous holder.
+      try {
+        await undo();
+      } catch (err) {
+        logService.warn(`Failed to restore previous shortcut holder: ${err}`);
+      }
+    }
   }
 
   function cancelReassign() {
@@ -176,7 +189,8 @@ export function useShortcutCapture(config: CaptureConfig) {
     }, 3000);
   }
 
-  async function save(capturedModifier: string, capturedKey: string) {
+  /** Saves the chord; resolves true when `onCapture` persisted it. */
+  async function save(capturedModifier: string, capturedKey: string): Promise<boolean> {
     const generation = captureGeneration;
     savedWithoutCancel = true;
     stopRecording({ preserveCompletion: true });
@@ -185,8 +199,13 @@ export function useShortcutCapture(config: CaptureConfig) {
     savedModifier = capturedModifier;
     savedKey = capturedKey;
 
-    const result = await config.onCapture({ modifier: capturedModifier, key: capturedKey });
-    if (generation !== captureGeneration) return;
+    let result: string | true;
+    try {
+      result = await config.onCapture({ modifier: capturedModifier, key: capturedKey });
+    } catch (err) {
+      result = err instanceof Error ? err.message : String(err);
+    }
+    if (generation !== captureGeneration) return result === true;
     if (result === true) {
       saveState = 'success';
       completionTimer = setTimeout(() => {
@@ -199,6 +218,7 @@ export function useShortcutCapture(config: CaptureConfig) {
     } else {
       showSaveError(capturedModifier, capturedKey, result);
     }
+    return result === true;
   }
 
   function handleWindowBlur() {

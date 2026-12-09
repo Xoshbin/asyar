@@ -308,9 +308,26 @@ describe('releaseShortcut', () => {
     mockStoreGetByObjectId.mockImplementation((id: string) =>
       mockStoreRemove.mock.calls.length === 0 && id === 'app_zen' ? zen : undefined,
     );
-    await shortcutService.releaseShortcut('Alt+B', 'app_librewolf');
+    const released = await shortcutService.releaseShortcut('Alt+B', 'app_librewolf');
     expect(mockUnregisterItemShortcut).toHaveBeenCalledWith('Alt', 'B');
     expect(mockStoreRemove).toHaveBeenCalledWith('app_zen');
+    expect(released).toEqual(zen);
+  });
+
+  it('restoreShortcut re-registers and re-stores the released binding', async () => {
+    const zen = makeShortcut({ objectId: 'app_zen', itemName: 'Zen', shortcut: 'Alt+B' });
+    await shortcutService.restoreShortcut(zen);
+    expect(mockRegisterItemShortcut).toHaveBeenCalledWith('app_zen', 'Alt', 'B');
+    expect(mockStoreAdd).toHaveBeenCalledWith(zen);
+  });
+
+  it('throws when the holder cannot be unregistered', async () => {
+    const zen = makeShortcut({ objectId: 'app_zen', itemName: 'Zen', shortcut: 'Alt+B' });
+    mockStoreGetAll.mockReturnValue([zen]);
+    mockStoreGetByObjectId.mockReturnValue(zen);
+    mockUnregisterItemShortcut.mockRejectedValueOnce(new Error('bad modifier'));
+    await expect(shortcutService.releaseShortcut('Alt+B', 'app_librewolf')).rejects.toThrow();
+    expect(mockStoreRemove).not.toHaveBeenCalled();
   });
 
   it('is a no-op when nothing holds the shortcut', async () => {
@@ -337,11 +354,28 @@ describe('unregisterApplicationByPath', () => {
       shortcut: 'Alt+A',
     });
     mockStoreGetAll.mockReturnValue([zen, other]);
+    const removed = new Set<string>();
+    mockStoreRemove.mockImplementationOnce((id: string) => removed.add(id));
     mockStoreGetByObjectId.mockImplementation((id: string) =>
-      [zen, other].find((s) => s.objectId === id),
+      removed.has(id) ? undefined : [zen, other].find((s) => s.objectId === id),
     );
     await shortcutService.unregisterApplicationByPath('/Applications/Zen.app');
     expect(mockStoreRemove).toHaveBeenCalledTimes(1);
+    expect(mockStoreRemove).toHaveBeenCalledWith('app_zen');
+  });
+
+  it('still drops the stored binding when the OS unregister rejects', async () => {
+    const zen = makeShortcut({
+      objectId: 'app_zen',
+      itemPath: '/Applications/Zen.app',
+      shortcut: 'Option+K',
+    });
+    mockStoreGetAll.mockReturnValue([zen]);
+    mockStoreGetByObjectId.mockReturnValue(zen);
+    mockUnregisterItemShortcut.mockRejectedValueOnce(new Error('invalid modifier'));
+    await expect(
+      shortcutService.unregisterApplicationByPath('/Applications/Zen.app'),
+    ).resolves.toBeUndefined();
     expect(mockStoreRemove).toHaveBeenCalledWith('app_zen');
   });
 

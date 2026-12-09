@@ -31,7 +31,7 @@
     ondone?: () => void;
     conflictChecker?: (shortcut: string) => Promise<CaptureConflict | null>;
     /** Frees a chord held by another item; enables the Reassign / Cancel prompt. */
-    onreassign?: (shortcut: string) => Promise<void>;
+    onreassign?: (shortcut: string) => Promise<(() => Promise<void>) | void>;
   } = $props();
 
   let buttonEl = $state<HTMLButtonElement>();
@@ -50,7 +50,12 @@
       key = result.key;
 
       if (onsave) {
-        const saveResult = await onsave(result);
+        let saveResult: string | true;
+        try {
+          saveResult = await onsave(result);
+        } catch (err) {
+          saveResult = err instanceof Error ? err.message : String(err);
+        }
         if (saveResult !== true) {
           modifier = previousModifier;
           key = previousKey;

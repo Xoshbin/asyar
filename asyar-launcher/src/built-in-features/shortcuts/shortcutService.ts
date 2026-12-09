@@ -29,7 +29,9 @@ class ShortcutService {
     // An app uninstalled through Asyar must not keep holding its hotkey:
     // the chord would stay "taken" by an app that no longer exists.
     this.#uninstallUnsubscribe ??= appLifecycleService.onUninstalled((path) => {
-      void this.unregisterApplicationByPath(path);
+      this.unregisterApplicationByPath(path).catch((err) => {
+        logService.warn(`Failed to clear shortcuts for uninstalled app '${path}': ${err}`);
+      });
     });
 
     const shortcuts = shortcutStore.shortcuts;
@@ -107,31 +109,60 @@ class ShortcutService {
     }
   }
 
-  /** Drops every application shortcut bound to the app at `path`. */
+  /**
+   * Drops every application shortcut bound to the app at `path`. The app is
+   * gone, so a binding the OS refuses to unregister (e.g. a malformed chord
+   * that arrived via sync) is still removed from the store.
+   */
   async unregisterApplicationByPath(path: string): Promise<void> {
     const stale = shortcutStore
       .getAll()
       .filter((s) => s.itemType === 'application' && s.itemPath === path);
-    await Promise.all(stale.map((s) => this.unregister(s.objectId)));
+    await Promise.all(
+      stale.map(async (s) => {
+        try {
+          await this.unregister(s.objectId);
+        } catch (err) {
+          logService.warn(`Failed to unregister ${s.shortcut} for ${s.itemName}: ${err}`);
+        }
+        if (shortcutStore.getByObjectId(s.objectId)) shortcutStore.remove(s.objectId);
+      }),
+    );
   }
 
   /**
    * Frees `shortcut` from whichever item holds it (other than
    * `excludeObjectId`) so it can be reassigned. The launcher toggle is never
    * released here — it is changed from General settings.
+   *
+   * Returns the binding that was removed (or null if nothing held the chord)
+   * so a failed reassignment can hand it back via `restoreShortcut`.
    */
-  async releaseShortcut(shortcut: string, excludeObjectId?: string): Promise<void> {
+  async releaseShortcut(shortcut: string, excludeObjectId?: string): Promise<ItemShortcut | null> {
     const holder = await this.isConflict(shortcut, excludeObjectId);
-    if (!holder) return;
+    if (!holder) return null;
     if (holder.objectId === 'launcher') {
       throw new Error(
         t('components.shortcut_recorder.already_assigned', { name: holder.itemName }),
       );
     }
-    await this.unregister(holder.objectId);
+    const released = shortcutStore.getByObjectId(holder.objectId) ?? null;
+    try {
+      await this.unregister(holder.objectId);
+    } catch {
+      // Reported below as a release failure.
+    }
     if (shortcutStore.getByObjectId(holder.objectId)) {
       throw new Error(t('components.shortcut_recorder.release_failed', { name: holder.itemName }));
     }
+    return released;
+  }
+
+  /** Re-binds a shortcut previously removed by `releaseShortcut`. */
+  async restoreShortcut(item: ItemShortcut): Promise<void> {
+    const [modifier, key] = parseShortcut(item.shortcut);
+    await registerItemShortcut(item.objectId, modifier, key);
+    shortcutStore.add(item);
   }
 
   getShortcutForItem(objectId: string): ItemShortcut | undefined {
