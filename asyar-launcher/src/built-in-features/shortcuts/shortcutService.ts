@@ -179,8 +179,14 @@ class ShortcutService {
     const [modifier, key] = parseShortcut(item.shortcut);
     await registerItemShortcut(item.objectId, modifier, key);
     if (await superseded()) {
-      // Lost a race while registering: drop the OS binding we just made.
-      await unregisterItemShortcut(modifier, key).catch(() => {});
+      // Lost a race while registering. If the newer entry is this same item on
+      // this same chord (e.g. synced in), our native binding is exactly what
+      // it needs: keep it and the newer metadata. Otherwise drop it.
+      const current = shortcutStore.getByObjectId(item.objectId);
+      const sameChord =
+        current !== undefined &&
+        normalizeShortcut(current.shortcut) === normalizeShortcut(item.shortcut);
+      if (!sameChord) await unregisterItemShortcut(modifier, key).catch(() => {});
       return;
     }
     shortcutStore.add(item);

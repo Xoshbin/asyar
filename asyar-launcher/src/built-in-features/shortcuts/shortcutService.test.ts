@@ -331,6 +331,30 @@ describe('releaseShortcut', () => {
     expect(mockStoreAdd).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['the same chord (keeps the native binding)', 'Alt+B', false],
+    ['a different chord (drops the stale binding)', 'Alt+A', true],
+  ])(
+    'restoreShortcut racing a newer entry for the same item on %s',
+    async (_label, newerChord, expectUnregister) => {
+      const old = makeShortcut({ objectId: 'app_zen', shortcut: 'Alt+B' });
+      const newer = makeShortcut({ objectId: 'app_zen', shortcut: newerChord, itemName: 'Zen 2' });
+      let stored: typeof newer | undefined;
+      mockStoreGetByObjectId.mockImplementation(() => stored);
+      mockRegisterItemShortcut.mockImplementationOnce(async () => {
+        stored = newer; // sync lands while the native registration is pending
+        return true;
+      });
+      await shortcutService.restoreShortcut(old);
+      expect(mockStoreAdd).not.toHaveBeenCalled();
+      if (expectUnregister) {
+        expect(mockUnregisterItemShortcut).toHaveBeenCalledWith('Alt', 'B');
+      } else {
+        expect(mockUnregisterItemShortcut).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it('restoreShortcut skips when another item now holds the chord', async () => {
     const old = makeShortcut({ objectId: 'app_zen', shortcut: 'Alt+B' });
     mockStoreGetAll.mockReturnValue([makeShortcut({ objectId: 'app_other', shortcut: 'Alt+B' })]);
