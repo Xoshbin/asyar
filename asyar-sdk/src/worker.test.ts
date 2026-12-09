@@ -41,6 +41,7 @@ const WORKER_PROXY_NAMESPACES = [
   'window',
   'webPreview',
   'portals',
+  'raycastImport',
 ] as const;
 
 const VIEW_ONLY_NAMESPACES = ['selection', 'interop'] as const;

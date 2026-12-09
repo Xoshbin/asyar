@@ -233,7 +233,6 @@ describe('DeeplinkService.handleExtensionDeeplink', () => {
       { id: 'shortcuts', command: 'manage' },
       { id: 'usage-stats', command: 'view' },
       { id: 'window-management', command: 'presets' },
-      { id: 'raycast-import', command: 'import' },
     ];
 
     for (const { id, command } of cases) {
@@ -415,6 +414,7 @@ describe('DeeplinkService.handleExtensionDeeplink', () => {
     ['window-management', 'org.asyar.window-layouts', 'left-half'],
     ['snippets', 'org.asyar.snippets', 'open-snippets'],
     ['portals', 'org.asyar.portals', 'open-portals'],
+    ['raycast-import', 'org.asyar.raycast-import', 'import-raycast'],
   ])('remaps legacy Tier 1 extensionId "%s" to "%s"', async (legacyId, tier2Id, commandId) => {
     const manifest = makeManifest({
       id: tier2Id,

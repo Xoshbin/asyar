@@ -52,6 +52,7 @@ describe('NAMESPACES', () => {
       'mcp',
       'webPreview',
       'portals',
+      'raycastImport',
     ]);
   });
 

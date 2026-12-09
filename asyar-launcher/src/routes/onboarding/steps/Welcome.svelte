@@ -27,10 +27,14 @@
   }
 
   // Onboarding is a separate webview from the main launcher, same as
-  // Settings — deep-link into the Tier 1 view via the generic
-  // asyar:run-command signal appInitializer.ts listens for.
+  // Settings — deep-link into the Tier 2 extension view via the generic
+  // asyar:run-command signal appInitializer.ts listens for, falling back
+  // to the Extension Store if the user uninstalled it.
   async function openRaycastImport() {
-    await emit('asyar:run-command', { commandId: 'cmd_raycast-import_import-raycast' });
+    await emit('asyar:run-command', {
+      commandId: 'cmd_org.asyar.raycast-import_import-raycast',
+      fallbackCommandId: 'cmd_store_browse',
+    });
   }
 </script>
 

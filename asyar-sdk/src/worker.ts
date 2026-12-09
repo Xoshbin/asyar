@@ -72,6 +72,7 @@ import { McpServiceProxy } from './services/McpServiceProxy';
 import { WindowManagementServiceProxy } from './services/WindowManagementService';
 import { WebPreviewServiceProxy } from './services/WebPreviewServiceProxy';
 import { PortalsServiceProxy } from './services/PortalsServiceProxy';
+import { RaycastImportServiceProxy } from './services/RaycastImportServiceProxy';
 import { extensionRpc } from './services/ExtensionRpc';
 import type { AiCompletionRequest, AiStreamChunk } from './contracts/aiProvider';
 
@@ -118,6 +119,7 @@ function buildWorkerProxyBag(): Partial<Record<Namespace, BaseServiceProxy>> {
     window: new WindowManagementServiceProxy(),
     webPreview: new WebPreviewServiceProxy(),
     portals: new PortalsServiceProxy(),
+    raycastImport: new RaycastImportServiceProxy(),
     // Role-neutral: pure postMessage forwarder. Exposes registerAction,
     // unregisterAction, and registerActionHandler so handlers for
     // notification callbacks and search-result actions can register from the

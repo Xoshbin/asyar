@@ -15,7 +15,6 @@ export const BUILT_IN_FEATURE_IDS = new Set<string>([
   'help',
   'mcp',
   'quit',
-  'raycast-import',
   'runs',
   'scripts',
   'settings',

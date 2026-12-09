@@ -124,6 +124,7 @@ expands the placement guidance.
 - **[ToolsService](./tools-service.md)**
 - **[SnippetsService](./snippets-service.md)**
 - **[PortalsService](./portals-service.md)**
+- **[RaycastImportService](./raycast-import-service.md)**
 - **[OAuthService](./oauth-service.md)**
 - **[ShellService](./shell-service.md)**
 - **[InteropService](./interop-service.md)**
