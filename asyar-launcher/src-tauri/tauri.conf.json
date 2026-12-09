@@ -86,7 +86,12 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": ["built-in-features", "resources/capabilitySpec", "resources/ext-builder"],
+    "resources": [
+      "built-in-features",
+      "resources/capabilitySpec",
+      "resources/ext-builder",
+      "resources/default-extensions"
+    ],
     "macOS": {
       "signingIdentity": "Developer ID Application: Khoshbin Ahmed (877MKJ6983)",
       "entitlements": "./entitlements.plist",
