@@ -83,6 +83,9 @@ export const scriptsService = {
   },
 
   async run(dynamicId: string, args?: Record<string, unknown>): Promise<void> {
+    if (!scriptsManager.getScriptByDynamicId(dynamicId)) {
+      throw new Error(`Script "${dynamicId}" not found`);
+    }
     await runScriptById(dynamicId, args);
   },
 };

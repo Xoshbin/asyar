@@ -24,6 +24,8 @@ export interface IScriptsService {
 }
 ```
 
+> **Note on `run()`**: If `args` is omitted for a script that declares arguments, the host opens the launcher's inline argument prompt and the `run()` promise resolves before execution begins. Do not treat promise resolution as confirmation that the script has started when calling without `args`.
+
 **Usage:**
 
 ```typescript

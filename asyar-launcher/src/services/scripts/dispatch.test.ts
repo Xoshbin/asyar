@@ -179,4 +179,29 @@ describe('dispatchScriptCommand', () => {
     const call = vi.mocked(shellService.spawn).mock.calls[0];
     expect(call[8]).toBe(true);
   });
+
+  it('dispatch_preserves_flat_argument_named_arguments', async () => {
+    const scriptWithArgumentsParam: ScannedScript = {
+      ...mockScript,
+      header: {
+        ...mockScript.header,
+        arguments: [{ name: 'arguments', type: 'text', placeholder: undefined, required: false }],
+      },
+    };
+    vi.mocked(scriptsManager.getScriptByDynamicId).mockReturnValue(scriptWithArgumentsParam);
+
+    await dispatchScriptCommand('dyn123', { arguments: 'hello' });
+
+    expect(shellService.spawn).toHaveBeenCalledWith(
+      'org.asyar.scripts',
+      '/foo/bar.sh',
+      ['hello'],
+      expect.any(String),
+      undefined,
+      'cmd_scripts_dyn_dyn123',
+      'My Script',
+      undefined,
+      false,
+    );
+  });
 });

@@ -85,6 +85,6 @@ export class ScriptsServiceProxy extends BaseServiceProxy implements IScriptsSer
   }
 
   async run(dynamicId: string, args?: Record<string, unknown>): Promise<void> {
-    await this.invoke('scripts:run', { dynamicId, args });
+    await this.invoke('scripts:run', { dynamicId, args }, ScriptsServiceProxy.DIALOG_TIMEOUT_MS);
   }
 }

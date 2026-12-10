@@ -34,6 +34,7 @@ export class ScriptsManager {
   private unlistenScriptsChanged: UnlistenFn | null = null;
   private unlistenInlineTick: UnlistenFn | null = null;
   private refreshPromise: Promise<void> | null = null;
+  private pendingRefresh = false;
   /** Dynamic ids we've already surfaced a clamp diagnostic for. */
   private clampWarned = new Set<string>();
   /** Dynamic ids we've already surfaced a cap-overflow diagnostic for. */
@@ -208,10 +209,17 @@ export class ScriptsManager {
 
   private async refresh(): Promise<void> {
     if (this.refreshPromise) {
-      return this.refreshPromise;
+      this.pendingRefresh = true;
+      await this.refreshPromise;
+      return;
     }
 
-    const activeRefresh = this.performRefresh();
+    const activeRefresh = (async () => {
+      do {
+        this.pendingRefresh = false;
+        await this.performRefresh();
+      } while (this.pendingRefresh);
+    })();
     this.refreshPromise = activeRefresh;
     try {
       await activeRefresh;

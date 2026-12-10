@@ -82,7 +82,7 @@ describe('ScriptsServiceProxy', () => {
       'scripts:run',
       { dynamicId: 'dyn-1', args: { env: 'prod' } },
       'ext.test',
-      undefined,
+      5 * 60 * 1000,
     );
   });
 
