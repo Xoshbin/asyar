@@ -100,6 +100,18 @@ try {
   process.exit(1);
 }
 
+// 3b. Stage bundled default Tier 2 extensions (.asyar) when sibling repo is present.
+step('Staging default Tier 2 extensions');
+try {
+  execFileSync(process.execPath, [resolve(__dirname, 'stage-default-extensions.mjs')], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+} catch {
+  console.error('✗ Default extensions staging failed');
+  process.exit(1);
+}
+
 // 4. Tauri build (Rust + frontend)
 step('Building asyar-launcher (pnpm tauri build)');
 try {

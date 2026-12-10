@@ -1658,6 +1658,11 @@
       "ui": {
         "title": "Usage Stats",
         "most_used": "Most used"
+      },
+      "send_confirm": {
+        "title": "Send usage data?",
+        "message": "Usage sharing is turned off. This will send today's anonymous usage snapshot to Asyar once.",
+        "confirm": "Send"
       }
     },
     "raycast_import": {

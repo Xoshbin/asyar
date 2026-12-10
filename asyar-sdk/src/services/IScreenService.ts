@@ -34,4 +34,11 @@ export interface IScreenService {
    * Requires the `screen:capture` manifest permission.
    */
   captureText(): Promise<string | null>;
+
+  /**
+   * Performs on-device OCR on an existing local image file.
+   * Returns `null` when no text is recognized.
+   * Requires the `screen:capture` manifest permission.
+   */
+  recognizeImageFile(path: string): Promise<string | null>;
 }

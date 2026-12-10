@@ -114,4 +114,31 @@ describe('ExtensionSearchAggregator.searchAll', () => {
     const results = await aggregator.searchAll('test');
     expect(results.map((r) => r.title)).toEqual(['Calc Result']);
   });
+
+  it('searches org.asyar.url-opener even when enableExtensionSearch is false', async () => {
+    const aggregator = new ExtensionSearchAggregator();
+    vi.mocked(settingsService.getSettings).mockReturnValue({
+      search: { enableExtensionSearch: false },
+    } as any);
+
+    const manifests = new Map<string, any>([
+      ['org.asyar.url-opener', { id: 'org.asyar.url-opener', searchable: true }],
+      ['org.example.other', { id: 'org.example.other', searchable: true }],
+    ]);
+    aggregator.init(
+      new Map(),
+      manifests,
+      () => true,
+      () => {},
+      new Map(),
+    );
+    vi.mocked(extensionIframeManager.sendSearchRequestToExtension).mockImplementation(async (id) =>
+      id === 'org.asyar.url-opener'
+        ? [makeResult('Open in Browser', 1.0)]
+        : [makeResult('Other', 0.5)],
+    );
+
+    const results = await aggregator.searchAll('github.com');
+    expect(results.map((r) => r.title)).toEqual(['Open in Browser']);
+  });
 });

@@ -111,6 +111,10 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     description:
       "Create new notes and add text to the end of existing ones. Cannot overwrite or delete a note's existing content.",
   },
+  'notes:manage': {
+    title: 'Manage notes and sticky notes',
+    description: 'Edit, pin, delete, export notes, and open or close desktop sticky-note windows.',
+  },
   'shell:spawn': {
     title: 'Run programs',
     description: 'Spawn OS processes and read their output. Grants broad system access.',
@@ -246,6 +250,43 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     title: 'Contribute snippets',
     description:
       'Contribute shortcode expansions to the global keystroke matcher, replacing typed shortcodes in any app.',
+  },
+  'snippets:read': {
+    title: 'Read snippets',
+    description: 'Read saved text expansion snippets and expansion status.',
+  },
+  'snippets:manage': {
+    title: 'Manage snippets',
+    description: 'Create, edit, delete, paste, and toggle global text expansion snippets.',
+  },
+  'portals:read': {
+    title: 'Read portals',
+    description: 'Read saved portals and subscribe to portal list changes.',
+  },
+  'portals:manage': {
+    title: 'Manage portals',
+    description: 'Create, edit, delete, import, and open saved portals.',
+  },
+  'scripts:read': {
+    title: 'Read scripts',
+    description: 'Read watched script directories, scanned scripts, and scan issues.',
+  },
+  'scripts:manage': {
+    title: 'Manage scripts',
+    description: 'Add or remove script directories, rescan, repair permissions, and run scripts.',
+  },
+  'raycast-import:manage': {
+    title: 'Import from Raycast',
+    description:
+      'Pick, decrypt, and import snippets, portals, shortcuts, and aliases from a Raycast export.',
+  },
+  'usage:read': {
+    title: 'Read usage statistics',
+    description: 'Read local launch counts, active days, and most-used commands.',
+  },
+  'usage:send': {
+    title: 'Send usage statistics',
+    description: 'Send an anonymized usage snapshot when triggered by the user.',
   },
   'runs:track': {
     title: 'Track background runs',

@@ -23,7 +23,14 @@ export { EntitlementServiceProxy } from './EntitlementServiceProxy';
 
 export type { IStorageService } from './IStorageService';
 export { StorageServiceProxy } from './StorageServiceProxy';
-export type { INotesService, NoteSearchHit, NoteDetail } from './INotesService';
+export type {
+  INotesService,
+  NoteSearchHit,
+  NoteDetail,
+  StoredNoteRecord,
+  NoteSearchResult,
+  NoteUpdateChanges,
+} from './INotesService';
 export { NotesServiceProxy } from './NotesServiceProxy';
 
 export type { IPreferencesService, PreferenceValue } from './IPreferencesService';
@@ -75,7 +82,11 @@ export type {
   Disposer as AppPresenceDisposer,
 } from './ApplicationService';
 export { ApplicationServiceProxy } from './ApplicationService';
-export type { IWindowManagementService, WindowBounds } from './WindowManagementService';
+export type {
+  AppWindowInfo,
+  IWindowManagementService,
+  WindowBounds,
+} from './WindowManagementService';
 export { WindowManagementServiceProxy } from './WindowManagementService';
 
 export type {
@@ -157,3 +168,32 @@ export { AiServiceProxy } from './AiServiceProxy';
 
 export type { IMcpService, McpServerInfo, McpToolDescriptor } from '../contracts/IMcpService';
 export { McpServiceProxy } from './McpServiceProxy';
+
+export type {
+  IRaycastImportService,
+  RaycastSourceFormat,
+  RaycastImportSnippet,
+  RaycastImportPortal,
+  RaycastShortcutTarget,
+  RaycastImportShortcut,
+  RaycastImportAlias,
+  RaycastSkippedCounts,
+  RaycastImportBundle,
+  RaycastParseOutcome,
+  RaycastImportSelection,
+  RaycastCategorySummary,
+  RaycastImportSummary,
+} from '../contracts/raycastImport';
+export { RaycastImportServiceProxy } from './RaycastImportServiceProxy';
+
+export type {
+  ScriptMode,
+  ParsedScriptHeader,
+  ScannedScript,
+  ScriptScanIssueReason,
+  ScriptScanIssueFix,
+  ScriptScanIssue,
+  ScriptScanReport,
+  IScriptsService,
+} from '../contracts/scripts';
+export { ScriptsServiceProxy } from './ScriptsServiceProxy';

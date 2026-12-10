@@ -1658,6 +1658,11 @@
       "ui": {
         "title": "Estatísticas de uso",
         "most_used": "Mais usados"
+      },
+      "send_confirm": {
+        "title": "Enviar dados de uso?",
+        "message": "O compartilhamento de uso está desativado. Isso enviará uma única vez o resumo anônimo de uso de hoje para o Asyar.",
+        "confirm": "Enviar"
       }
     },
     "raycast_import": {

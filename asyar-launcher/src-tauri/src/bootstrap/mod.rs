@@ -52,6 +52,15 @@ pub fn init(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // 8. Keystore & SQLite DataStore initialization
     let data_store = storage::init_storage(app)?;
 
+    // 8b. One-time legacy Tier 1 -> Tier 2 user state migration (shortcuts,
+    // search items/frecency, favorites, aliases, and disabled states) before
+    // SearchState and AliasState load from SQLite.
+    if let Err(e) =
+        crate::extensions::tier2_migration::run_legacy_tier2_migration(app.handle(), &data_store)
+    {
+        log::warn!("[bootstrap] Legacy Tier 2 migration failed: {e}");
+    }
+
     // 9. Search state initialization backed by DataStore
     let search_state = search::init_search(app, data_store.clone())?;
 

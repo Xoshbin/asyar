@@ -211,10 +211,16 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         "asyar:api:clipboard:readCurrentText" => Some("clipboard:read"),
         "asyar:api:clipboard:writeToClipboard" => Some("clipboard:write"),
         "asyar:api:clipboard:pasteItem" => Some("clipboard:write"),
+        "asyar:api:clipboard:pasteMerged" => Some("clipboard:write"),
         "asyar:api:clipboard:simulatePaste" => Some("clipboard:write"),
         // Clipboard History: stored history query
         "asyar:api:clipboard:getRecentItems" => Some("clipboard-history:read"),
         "asyar:api:clipboard:searchHistory" => Some("clipboard-history:read"),
+        "asyar:api:clipboard:listInitial" => Some("clipboard-history:read"),
+        "asyar:api:clipboard:listOlder" => Some("clipboard-history:read"),
+        "asyar:api:clipboard:search" => Some("clipboard-history:read"),
+        "asyar:api:clipboard:listSourceApps" => Some("clipboard-history:read"),
+        "asyar:api:clipboard:getItem" => Some("clipboard-history:read"),
         // Clipboard History: background capture subscription
         "asyar:api:clipboard:subscribeCapture" => Some("clipboard-history:capture"),
         "asyar:api:clipboard:unsubscribeCapture" => Some("clipboard-history:capture"),
@@ -238,6 +244,8 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         "asyar:api:network:listLanDevices" => Some("network:lan"),
         "asyar:api:network:requestLanDevice" => Some("network:lan"),
         "asyar:api:network:requestLanHost" => Some("network:lan"),
+        // Web Preview
+        "asyar:api:webPreview:createFromUrl" => Some("network"),
         // Opener
         "asyar:api:opener:open" => Some("shell:open-url"),
         "asyar:api:opener:openPath" => Some("shell:open-path"),
@@ -266,6 +274,7 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         // Screen sampling (eyedropper) and OCR capture
         "asyar:api:screen:pickColor" => Some("screen:pick-color"),
         "asyar:api:screen:captureText" => Some("screen:capture"),
+        "asyar:api:screen:recognizeImageFile" => Some("screen:capture"),
         // Calculator evaluation
         "asyar:api:calculator:evaluate" => Some("calculator:evaluate"),
         // Selection
@@ -285,6 +294,9 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         "asyar:api:window:setWindowBounds" => Some("window:manage"),
         "asyar:api:window:setFullscreen" => Some("window:manage"),
         "asyar:api:window:applyPreset" => Some("window:manage"),
+        "asyar:api:window:listWindows" => Some("window:manage"),
+        "asyar:api:window:focusWindow" => Some("window:manage"),
+        "asyar:api:window:closeWindow" => Some("window:manage"),
         // Extension Preferences
         "asyar:api:preferences:getAll" => Some("preferences:read"),
         "asyar:api:preferences:set" => Some("preferences:write"),
@@ -326,9 +338,58 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         // Filesystem watcher — patterns are sidecarred in permissionArgs.
         "asyar:api:fsWatcher:create" => Some("fs:watch"),
         "asyar:api:fsWatcher:dispose" => Some("fs:watch"),
-        // Snippets — extension contributes shortcodes to the snippets service
+        // Snippets — extension contributes shortcodes or reads/manages snippets
         "asyar:api:snippets:registerShortcodes" => Some("snippets:contribute"),
         "asyar:api:snippets:unregisterShortcodes" => Some("snippets:contribute"),
+        "asyar:api:snippets:openCreateForm" => Some("snippets:contribute"),
+        "asyar:api:snippets:getAll"
+        | "asyar:api:snippets:getStatus"
+        | "asyar:api:snippets:consumeCreatePrefill"
+        | "asyar:api:snippets:subscribeChanged"
+        | "asyar:api:snippets:unsubscribeChanged" => Some("snippets:read"),
+        "asyar:api:snippets:create"
+        | "asyar:api:snippets:update"
+        | "asyar:api:snippets:remove"
+        | "asyar:api:snippets:togglePin"
+        | "asyar:api:snippets:togglePrivate"
+        | "asyar:api:snippets:clearAll"
+        | "asyar:api:snippets:paste"
+        | "asyar:api:snippets:setExpansionEnabled"
+        | "asyar:api:snippets:openAccessibilityPreferences" => Some("snippets:manage"),
+        // Portals — extension reads or manages saved portals
+        "asyar:api:portals:getAll"
+        | "asyar:api:portals:getById"
+        | "asyar:api:portals:subscribeChanged"
+        | "asyar:api:portals:unsubscribeChanged" => Some("portals:read"),
+        "asyar:api:portals:create"
+        | "asyar:api:portals:update"
+        | "asyar:api:portals:remove"
+        | "asyar:api:portals:togglePin"
+        | "asyar:api:portals:toggleHiddenInRootSearch"
+        | "asyar:api:portals:importPortals"
+        | "asyar:api:portals:importFromJsonDialog"
+        | "asyar:api:portals:open"
+        | "asyar:api:portals:execute"
+        | "asyar:api:portals:fetchFavicon"
+        | "asyar:api:portals:pickPath" => Some("portals:manage"),
+        // Raycast import — extension picks, parses, and imports Raycast export files
+        "asyar:api:raycastImport:pickExportFile"
+        | "asyar:api:raycastImport:parse"
+        | "asyar:api:raycastImport:apply" => Some("raycast-import:manage"),
+        // Scripts — extension reads or manages watched script directories
+        "asyar:api:scripts:getAll"
+        | "asyar:api:scripts:listDirectories"
+        | "asyar:api:scripts:subscribeChanged"
+        | "asyar:api:scripts:unsubscribeChanged" => Some("scripts:read"),
+        "asyar:api:scripts:pickDirectory"
+        | "asyar:api:scripts:addDirectory"
+        | "asyar:api:scripts:removeDirectory"
+        | "asyar:api:scripts:rescan"
+        | "asyar:api:scripts:makeExecutable"
+        | "asyar:api:scripts:run" => Some("scripts:manage"),
+        // Usage stats — extension reads local usage stats or triggers manual send
+        "asyar:api:usage:getStats" => Some("usage:read"),
+        "asyar:api:usage:sendNow" => Some("usage:send"),
         // Browser bridge — tabs (read = list/inspect, write = act/open/search).
         "asyar:api:browser:listTabs" => Some("browser:tabs.read"),
         "asyar:api:browser:getActiveTab" => Some("browser:tabs.read"),
@@ -370,16 +431,27 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         // OS user directory paths — gated behind files:read so unprivileged
         // extensions cannot fingerprint the user's OS username or layout.
         "asyar:api:environment:getPaths" => Some("files:read"),
-        // Notes SDK service — third-party extensions can search/read/create/
-        // append to the user's Notes (never update-in-place or delete an
-        // arbitrary note by id, so a buggy or malicious extension cannot
-        // silently corrupt or destroy the user's own notes; see
-        // NotesServiceProxy for the full rationale).
-        "asyar:api:notes:search" => Some("notes:read"),
-        "asyar:api:notes:list" => Some("notes:read"),
-        "asyar:api:notes:get" => Some("notes:read"),
-        "asyar:api:notes:create" => Some("notes:write"),
-        "asyar:api:notes:append" => Some("notes:write"),
+        // Notes SDK service — `notes:read` and `notes:write` are safe for
+        // third-party extensions (search/read/create/append only); `notes:manage`
+        // grants full CRUD, export, and desktop sticky-note control.
+        "asyar:api:notes:search"
+        | "asyar:api:notes:list"
+        | "asyar:api:notes:get"
+        | "asyar:api:notes:getAll"
+        | "asyar:api:notes:searchFull"
+        | "asyar:api:notes:backlinks"
+        | "asyar:api:notes:subscribeChanged"
+        | "asyar:api:notes:unsubscribeChanged" => Some("notes:read"),
+        "asyar:api:notes:create" | "asyar:api:notes:append" => Some("notes:write"),
+        "asyar:api:notes:upsert"
+        | "asyar:api:notes:update"
+        | "asyar:api:notes:remove"
+        | "asyar:api:notes:togglePin"
+        | "asyar:api:notes:exportMarkdown"
+        | "asyar:api:notes:stickyOpen"
+        | "asyar:api:notes:stickyClose"
+        | "asyar:api:notes:stickyNew"
+        | "asyar:api:notes:stickyIsStuck" => Some("notes:manage"),
         // Agent runs — extension-owned Tier 2 run tracking. Previously ungated
         // (fail-open hole): any extension could start/write/cancel runs without
         // declaring anything. Mirrors the JS PERMISSION_MAP's runs:track.
@@ -399,7 +471,7 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
             Some("mcp")
         }
         // AI Model Prompting — Tier 2 extensions prompting configured AI providers / spending tokens.
-        "asyar:api:ai:streamChat" | "asyar:api:ai:complete" => Some("ai"),
+        "asyar:api:ai:streamChat" | "asyar:api:ai:complete" | "asyar:api:ai:openChat" => Some("ai"),
         // browser:listAvailableBrowsers / isCompanionInstalled are intentionally
         // permission-free (discovery, low blast radius).
         // search:rank is intentionally permission-free: the caller supplies its
@@ -465,6 +537,7 @@ fn is_public_call(call_type: &str) -> bool {
             | "asyar:api:actions:unregisterAction"
             | "asyar:api:actions:setContext"
             | "asyar:api:actions:executeAction"
+            | "asyar:api:actions:openPrompt"
             | "asyar:api:extensions:navigateToView"
             | "asyar:api:extensions:goBack"
             | "asyar:api:extensions:forwardKeyToActiveView"
@@ -472,6 +545,7 @@ fn is_public_call(call_type: &str) -> bool {
             | "asyar:api:extensions:setActiveViewSubtitle"
             | "asyar:api:searchBar:set"
             | "asyar:api:searchBar:clear"
+            | "asyar:api:searchBar:setQuery"
             | "asyar:api:statusBar:registerItem"
             | "asyar:api:statusBar:unregisterItem"
             | "asyar:api:statusBar:updateItem"
@@ -525,6 +599,11 @@ fn is_public_call(call_type: &str) -> bool {
             | "asyar:api:onboarding:complete"
         // Read-only host environment and locale metadata.
             | "asyar:api:environment:getEnvironment"
+        // Web Preview: offline HTML preview is permission-free (Rust enforces
+        // `network` when `allowRemoteResources: true`), and revoke is scoped
+        // to tokens owned by the calling extension.
+            | "asyar:api:webPreview:createFromHtml"
+            | "asyar:api:webPreview:revoke"
     )
 }
 
@@ -787,6 +866,22 @@ mod tests {
     }
 
     #[test]
+    fn web_preview_permissions_gate_url_and_allow_offline_html() {
+        assert_eq!(
+            get_required_permission("asyar:api:webPreview:createFromUrl"),
+            Some("network")
+        );
+        assert_eq!(
+            gate_decision("asyar:api:webPreview:createFromHtml"),
+            GateDecision::AllowPublic
+        );
+        assert_eq!(
+            gate_decision("asyar:api:webPreview:revoke"),
+            GateDecision::AllowPublic
+        );
+    }
+
+    #[test]
     fn test_get_required_permission_opener() {
         assert_eq!(
             get_required_permission("asyar:api:opener:open"),
@@ -877,6 +972,62 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:notes:append"),
             Some("notes:write")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:getAll"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:searchFull"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:backlinks"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:subscribeChanged"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:unsubscribeChanged"),
+            Some("notes:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:upsert"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:update"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:remove"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:togglePin"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:exportMarkdown"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:stickyOpen"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:stickyClose"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:stickyNew"),
+            Some("notes:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:notes:stickyIsStuck"),
+            Some("notes:manage")
         );
     }
 
@@ -1248,6 +1399,39 @@ mod tests {
             get_required_permission("asyar:api:clipboard:searchHistory"),
             Some("clipboard-history:read")
         );
+        assert_eq!(
+            get_required_permission("asyar:api:clipboard:listInitial"),
+            Some("clipboard-history:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:clipboard:listOlder"),
+            Some("clipboard-history:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:clipboard:search"),
+            Some("clipboard-history:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:clipboard:listSourceApps"),
+            Some("clipboard-history:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:clipboard:getItem"),
+            Some("clipboard-history:read")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:clipboard:pasteMerged"),
+            Some("clipboard:write")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:screen:recognizeImageFile"),
+            Some("screen:capture")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:openCreateForm"),
+            Some("snippets:contribute")
+        );
+        assert_eq!(get_required_permission("asyar:api:ai:openChat"), Some("ai"));
 
         // Background capture subscription requires clipboard-history:capture
         assert_eq!(
@@ -1374,6 +1558,18 @@ mod tests {
         );
         assert_eq!(
             get_required_permission("asyar:api:window:setFullscreen"),
+            Some("window:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:window:listWindows"),
+            Some("window:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:window:focusWindow"),
+            Some("window:manage")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:window:closeWindow"),
             Some("window:manage")
         );
     }
@@ -1707,6 +1903,190 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:snippets:unregisterShortcodes"),
             Some("snippets:contribute"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:getAll"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:getStatus"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:consumeCreatePrefill"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:subscribeChanged"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:unsubscribeChanged"),
+            Some("snippets:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:create"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:update"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:remove"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:togglePin"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:togglePrivate"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:clearAll"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:paste"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:setExpansionEnabled"),
+            Some("snippets:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:snippets:openAccessibilityPreferences"),
+            Some("snippets:manage"),
+        );
+    }
+
+    #[test]
+    fn scripts_permissions_map_correctly() {
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:getAll"),
+            Some("scripts:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:listDirectories"),
+            Some("scripts:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:subscribeChanged"),
+            Some("scripts:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:unsubscribeChanged"),
+            Some("scripts:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:pickDirectory"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:addDirectory"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:removeDirectory"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:rescan"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:makeExecutable"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:run"),
+            Some("scripts:manage"),
+        );
+    }
+
+    #[test]
+    fn portals_permissions_map_correctly() {
+        assert_eq!(
+            get_required_permission("asyar:api:portals:getAll"),
+            Some("portals:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:getById"),
+            Some("portals:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:subscribeChanged"),
+            Some("portals:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:unsubscribeChanged"),
+            Some("portals:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:create"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:update"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:remove"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:togglePin"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:toggleHiddenInRootSearch"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:importPortals"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:importFromJsonDialog"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:open"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:execute"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:fetchFavicon"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:portals:pickPath"),
+            Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:raycastImport:pickExportFile"),
+            Some("raycast-import:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:raycastImport:parse"),
+            Some("raycast-import:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:raycastImport:apply"),
+            Some("raycast-import:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:usage:getStats"),
+            Some("usage:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:usage:sendNow"),
+            Some("usage:send"),
         );
     }
 

@@ -77,7 +77,9 @@ describe('SettingsHandler.loadExtensions', () => {
     const handler = new SettingsHandler();
     await handler.loadExtensions();
 
-    expect(handler.extensions.filter((e) => e.id !== 'browsers')).toHaveLength(1);
+    expect(
+      handler.extensions.filter((e) => e.id !== 'browsers' && e.id !== 'scripts'),
+    ).toHaveLength(1);
     expect(handler.extensions[0].commands).toEqual([
       { id: 'cmd1', name: 'Start Timer', description: 'Starts the timer', trigger: 'pomo start' },
     ]);
@@ -103,20 +105,27 @@ describe('SettingsHandler.loadExtensions', () => {
     const handler = new SettingsHandler();
     await handler.loadExtensions();
 
-    const real = handler.extensions.filter((e) => e.id !== 'browsers');
+    const real = handler.extensions.filter((e) => e.id !== 'browsers' && e.id !== 'scripts');
     expect(real).toHaveLength(2);
     expect(real.map((e) => e.title).sort()).toEqual(['Calculator', 'GitHub']);
   });
 
-  it('adds the manifest-less Browsers built-in so it can be configured', async () => {
+  it('adds the manifest-less Browsers and Scripts built-ins so they can be configured', async () => {
     mockGetAll.mockResolvedValue([]);
 
     const handler = new SettingsHandler();
     await handler.loadExtensions();
 
-    expect(handler.extensions).toHaveLength(1);
-    expect(handler.extensions[0]).toMatchObject({
+    expect(handler.extensions).toHaveLength(2);
+    expect(handler.extensions.find((e) => e.id === 'browsers')).toMatchObject({
       id: 'browsers',
+      isBuiltIn: true,
+      disableable: false,
+      enabled: true,
+      commands: [],
+    });
+    expect(handler.extensions.find((e) => e.id === 'scripts')).toMatchObject({
+      id: 'scripts',
       isBuiltIn: true,
       disableable: false,
       enabled: true,

@@ -19,11 +19,11 @@ const mockPortals = [
   },
 ];
 
-vi.mock('../../../built-in-features/portals/portalLifecycle', () => ({
+vi.mock('../../portals/portalLifecycle', () => ({
   deletePortal: vi.fn(),
 }));
 
-vi.mock('../../../built-in-features/portals/portalStore.svelte', () => {
+vi.mock('../../portals/portalStore.svelte', () => {
   type ChangeCb = (e: { type: 'upsert' | 'delete'; itemId: string }) => void;
   const subscribers = new Set<ChangeCb>();
   return {
@@ -112,7 +112,7 @@ describe('PortalsSyncProvider', () => {
 
   describe('applyImport', () => {
     it('replace — removes all existing and adds incoming', async () => {
-      const { portalStore } = await import('../../../built-in-features/portals/portalStore.svelte');
+      const { portalStore } = await import('../../portals/portalStore.svelte');
       const incoming: SyncProviderData = {
         providerId: 'portals',
         version: 1,
@@ -137,7 +137,7 @@ describe('PortalsSyncProvider', () => {
     });
 
     it('merge — adds new, updates newer, skips older', async () => {
-      const { portalStore } = await import('../../../built-in-features/portals/portalStore.svelte');
+      const { portalStore } = await import('../../portals/portalStore.svelte');
       const incoming: SyncProviderData = {
         providerId: 'portals',
         version: 1,
@@ -175,7 +175,7 @@ describe('PortalsSyncProvider', () => {
     });
 
     it('skip — does nothing', async () => {
-      const { portalStore } = await import('../../../built-in-features/portals/portalStore.svelte');
+      const { portalStore } = await import('../../portals/portalStore.svelte');
       const incoming: SyncProviderData = {
         providerId: 'portals',
         version: 1,
@@ -214,7 +214,7 @@ describe('PortalsSyncProvider', () => {
 
   describe('applyItemUpsert routes to portalStore.add', () => {
     it('adds the portal content', async () => {
-      const { portalStore } = await import('../../../built-in-features/portals/portalStore.svelte');
+      const { portalStore } = await import('../../portals/portalStore.svelte');
       const content = {
         id: 'pX',
         name: 'X',
@@ -231,7 +231,7 @@ describe('PortalsSyncProvider', () => {
     it('runs the full portal teardown (store + shortcut + index), not just store removal', async () => {
       // Regression for issue #433: a portal deleted on another device must
       // also drop its global hotkey and search-index entry on this device.
-      const { deletePortal } = await import('../../../built-in-features/portals/portalLifecycle');
+      const { deletePortal } = await import('../../portals/portalLifecycle');
       await provider.applyItemDelete('p1');
       expect(deletePortal).toHaveBeenCalledWith('p1');
     });
@@ -241,7 +241,7 @@ describe('PortalsSyncProvider', () => {
     it('relays upsert and delete events with categoryId', async () => {
       const events: Array<{ type: string; itemId: string; categoryId: string }> = [];
       const unsub = provider.subscribeToChanges((ev) => events.push(ev));
-      const { portalStore } = await import('../../../built-in-features/portals/portalStore.svelte');
+      const { portalStore } = await import('../../portals/portalStore.svelte');
       const emit = (
         portalStore as unknown as {
           __emit: (e: { type: 'upsert' | 'delete'; itemId: string }) => void;

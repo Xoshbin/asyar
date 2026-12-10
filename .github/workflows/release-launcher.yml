@@ -78,6 +78,24 @@ jobs:
           bun install
           bun run build:js
 
+      - name: Checkout default extensions
+        uses: actions/checkout@v6
+        continue-on-error: true
+        with:
+          repository: Xoshbin/asyar-extensions
+          path: asyar-extensions-repo
+
+      - name: Stage default extensions
+        working-directory: .
+        env:
+          ASYAR_EXTENSIONS_DIR: ${{ github.workspace }}/asyar-extensions-repo
+        run: |
+          if [ -d "$ASYAR_EXTENSIONS_DIR" ]; then
+            pnpm --filter asyar-sdk run build:all
+            pnpm --dir "$ASYAR_EXTENSIONS_DIR" install --frozen-lockfile
+            node scripts/stage-default-extensions.mjs --build --require
+          fi
+
       - name: Import Apple certificate
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -176,6 +194,24 @@ jobs:
         run: |
           bun install
           bun run build:js
+
+      - name: Checkout default extensions
+        uses: actions/checkout@v6
+        continue-on-error: true
+        with:
+          repository: Xoshbin/asyar-extensions
+          path: asyar-extensions-repo
+
+      - name: Stage default extensions
+        working-directory: .
+        env:
+          ASYAR_EXTENSIONS_DIR: ${{ github.workspace }}/asyar-extensions-repo
+        run: |
+          if [ -d "$ASYAR_EXTENSIONS_DIR" ]; then
+            pnpm --filter asyar-sdk run build:all
+            pnpm --dir "$ASYAR_EXTENSIONS_DIR" install --frozen-lockfile
+            node scripts/stage-default-extensions.mjs --build --require
+          fi
 
       - name: Build Windows ${{ matrix.arch }}
         env:
@@ -284,6 +320,24 @@ jobs:
         run: |
           bun install
           bun run build:js
+
+      - name: Checkout default extensions
+        uses: actions/checkout@v6
+        continue-on-error: true
+        with:
+          repository: Xoshbin/asyar-extensions
+          path: asyar-extensions-repo
+
+      - name: Stage default extensions
+        working-directory: .
+        env:
+          ASYAR_EXTENSIONS_DIR: ${{ github.workspace }}/asyar-extensions-repo
+        run: |
+          if [ -d "$ASYAR_EXTENSIONS_DIR" ]; then
+            pnpm --filter asyar-sdk run build:all
+            pnpm --dir "$ASYAR_EXTENSIONS_DIR" install --frozen-lockfile
+            node scripts/stage-default-extensions.mjs --build --require
+          fi
 
       # linuxdeploy walks every ELF in AppDir/usr/bin/ and aborts when ldd
       # exits non-zero. The bundled `bun` sidecar trips this — bun is

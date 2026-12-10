@@ -21,10 +21,12 @@ import * as commands from '../lib/ipc/commands';
 import { runWhenIdle } from '../lib/idle';
 import { shortcutService } from '../built-in-features/shortcuts/shortcutService';
 import { shortcutStore } from '../built-in-features/shortcuts/shortcutStore.svelte';
-import { snippetStore } from '../built-in-features/snippets/snippetStore.svelte';
-import { snippetService } from '../built-in-features/snippets/snippetService';
-import { portalStore } from '../built-in-features/portals/portalStore.svelte';
-import { noteStore } from '../built-in-features/notes/noteStore.svelte';
+import { snippetStore } from './snippets/snippetStore.svelte';
+import { snippetService } from './snippets/snippetService';
+import { portalStore } from './portals/portalStore.svelte';
+import { initPortalsHost, syncAllPortalsToIndex } from './portals/portalLifecycle';
+import { initScriptsHost } from './scripts/scriptsLifecycle';
+import { initNoteCountProbe, refreshNoteCountProbe } from './walkthrough/probeSources';
 import { clipboardHistoryStore } from './clipboard/stores/clipboardHistoryStore.svelte';
 import { profileService } from './profile/profileService';
 import { extensionUpdateService } from './extension/extensionUpdateService.svelte';
@@ -178,7 +180,17 @@ export const appInitializer = {
       await shortcutStore.init();
       await snippetStore.init();
       await portalStore.init();
-      await noteStore.init();
+      try {
+        await initPortalsHost();
+      } catch (err: unknown) {
+        logService.warn(`Portals host initialization failed: ${err}`);
+      }
+      try {
+        await initScriptsHost();
+      } catch (err: unknown) {
+        logService.warn(`Scripts host initialization failed: ${err}`);
+      }
+      await initNoteCountProbe();
 
       // After a cloud restore from the settings window, reload stores so the main window
       // picks up the newly written data without requiring a full restart.
@@ -186,7 +198,10 @@ export const appInitializer = {
         await shortcutStore.reload();
         await snippetStore.reload();
         await portalStore.reload();
-        await noteStore.reload();
+        await syncAllPortalsToIndex().catch((err: unknown) => {
+          logService.warn(`Failed to sync portals after restore: ${err}`);
+        });
+        await refreshNoteCountProbe();
         await clipboardHistoryStore.loadInitial();
         logService.info('Stores reloaded after cloud restore.');
       }).catch((err: any) => {
@@ -406,19 +421,31 @@ export const appInitializer = {
       // of its own) that deep-link into a Tier 1 view — e.g. Backup tab's
       // "Import from Raycast" button. `commandId` is the full
       // `cmd_<extensionId>_<commandId>` object id.
-      appListen<{ commandId: string; args?: Record<string, unknown> }>(
-        'asyar:run-command',
-        async ({ payload }) => {
-          await commands.showWindow();
-          try {
-            await commandService.executeCommand(payload.commandId, payload.args);
-          } catch (e) {
-            logService.error(
-              `[AppInitializer] asyar:run-command failed for ${payload.commandId}: ${e}`,
-            );
+      appListen<{
+        commandId: string;
+        args?: Record<string, unknown>;
+        fallbackCommandId?: string;
+        fallbackArgs?: Record<string, unknown>;
+      }>('asyar:run-command', async ({ payload }) => {
+        await commands.showWindow();
+        try {
+          await commandService.executeCommand(payload.commandId, payload.args);
+        } catch (e) {
+          if (payload.fallbackCommandId) {
+            try {
+              await commandService.executeCommand(payload.fallbackCommandId, payload.fallbackArgs);
+              return;
+            } catch (fallbackErr) {
+              logService.error(
+                `[AppInitializer] asyar:run-command fallback failed for ${payload.fallbackCommandId}: ${fallbackErr}`,
+              );
+            }
           }
-        },
-      );
+          logService.error(
+            `[AppInitializer] asyar:run-command failed for ${payload.commandId}: ${e}`,
+          );
+        }
+      });
 
       // Per-extension onboarding completion: when the extension calls
       // `context.proxies.onboarding.complete()`, Rust marks it onboarded

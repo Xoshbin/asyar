@@ -235,10 +235,17 @@ pub(crate) fn replace_dynamic_commands_builtin_impl(
 /// Accepts only ids resolved from the trusted built-in extension registry.
 /// All other steps (validation, registry replace, search sync, persistence GC)
 /// are identical to `replace_dynamic_commands`.
+/// Host-owned dynamic command namespaces whose UI moved to Tier 2 extensions
+/// while their store, lifecycle, and `cmd_<ns>_dyn_*` commands remain in the host.
+const HOST_DYNAMIC_NAMESPACES: &[&str] = &["portals", "scripts"];
+
 fn ensure_builtin_dynamic_registration(
     registry_state: &ExtensionRegistryState,
     extension_id: &str,
 ) -> Result<(), AppError> {
+    if HOST_DYNAMIC_NAMESPACES.contains(&extension_id) {
+        return Ok(());
+    }
     let guard = registry_state
         .extensions
         .lock()
@@ -544,6 +551,12 @@ mod tests {
     fn builtin_gate_accepts_any_trusted_builtin() {
         let registry = extension_registry_with("future-built-in", true);
         assert!(ensure_builtin_dynamic_registration(&registry, "future-built-in").is_ok());
+    }
+
+    #[test]
+    fn builtin_gate_accepts_host_managed_portals_namespace() {
+        let registry = ExtensionRegistryState::default();
+        assert!(ensure_builtin_dynamic_registration(&registry, "portals").is_ok());
     }
 
     #[test]

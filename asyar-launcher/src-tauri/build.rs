@@ -79,6 +79,13 @@ fn main() {
     copy_capability_spec(&cap_spec_source_dir, &cap_spec_staging_dir);
     println!("Staged capabilitySpec resource");
 
+    // Ensure resources/default-extensions exists so tauri_build does not fail
+    // when default .asyar packages have not been staged yet.
+    let default_ext_staging_dir = base_dir.join("resources/default-extensions");
+    println!("cargo:rerun-if-changed=resources/default-extensions");
+    std::fs::create_dir_all(&default_ext_staging_dir)
+        .expect("Failed to create default-extensions resource staging directory");
+
     // Inject the SDK version from asyar-sdk/package.json so the Rust-side
     // compatibility check cannot drift from the real SDK version. A stale
     // hardcoded constant silently rejected every third-party extension whose

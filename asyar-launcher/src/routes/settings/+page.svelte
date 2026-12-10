@@ -24,9 +24,8 @@
   import { initProviders } from '../../services/ai/initProviders';
   import { cloudSyncService } from '../../services/sync/cloudSyncService.svelte';
   import { shortcutStore } from '../../built-in-features/shortcuts/shortcutStore.svelte';
-  import { snippetStore } from '../../built-in-features/snippets/snippetStore.svelte';
-  import { noteStore } from '../../built-in-features/notes/noteStore.svelte';
-  import { portalStore } from '../../built-in-features/portals/portalStore.svelte';
+  import { snippetStore } from '../../services/snippets/snippetStore.svelte';
+  import { portalStore } from '../../services/portals/portalStore.svelte';
   import { initValidKeys } from '../../built-in-features/shortcuts/shortcutFormatter';
   import { listen } from '@tauri-apps/api/event';
   import { platform } from '@tauri-apps/plugin-os';
@@ -162,12 +161,7 @@
     handler.init();
     preloadApplications(handler.settings.search?.additionalScanPaths ?? []);
     await authService.init();
-    await Promise.all([
-      shortcutStore.init(),
-      snippetStore.init(),
-      noteStore.init(),
-      portalStore.init(),
-    ]);
+    await Promise.all([shortcutStore.init(), snippetStore.init(), portalStore.init()]);
     await initValidKeys();
     registerProfileProviders();
     cloudSyncService.checkStatus().catch(() => {});

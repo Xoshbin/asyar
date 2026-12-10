@@ -211,9 +211,9 @@ describe('kindLabel / sourceLabel resolution', () => {
   });
 
   it('shows "Asyar" as the source of a built-in feature instead of repeating its name', () => {
-    const getManifest = (_id: string) => ({ name: 'Clipboard History' });
+    const getManifest = (_id: string) => ({ name: 'Shortcuts' });
     const { kindLabel, sourceLabel } = resolveItemMeta(
-      makeResult({ type: 'command', extensionId: 'clipboard-history' }),
+      makeResult({ type: 'command', extensionId: 'shortcuts' }),
       getManifest,
     );
     expect(kindLabel).toBe('Command');

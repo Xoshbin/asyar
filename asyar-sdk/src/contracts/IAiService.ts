@@ -25,6 +25,12 @@ export interface IAiService {
   ): Promise<string>;
 
   /**
+   * Opens the launcher's AI Chat with `prompt` pre-filled in the search bar
+   * and the AI hint pinned. Requires the `ai` permission.
+   */
+  openChat(prompt: string): Promise<void>;
+
+  /**
    * Registers a web search engine handler for this extension worker.
    * Can only be called from a worker context (`role: 'worker'`).
    * The `engine.id` must match a `webSearchEngines[].id` declared in `manifest.json`.

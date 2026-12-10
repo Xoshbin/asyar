@@ -50,6 +50,11 @@ describe('NAMESPACES', () => {
       'calculator',
       'ai',
       'mcp',
+      'webPreview',
+      'portals',
+      'raycastImport',
+      'scripts',
+      'usage',
     ]);
   });
 

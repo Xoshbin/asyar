@@ -2,6 +2,7 @@ import {
   searchBuiltinProviders,
   executeBuiltinSearchResult,
   getBuiltinRowActions,
+  type BuiltinRowAction,
 } from './builtinSearchProviders';
 import { isAppInitialized } from '../appInitState';
 import extensionManager from '../extension/extensionManager.svelte';
@@ -25,6 +26,12 @@ import type { ManifestFileSearchProvider } from 'asyar-sdk/contracts';
 
 export { invalidateTopItemsCache };
 export const MIN_FILE_QUERY_CHARS = 3;
+
+/**
+ * First-party Tier 2 extensions that migrated from Tier 1 ambient search
+ * interceptors and are permitted to use `priority: 'top'`.
+ */
+const TOP_PRIORITY_EXTENSION_IDS = new Set<string>(['org.asyar.url-opener']);
 
 /**
  * Fire a predictive warm dispatch when the user highlights a Tier 2
@@ -86,6 +93,8 @@ class SearchOrchestratorClass {
       { extensionId: string; actionId: string; actionPayload: unknown }
     >();
     const directActions = new Map<string, () => void | Promise<void>>();
+    const primaryActionLabels = new Map<string, string>();
+    const extensionRowActions = new Map<string, BuiltinRowAction[]>();
     extensionManager.cancelPendingSearchRequests?.();
     if (!options?.silent) searchStores.isLoading = true;
     logService.debug(`Starting combined search for query: "${query}"`);
@@ -147,6 +156,26 @@ class SearchOrchestratorClass {
           if (typeof extRes.action === 'function') {
             directActions.set(objectId, extRes.action);
           }
+          const ownerKey = `${extRes.extensionId ?? ''}:${objectId}`;
+          if (extRes.primaryActionLabel) {
+            primaryActionLabels.set(ownerKey, extRes.primaryActionLabel);
+          }
+          if (extRes.actions?.length && extRes.extensionId) {
+            const ownerId = extRes.extensionId;
+            extensionRowActions.set(
+              ownerKey,
+              extRes.actions.map((a) => ({
+                id: `ext:${ownerId}:${a.id}`,
+                label: a.label,
+                description: a.description,
+                icon: a.icon,
+                shortcut: a.shortcut,
+                execute: async () => {
+                  actionService.executeExtensionAction(ownerId, a.actionId, a.actionPayload);
+                },
+              })),
+            );
+          }
           return {
             objectId,
             name: extRes.title,
@@ -158,7 +187,9 @@ class SearchOrchestratorClass {
             category: 'extension',
             style: extRes.style,
             priority:
-              extRes.extensionId && isBuiltInFeature(extRes.extensionId)
+              extRes.extensionId &&
+              (isBuiltInFeature(extRes.extensionId) ||
+                TOP_PRIORITY_EXTENSION_IDS.has(extRes.extensionId))
                 ? extRes.priority
                 : undefined,
           };
@@ -213,6 +244,15 @@ class SearchOrchestratorClass {
         const action = directActions.get(r.objectId);
         if (action) {
           (r as any).action = action;
+        }
+        const ownerKey = `${r.extensionId ?? ''}:${r.objectId}`;
+        const extLabel = primaryActionLabels.get(ownerKey);
+        if (extLabel) {
+          r.primaryActionLabel = extLabel;
+        }
+        const extActions = extensionRowActions.get(ownerKey);
+        if (extActions?.length) {
+          r.rowActions = extActions;
         }
       }
 

@@ -34,6 +34,7 @@ export interface SearchBarAccessoryManifestDeclaration {
 export interface SearchBarAccessorySetOptions {
   options?: SearchBarAccessoryDropdownOption[];
   value?: string;
+  buttonTitle?: string;
 }
 
 /**

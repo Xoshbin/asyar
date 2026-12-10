@@ -3427,18 +3427,6 @@ mod service_tests {
                 priority: None,
             },
             models::ExternalSearchResult {
-                object_id: "cmd_screen-ocr_capture".to_string(),
-                name: "Screen OCR".to_string(),
-                description: Some("OCR text".to_string()),
-                result_type: "command".to_string(),
-                score: 1.0,
-                icon: Some("icon:crop".to_string()),
-                extension_id: Some("screen-ocr".to_string()),
-                category: Some("extension".to_string()),
-                style: None,
-                priority: None,
-            },
-            models::ExternalSearchResult {
                 object_id: "cmd_scripts_library".to_string(),
                 name: "Scripts Library".to_string(),
                 description: Some("Run scripts".to_string()),
@@ -3463,18 +3451,6 @@ mod service_tests {
                 priority: None,
             },
             models::ExternalSearchResult {
-                object_id: "cmd_usage-stats_view".to_string(),
-                name: "Usage Stats".to_string(),
-                description: Some("View stats".to_string()),
-                result_type: "command".to_string(),
-                score: 1.0,
-                icon: Some("icon:chart".to_string()),
-                extension_id: Some("usage-stats".to_string()),
-                category: Some("extension".to_string()),
-                style: None,
-                priority: None,
-            },
-            models::ExternalSearchResult {
                 object_id: "cmd_window-management_presets".to_string(),
                 name: "Window Presets".to_string(),
                 description: Some("Manage windows".to_string()),
@@ -3482,18 +3458,6 @@ mod service_tests {
                 score: 1.0,
                 icon: Some("icon:layout".to_string()),
                 extension_id: Some("window-management".to_string()),
-                category: Some("extension".to_string()),
-                style: None,
-                priority: None,
-            },
-            models::ExternalSearchResult {
-                object_id: "cmd_raycast-import_import".to_string(),
-                name: "Import Raycast".to_string(),
-                description: Some("Import extensions".to_string()),
-                result_type: "command".to_string(),
-                score: 1.0,
-                icon: Some("icon:download".to_string()),
-                extension_id: Some("raycast-import".to_string()),
                 category: Some("extension".to_string()),
                 style: None,
                 priority: None,
@@ -3509,12 +3473,9 @@ mod service_tests {
             "calculator".to_string(),
             "mcp".to_string(),
             "portals".to_string(),
-            "screen-ocr".to_string(),
             "scripts".to_string(),
             "shortcuts".to_string(),
-            "usage-stats".to_string(),
             "window-management".to_string(),
-            "raycast-import".to_string(),
         ];
 
         let results = state
@@ -3531,12 +3492,9 @@ mod service_tests {
             "calculator",
             "mcp",
             "portals",
-            "screen-ocr",
             "scripts",
             "shortcuts",
-            "usage-stats",
             "window-management",
-            "raycast-import",
         ] {
             assert!(results
                 .iter()

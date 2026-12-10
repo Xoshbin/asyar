@@ -229,12 +229,9 @@ describe('DeeplinkService.handleExtensionDeeplink', () => {
       { id: 'calculator', command: 'calculate' },
       { id: 'mcp', command: 'servers' },
       { id: 'portals', command: 'manage' },
-      { id: 'screen-ocr', command: 'capture' },
       { id: 'scripts', command: 'library' },
       { id: 'shortcuts', command: 'manage' },
-      { id: 'usage-stats', command: 'view' },
       { id: 'window-management', command: 'presets' },
-      { id: 'raycast-import', command: 'import' },
     ];
 
     for (const { id, command } of cases) {
@@ -407,6 +404,41 @@ describe('DeeplinkService.handleExtensionDeeplink', () => {
         slug: 'pomodoro-timer',
         deeplinkTrigger: true,
       }),
+    );
+  });
+
+  it.each([
+    ['clipboard-history', 'org.asyar.clipboard-history', 'show-clipboard'],
+    ['notes', 'org.asyar.notes', 'open-notes'],
+    ['window-management', 'org.asyar.window-layouts', 'left-half'],
+    ['snippets', 'org.asyar.snippets', 'open-snippets'],
+    ['portals', 'org.asyar.portals', 'open-portals'],
+    ['raycast-import', 'org.asyar.raycast-import', 'import-raycast'],
+    ['scripts', 'org.asyar.scripts', 'script-library'],
+  ])('remaps legacy Tier 1 extensionId "%s" to "%s"', async (legacyId, tier2Id, commandId) => {
+    const manifest = makeManifest({
+      id: tier2Id,
+      commandId,
+      mode: 'view',
+      component: 'DefaultView',
+    });
+    vi.mocked(deps.getManifestById).mockImplementation((id) =>
+      id === tier2Id ? manifest : undefined,
+    );
+    vi.mocked(deps.isExtensionEnabled).mockReturnValue(true);
+    vi.mocked(deps.hasCommand).mockReturnValue(true);
+
+    await service.handleExtensionDeeplink({
+      extensionId: legacyId,
+      commandId,
+      args: {},
+    });
+
+    expect(deps.getManifestById).toHaveBeenCalledWith(tier2Id);
+    expect(deps.navigateToView).toHaveBeenCalledWith(`${tier2Id}/DefaultView`);
+    expect(deps.executeCommand).toHaveBeenCalledWith(
+      `cmd_${tier2Id}_${commandId}`,
+      expect.objectContaining({ deeplinkTrigger: true }),
     );
   });
 });
