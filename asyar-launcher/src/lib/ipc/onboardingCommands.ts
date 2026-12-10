@@ -6,17 +6,17 @@ import { invokeSafe } from './invokeSafe';
 
 export type OnboardingStepKind =
   | 'welcome'
-  | 'summonSearch'
-  | 'clipboard'
-  | 'portals'
   | 'aiSetup'
-  | 'hiddenCommands'
-  | 'emoji'
+  | 'features'
+  | 'clipboard'
   | 'snippets'
-  | 'featuredExtensions'
-  | 'pickTheme'
-  | 'cheatSheet'
-  | 'privacyConsent';
+  | 'emoji'
+  | 'ai'
+  | 'files'
+  | 'window'
+  | 'personalize'
+  | 'permissions'
+  | 'cheatSheet';
 
 export interface OnboardingState {
   current: OnboardingStepKind;
