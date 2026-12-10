@@ -670,10 +670,6 @@ pub fn get_builtin_records() -> Vec<ExtensionRecord> {
                     include_str!("../../../src/built-in-features/system-settings/manifest.json"),
                 ),
                 (
-                    "url-opener",
-                    include_str!("../../../src/built-in-features/url-opener/manifest.json"),
-                ),
-                (
                     "usage-stats",
                     include_str!("../../../src/built-in-features/usage-stats/manifest.json"),
                 ),
@@ -2630,7 +2626,7 @@ mod manifest_schema_tests {
     #[test]
     fn test_get_builtin_records_statically_compiled() {
         let records = get_builtin_records();
-        assert_eq!(records.len(), 17, "expected 17 built-in feature records");
+        assert_eq!(records.len(), 16, "expected 16 built-in feature records");
         for record in &records {
             assert!(
                 record.is_built_in,

@@ -26,6 +26,7 @@ const LEGACY_EXTENSION_ID_MAP: Readonly<Record<string, string>> = {
   portals: 'org.asyar.portals',
   'raycast-import': 'org.asyar.raycast-import',
   scripts: 'org.asyar.scripts',
+  'url-opener': 'org.asyar.url-opener',
 };
 
 export class DeeplinkService {
