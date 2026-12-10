@@ -92,6 +92,7 @@ expands the placement guidance.
 | `OnboardingService`        | `IOnboardingService`        | both                         | None (implicit)                                                        | Signal first-run onboarding completion and trigger automatic re-dispatch of pending commands                                           |
 | `AiService`                | `IAiService`                | both                         | `ai` (SPIs: `ai:web-search`, `ai:provider`)                            | Prompt the host's configured AI model, contribute web search engines, or contribute custom AI inference providers                      |
 | `McpService`               | `IMcpService`               | both                         | `mcp`                                                                  | Discover configured MCP servers and invoke external tools                                                                              |
+| `UsageService`             | `IUsageService`             | both                         | `usage:read`, `usage:send`                                             | Read local usage stats (total launches, active days, top commands) and trigger explicit usage sends                                    |
 | `EnvironmentService`       | `IEnvironmentService`       | both                         | None                                                                   | Host OS runtime, platform, theme, and locale metadata                                                                                  |
 
 **Utilities & Metadata (direct import, no `getService()`):**
@@ -126,6 +127,7 @@ expands the placement guidance.
 - **[SnippetsService](./snippets-service.md)**
 - **[PortalsService](./portals-service.md)**
 - **[RaycastImportService](./raycast-import-service.md)**
+- **[UsageService](./usage-service.md)**
 - **[OAuthService](./oauth-service.md)**
 - **[ShellService](./shell-service.md)**
 - **[InteropService](./interop-service.md)**

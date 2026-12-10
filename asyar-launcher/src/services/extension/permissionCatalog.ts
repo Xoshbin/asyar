@@ -280,6 +280,14 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     description:
       'Pick, decrypt, and import snippets, portals, shortcuts, and aliases from a Raycast export.',
   },
+  'usage:read': {
+    title: 'Read usage statistics',
+    description: 'Read local launch counts, active days, and most-used commands.',
+  },
+  'usage:send': {
+    title: 'Send usage statistics',
+    description: 'Send an anonymized usage snapshot when triggered by the user.',
+  },
   'runs:track': {
     title: 'Track background runs',
     description: "Start and manage long-running work shown in the launcher's runs UI.",

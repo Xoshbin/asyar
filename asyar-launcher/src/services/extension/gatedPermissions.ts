@@ -75,5 +75,7 @@ export const GATED_PERMISSIONS = [
   "timers:list",
   "timers:schedule",
   "tools:register",
+  "usage:read",
+  "usage:send",
   "window:manage"
 ] as const;

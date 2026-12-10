@@ -54,6 +54,7 @@ describe('NAMESPACES', () => {
       'portals',
       'raycastImport',
       'scripts',
+      'usage',
     ]);
   });
 

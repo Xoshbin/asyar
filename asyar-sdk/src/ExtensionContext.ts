@@ -35,6 +35,7 @@ import { SnippetsServiceProxy } from './services/SnippetsServiceProxy';
 import { PortalsServiceProxy } from './services/PortalsServiceProxy';
 import { RaycastImportServiceProxy } from './services/RaycastImportServiceProxy';
 import { ScriptsServiceProxy } from './services/ScriptsServiceProxy';
+import { UsageServiceProxy } from './services/UsageServiceProxy';
 import { ProcessServiceProxy } from './services/ProcessServiceProxy';
 import { SystemEventsServiceProxy } from './services/SystemEventsServiceProxy';
 import { TimerServiceProxy } from './services/TimerServiceProxy';
@@ -102,6 +103,7 @@ function buildFullProxyBag(): Partial<Record<Namespace, BaseServiceProxy>> {
     portals: new PortalsServiceProxy(),
     raycastImport: new RaycastImportServiceProxy(),
     scripts: new ScriptsServiceProxy(),
+    usage: new UsageServiceProxy(),
   };
 }
 

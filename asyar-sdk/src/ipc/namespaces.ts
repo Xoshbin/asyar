@@ -49,6 +49,7 @@ export const NAMESPACES = [
   'portals',
   'raycastImport',
   'scripts',
+  'usage',
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];

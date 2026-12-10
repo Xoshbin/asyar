@@ -231,7 +231,6 @@ describe('DeeplinkService.handleExtensionDeeplink', () => {
       { id: 'portals', command: 'manage' },
       { id: 'scripts', command: 'library' },
       { id: 'shortcuts', command: 'manage' },
-      { id: 'usage-stats', command: 'view' },
       { id: 'window-management', command: 'presets' },
     ];
 

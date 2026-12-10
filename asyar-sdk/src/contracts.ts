@@ -248,6 +248,8 @@ export type {
   IScriptsService,
 } from './contracts/scripts';
 
+export type { UsageTopItem, UsageStats, IUsageService } from './contracts/usage';
+
 export type {
   IWebPreviewService,
   WebPreviewResult,

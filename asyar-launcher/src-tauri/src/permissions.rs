@@ -387,6 +387,9 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         | "asyar:api:scripts:rescan"
         | "asyar:api:scripts:makeExecutable"
         | "asyar:api:scripts:run" => Some("scripts:manage"),
+        // Usage stats — extension reads local usage stats or triggers manual send
+        "asyar:api:usage:getStats" => Some("usage:read"),
+        "asyar:api:usage:sendNow" => Some("usage:send"),
         // Browser bridge — tabs (read = list/inspect, write = act/open/search).
         "asyar:api:browser:listTabs" => Some("browser:tabs.read"),
         "asyar:api:browser:getActiveTab" => Some("browser:tabs.read"),
@@ -2076,6 +2079,14 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:raycastImport:apply"),
             Some("raycast-import:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:usage:getStats"),
+            Some("usage:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:usage:sendNow"),
+            Some("usage:send"),
         );
     }
 

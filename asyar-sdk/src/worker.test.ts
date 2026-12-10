@@ -43,6 +43,7 @@ const WORKER_PROXY_NAMESPACES = [
   'portals',
   'raycastImport',
   'scripts',
+  'usage',
 ] as const;
 
 const VIEW_ONLY_NAMESPACES = ['selection', 'interop'] as const;

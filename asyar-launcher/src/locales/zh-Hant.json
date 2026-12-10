@@ -1658,6 +1658,11 @@
       "ui": {
         "title": "使用統計",
         "most_used": "最常用"
+      },
+      "send_confirm": {
+        "title": "傳送使用資料？",
+        "message": "使用資料分享已關閉。這會向 Asyar 一次性傳送今天的匿名使用快照。",
+        "confirm": "傳送"
       }
     },
     "raycast_import": {

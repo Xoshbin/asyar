@@ -279,18 +279,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         } as ExtendedManifest,
       ],
       [
-        'usage-stats',
-        {
-          id: 'usage-stats',
-          name: 'Usage Stats',
-          description: '',
-          version: '1.0.0',
-          type: 'extension',
-          lifecycle: { disableable: true },
-          commands: [],
-        } as ExtendedManifest,
-      ],
-      [
         'window-management',
         {
           id: 'window-management',
@@ -331,7 +319,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
       expect(extensionStateManager.isExtensionDisableable('portals')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('scripts')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('shortcuts')).toBe(true);
-      expect(extensionStateManager.isExtensionDisableable('usage-stats')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('window-management')).toBe(true);
     });
   });
@@ -371,7 +358,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         'portals',
         'scripts',
         'shortcuts',
-        'usage-stats',
         'window-management',
       ]) {
         vi.mocked(settingsService.isExtensionEnabled).mockReturnValue(false);
@@ -498,7 +484,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         'portals',
         'scripts',
         'shortcuts',
-        'usage-stats',
         'window-management',
       ]) {
         vi.clearAllMocks();

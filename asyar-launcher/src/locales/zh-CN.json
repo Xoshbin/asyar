@@ -1658,6 +1658,11 @@
       "ui": {
         "title": "使用统计",
         "most_used": "最常用"
+      },
+      "send_confirm": {
+        "title": "发送使用数据？",
+        "message": "使用数据共享已关闭。这将向 Asyar 一次性发送今天的匿名使用快照。",
+        "confirm": "发送"
       }
     },
     "raycast_import": {
