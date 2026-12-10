@@ -237,7 +237,7 @@ pub(crate) fn replace_dynamic_commands_builtin_impl(
 /// are identical to `replace_dynamic_commands`.
 /// Host-owned dynamic command namespaces whose UI moved to Tier 2 extensions
 /// while their store, lifecycle, and `cmd_<ns>_dyn_*` commands remain in the host.
-const HOST_DYNAMIC_NAMESPACES: &[&str] = &["portals"];
+const HOST_DYNAMIC_NAMESPACES: &[&str] = &["portals", "scripts"];
 
 fn ensure_builtin_dynamic_registration(
     registry_state: &ExtensionRegistryState,

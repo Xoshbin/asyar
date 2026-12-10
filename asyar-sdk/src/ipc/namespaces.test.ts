@@ -53,6 +53,7 @@ describe('NAMESPACES', () => {
       'webPreview',
       'portals',
       'raycastImport',
+      'scripts',
     ]);
   });
 

@@ -28,6 +28,7 @@ const DEFAULT_EXTENSION_DIRS = [
   'snippets',
   'portals',
   'raycast-import',
+  'scripts',
 ];
 
 const args = new Set(process.argv.slice(2));

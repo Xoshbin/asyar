@@ -16,7 +16,6 @@ export const BUILT_IN_FEATURE_IDS = new Set<string>([
   'mcp',
   'quit',
   'runs',
-  'scripts',
   'settings',
   'shortcuts',
   'store',

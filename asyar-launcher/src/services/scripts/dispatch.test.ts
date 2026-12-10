@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../../services/shell/shellService.svelte', () => ({
+vi.mock('../shell/shellService.svelte', () => ({
   shellService: { spawn: vi.fn(async () => ({ streaming: true })) },
 }));
 
-vi.mock('../../services/feedback/feedbackService.svelte', () => ({
+vi.mock('../feedback/feedbackService.svelte', () => ({
   feedbackService: { report: vi.fn(async () => {}) },
 }));
 
@@ -15,8 +15,8 @@ vi.mock('./scriptsManager.svelte', () => ({
 }));
 
 import { dispatchScriptCommand } from './dispatch';
-import { shellService } from '../../services/shell/shellService.svelte';
-import { feedbackService } from '../../services/feedback/feedbackService.svelte';
+import { shellService } from '../shell/shellService.svelte';
+import { feedbackService } from '../feedback/feedbackService.svelte';
 import { scriptsManager } from './scriptsManager.svelte';
 import type { ScannedScript } from './types';
 
@@ -48,7 +48,7 @@ describe('dispatchScriptCommand', () => {
     await dispatchScriptCommand('dyn123', undefined);
 
     expect(shellService.spawn).toHaveBeenCalledWith(
-      'scripts',
+      'org.asyar.scripts',
       '/foo/bar.sh',
       [],
       expect.any(String),
@@ -128,7 +128,7 @@ describe('dispatchScriptCommand', () => {
     await dispatchScriptCommand('dyn123', { name: 'alice', count: 3 });
 
     expect(shellService.spawn).toHaveBeenCalledWith(
-      'scripts',
+      'org.asyar.scripts',
       '/foo/bar.sh',
       ['alice', '3'],
       expect.any(String),
@@ -156,7 +156,7 @@ describe('dispatchScriptCommand', () => {
     await dispatchScriptCommand('dyn123', { arguments: { name: 'alice', count: 3 } } as any);
 
     expect(shellService.spawn).toHaveBeenCalledWith(
-      'scripts',
+      'org.asyar.scripts',
       '/foo/bar.sh',
       ['alice', '3'],
       expect.any(String),

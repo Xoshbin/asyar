@@ -238,6 +238,17 @@ export type {
 } from './contracts/raycastImport';
 
 export type {
+  ScriptMode,
+  ParsedScriptHeader,
+  ScannedScript,
+  ScriptScanIssueReason,
+  ScriptScanIssueFix,
+  ScriptScanIssue,
+  ScriptScanReport,
+  IScriptsService,
+} from './contracts/scripts';
+
+export type {
   IWebPreviewService,
   WebPreviewResult,
   WebPreviewUrlOptions,

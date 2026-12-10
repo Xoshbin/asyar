@@ -185,3 +185,15 @@ export type {
   RaycastImportSummary,
 } from '../contracts/raycastImport';
 export { RaycastImportServiceProxy } from './RaycastImportServiceProxy';
+
+export type {
+  ScriptMode,
+  ParsedScriptHeader,
+  ScannedScript,
+  ScriptScanIssueReason,
+  ScriptScanIssueFix,
+  ScriptScanIssue,
+  ScriptScanReport,
+  IScriptsService,
+} from '../contracts/scripts';
+export { ScriptsServiceProxy } from './ScriptsServiceProxy';

@@ -25,6 +25,7 @@ import { snippetStore } from './snippets/snippetStore.svelte';
 import { snippetService } from './snippets/snippetService';
 import { portalStore } from './portals/portalStore.svelte';
 import { initPortalsHost, syncAllPortalsToIndex } from './portals/portalLifecycle';
+import { initScriptsHost } from './scripts/scriptsLifecycle';
 import { initNoteCountProbe, refreshNoteCountProbe } from './walkthrough/probeSources';
 import { clipboardHistoryStore } from './clipboard/stores/clipboardHistoryStore.svelte';
 import { profileService } from './profile/profileService';
@@ -183,6 +184,11 @@ export const appInitializer = {
         await initPortalsHost();
       } catch (err: unknown) {
         logService.warn(`Portals host initialization failed: ${err}`);
+      }
+      try {
+        await initScriptsHost();
+      } catch (err: unknown) {
+        logService.warn(`Scripts host initialization failed: ${err}`);
       }
       await initNoteCountProbe();
 

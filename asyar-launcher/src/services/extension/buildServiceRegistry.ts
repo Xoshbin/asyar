@@ -24,6 +24,7 @@ import { extensionStorageService } from '../storage/extensionStorageService';
 import { notesService } from './notesService';
 import { snippetsService } from './snippetsService';
 import { portalsService } from './portalsService';
+import { scriptsService } from './scriptsService';
 import { raycastImportService } from '../raycastImport/raycastImportService';
 import { extensionPreferencesService } from './extensionPreferencesService.svelte';
 import { extensionCacheService } from '../storage/extensionCacheService';
@@ -122,6 +123,7 @@ export function buildServiceRegistry(deps: {
     notes: notesService,
     snippets: snippetsService,
     portals: portalsService,
+    scripts: scriptsService,
     raycastImport: raycastImportService,
     preferences: {
       getAll: (extensionId: string) =>

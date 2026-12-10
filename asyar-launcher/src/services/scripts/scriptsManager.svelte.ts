@@ -4,23 +4,27 @@ import {
   scriptsMakeExecutable,
   scriptsPickDirectory,
   scriptsAddDirectory,
+  scriptsRemoveDirectory,
+  scriptsListDirectories,
   scriptsSetInlineScripts,
   replaceDynamicCommandsBuiltin,
+  setFocusLock,
   type InlineScriptSpec,
   type InlineTickPayload,
 } from '../../lib/ipc/commands';
-import { logService } from '../../services/log/logService';
-import { commandService } from '../../services/extension/commandService.svelte';
-import { feedbackService } from '../../services/feedback/feedbackService.svelte';
+import { logService } from '../log/logService';
+import { commandService } from '../extension/commandService.svelte';
+import { feedbackService } from '../feedback/feedbackService.svelte';
+import { settingsService } from '../settings/settingsService.svelte';
 import { bridgeListen } from '../../lib/ipc/bridgeEvents';
-import type { ScannedScript, ScriptScanIssue } from './types';
+import type { ScannedScript, ScriptScanIssue, ScriptScanReport } from './types';
 import type { DynamicCommandRegistration } from 'asyar-sdk/contracts';
 
 const SCRIPTS_EXTENSION_ID = 'scripts';
+const SCRIPTS_TIER2_EXTENSION_ID = 'org.asyar.scripts';
 
-/** Dynamic-command object_id prefix for built-in scripts. See CLAUDE.md
- *  "subjectId is the run-to-item join key". The same id is the launcher
- *  list row's `object_id` AND the `liveSubtitles` map key. */
+/** Dynamic-command object_id prefix for host-managed scripts.
+ *  The same id is the launcher list row's `object_id` AND the `liveSubtitles` map key. */
 const SCRIPT_COMMAND_OBJECT_PREFIX = 'cmd_scripts_dyn_';
 
 export class ScriptsManager {
@@ -34,6 +38,24 @@ export class ScriptsManager {
   private clampWarned = new Set<string>();
   /** Dynamic ids we've already surfaced a cap-overflow diagnostic for. */
   private cappedWarned = new Set<string>();
+  private listeners = new Set<() => void>();
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch (err) {
+        logService.warn(`[scripts] listener error: ${err}`);
+      }
+    }
+  }
 
   async start(): Promise<void> {
     if (this.unlistenScriptsChanged) return;
@@ -82,6 +104,14 @@ export class ScriptsManager {
     this.selectedEntryId = null;
     this.clampWarned.clear();
     this.cappedWarned.clear();
+    this.notify();
+  }
+
+  getReport(): ScriptScanReport {
+    return {
+      scripts: this.scripts,
+      issues: this.issues,
+    };
   }
 
   getScriptByDynamicId(id: string): ScannedScript | undefined {
@@ -123,21 +153,45 @@ export class ScriptsManager {
     this.selectedEntryId = ids[nextIndex];
   }
 
-  async rescan(): Promise<void> {
+  async rescan(): Promise<ScriptScanReport> {
+    await this.refresh();
+    return this.getReport();
+  }
+
+  async listDirectories(): Promise<string[]> {
+    return scriptsListDirectories();
+  }
+
+  async makeExecutable(path: string): Promise<void> {
+    await scriptsMakeExecutable(path);
     await this.refresh();
   }
 
   async makeSelectedExecutable(): Promise<void> {
     const issue = this.selectedIssue;
     if (issue?.fix !== 'makeExecutable') return;
-    await scriptsMakeExecutable(issue.absolutePath);
+    await this.makeExecutable(issue.absolutePath);
+  }
+
+  async pickDirectory(): Promise<string | null> {
+    await setFocusLock(true);
+    try {
+      const selected = await scriptsPickDirectory();
+      return typeof selected === 'string' && selected.trim() ? selected : null;
+    } finally {
+      await setFocusLock(false);
+    }
+  }
+
+  async addDirectory(path?: string): Promise<void> {
+    const targetPath = path ?? (await this.pickDirectory());
+    if (!targetPath) return;
+    await scriptsAddDirectory(targetPath);
     await this.refresh();
   }
 
-  async addDirectory(): Promise<void> {
-    const path = await scriptsPickDirectory();
-    if (!path) return;
-    await scriptsAddDirectory(path);
+  async removeDirectory(path: string): Promise<void> {
+    await scriptsRemoveDirectory(path);
     await this.refresh();
   }
 
@@ -149,6 +203,7 @@ export class ScriptsManager {
     this.unlistenInlineTick = null;
     this.clampWarned.clear();
     this.cappedWarned.clear();
+    this.listeners.clear();
   }
 
   private async refresh(): Promise<void> {
@@ -168,6 +223,16 @@ export class ScriptsManager {
   }
 
   private async performRefresh(): Promise<void> {
+    if (!settingsService.isExtensionEnabled(SCRIPTS_TIER2_EXTENSION_ID)) {
+      await replaceDynamicCommandsBuiltin(SCRIPTS_EXTENSION_ID, []);
+      await this.syncInlineScripts([]);
+      this.scripts = [];
+      this.issues = [];
+      this.selectedEntryId = null;
+      this.notify();
+      return;
+    }
+
     const report = await scriptsRescan();
     const regs: DynamicCommandRegistration[] = report.scripts.map((s) => ({
       id: s.dynamicId,
@@ -185,6 +250,7 @@ export class ScriptsManager {
     // per script, push to Rust scheduler, surface cap-overflow diagnostics,
     // clear subtitles for dropped ids.
     await this.syncInlineScripts(report.scripts);
+    this.notify();
   }
 
   private entryIds(): string[] {

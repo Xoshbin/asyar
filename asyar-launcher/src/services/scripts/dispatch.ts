@@ -1,8 +1,8 @@
-import { shellService } from '../../services/shell/shellService.svelte';
-import { feedbackService } from '../../services/feedback/feedbackService.svelte';
+import { shellService } from '../shell/shellService.svelte';
+import { feedbackService } from '../feedback/feedbackService.svelte';
 import { scriptsManager } from './scriptsManager.svelte';
 
-const SCRIPTS_EXTENSION_ID = 'scripts';
+const SCRIPTS_EXTENSION_ID = 'org.asyar.scripts';
 
 export async function dispatchScriptCommand(
   dynamicId: string,

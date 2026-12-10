@@ -267,6 +267,14 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     title: 'Manage portals',
     description: 'Create, edit, delete, import, and open saved portals.',
   },
+  'scripts:read': {
+    title: 'Read scripts',
+    description: 'Read watched script directories, scanned scripts, and scan issues.',
+  },
+  'scripts:manage': {
+    title: 'Manage scripts',
+    description: 'Add or remove script directories, rescan, repair permissions, and run scripts.',
+  },
   'raycast-import:manage': {
     title: 'Import from Raycast',
     description:
