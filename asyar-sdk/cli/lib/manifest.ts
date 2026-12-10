@@ -641,7 +641,9 @@ export function validateManifest(manifest: AsyarManifest, cwd: string): Validati
     }
   } else {
     if (!manifest.commands || manifest.commands.length === 0) {
-      errors.push({ field: 'commands', message: 'at least one command is required' });
+      if (!manifest.background?.main) {
+        errors.push({ field: 'commands', message: 'at least one command is required' });
+      }
     } else {
       const seenCommandIds = new Set<string>();
       manifest.commands.forEach((cmd, i) => {

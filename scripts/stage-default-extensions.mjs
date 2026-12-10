@@ -29,6 +29,7 @@ const DEFAULT_EXTENSION_DIRS = [
   'portals',
   'raycast-import',
   'scripts',
+  'url-opener',
 ];
 
 const args = new Set(process.argv.slice(2));

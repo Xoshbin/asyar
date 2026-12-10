@@ -15,6 +15,7 @@ pub const LEGACY_TIER2_MIGRATED_FLAG: &str = "legacyTier2Migrated";
 pub const LEGACY_PORTALS_MIGRATED_FLAG: &str = "legacyPortalsTier2Migrated";
 pub const LEGACY_RAYCAST_IMPORT_MIGRATED_FLAG: &str = "legacyRaycastImportTier2Migrated";
 pub const LEGACY_SCRIPTS_MIGRATED_FLAG: &str = "legacyScriptsTier2Migrated";
+pub const LEGACY_URL_OPENER_MIGRATED_FLAG: &str = "legacyUrlOpenerTier2Migrated";
 
 const LEGACY_PORTALS_STATIC_COMMANDS: &[&str] =
     &["open-portals", "manage", "create-portal", "import-portals"];
@@ -28,6 +29,7 @@ pub const LEGACY_EXTENSION_ID_MAP: &[(&str, &str)] = &[
     ("portals", "org.asyar.portals"),
     ("raycast-import", "org.asyar.raycast-import"),
     ("scripts", "org.asyar.scripts"),
+    ("url-opener", "org.asyar.url-opener"),
 ];
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -327,7 +329,17 @@ pub fn run_legacy_tier2_migration(
         .and_then(|e| e.get(LEGACY_SCRIPTS_MIGRATED_FLAG))
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    if already_ran_core && already_ran_portals && already_ran_raycast && already_ran_scripts {
+    let already_ran_url_opener = settings
+        .get("extensions")
+        .and_then(|e| e.get(LEGACY_URL_OPENER_MIGRATED_FLAG))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if already_ran_core
+        && already_ran_portals
+        && already_ran_raycast
+        && already_ran_scripts
+        && already_ran_url_opener
+    {
         return Ok(());
     }
 
@@ -354,6 +366,10 @@ pub fn run_legacy_tier2_migration(
             );
             ext_obj.insert(
                 LEGACY_SCRIPTS_MIGRATED_FLAG.to_string(),
+                serde_json::json!(true),
+            );
+            ext_obj.insert(
+                LEGACY_URL_OPENER_MIGRATED_FLAG.to_string(),
                 serde_json::json!(true),
             );
         }
@@ -408,6 +424,10 @@ mod tests {
         assert_eq!(
             remap_legacy_extension_id("scripts"),
             Some("org.asyar.scripts")
+        );
+        assert_eq!(
+            remap_legacy_extension_id("url-opener"),
+            Some("org.asyar.url-opener")
         );
         assert_eq!(remap_legacy_extension_id("calculator"), None);
         assert_eq!(remap_legacy_extension_id("org.asyar.notes"), None);

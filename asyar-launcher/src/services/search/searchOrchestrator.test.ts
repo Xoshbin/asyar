@@ -693,4 +693,79 @@ describe('searchOrchestrator characterization tests', () => {
     expect(fresh).toHaveBeenCalledOnce();
     expect(old).toHaveBeenCalledOnce();
   });
+
+  it('preserves priority "top" for org.asyar.url-opener Tier 2 results', async () => {
+    vi.mocked(isBuiltInFeature).mockReturnValue(false);
+    vi.mocked(extensionManager.searchAll).mockResolvedValue([
+      {
+        id: 'url_opener_open',
+        extensionId: 'org.asyar.url-opener',
+        title: 'Open in Browser',
+        subtitle: 'https://github.com',
+        score: 1.0,
+        priority: 'top',
+        type: 'result',
+        action: () => {},
+      } as any,
+    ]);
+
+    await searchOrchestrator.handleSearch('github.com');
+
+    const callArgs = vi.mocked(commands.mergedSearch).mock.calls.at(-1)!;
+    const externalResults: any[] = callArgs[1];
+    expect(externalResults[0].priority).toBe('top');
+  });
+
+  it('carries Tier 2 primaryActionLabel and actions as rowActions onto merged results', async () => {
+    vi.mocked(extensionManager.searchAll).mockResolvedValue([
+      {
+        id: 'url_opener_open',
+        extensionId: 'org.asyar.url-opener',
+        title: 'Open in Browser',
+        score: 1.0,
+        primaryActionLabel: 'Open',
+        actions: [
+          {
+            id: 'url-opener:copy-url',
+            label: 'Copy URL',
+            description: 'Copy URL to clipboard',
+            icon: 'icon:copy',
+            shortcut: 'Mod+Shift+C',
+            actionId: 'copy-url',
+            actionPayload: { url: 'https://github.com' },
+          },
+        ],
+        type: 'result',
+        action: () => {},
+      } as any,
+    ]);
+    vi.mocked(commands.mergedSearch).mockResolvedValue({
+      results: [
+        {
+          objectId: 'url_opener_open',
+          name: 'Open in Browser',
+          type: 'command',
+          extensionId: 'org.asyar.url-opener',
+        } as any,
+      ],
+      aliasMatch: null,
+    });
+
+    await searchOrchestrator.handleSearch('github.com');
+
+    const item = searchOrchestrator.items[0];
+    expect(item.primaryActionLabel).toBe('Open');
+    expect(item.rowActions).toHaveLength(1);
+    expect(item.rowActions![0]).toMatchObject({
+      id: 'url-opener:copy-url',
+      label: 'Copy URL',
+      shortcut: 'Mod+Shift+C',
+    });
+    await item.rowActions![0].execute();
+    expect(actionService.executeExtensionAction).toHaveBeenCalledWith(
+      'org.asyar.url-opener',
+      'copy-url',
+      { url: 'https://github.com' },
+    );
+  });
 });
