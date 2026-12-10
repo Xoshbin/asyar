@@ -757,7 +757,7 @@ describe('searchOrchestrator characterization tests', () => {
     expect(item.primaryActionLabel).toBe('Open');
     expect(item.rowActions).toHaveLength(1);
     expect(item.rowActions![0]).toMatchObject({
-      id: 'url-opener:copy-url',
+      id: 'ext:org.asyar.url-opener:url-opener:copy-url',
       label: 'Copy URL',
       shortcut: 'Mod+Shift+C',
     });
@@ -767,5 +767,45 @@ describe('searchOrchestrator characterization tests', () => {
       'copy-url',
       { url: 'https://github.com' },
     );
+  });
+
+  it('keeps metadata isolated by extensionId when two extensions share a result id', async () => {
+    vi.mocked(extensionManager.searchAll).mockResolvedValue([
+      {
+        id: 'shared',
+        extensionId: 'ext.a',
+        title: 'Result A',
+        score: 0.9,
+        primaryActionLabel: 'Open A',
+        actions: [{ id: 'settings', label: 'Action A', actionId: 'act-a' }],
+        type: 'result',
+        action: () => {},
+      } as any,
+      {
+        id: 'shared',
+        extensionId: 'ext.b',
+        title: 'Result B',
+        score: 0.8,
+        primaryActionLabel: 'Open B',
+        actions: [{ id: 'settings', label: 'Action B', actionId: 'act-b' }],
+        type: 'result',
+        action: () => {},
+      } as any,
+    ]);
+    vi.mocked(commands.mergedSearch).mockResolvedValue({
+      results: [
+        { objectId: 'shared', name: 'Result A', type: 'command', extensionId: 'ext.a' } as any,
+      ],
+      aliasMatch: null,
+    });
+
+    await searchOrchestrator.handleSearch('shared');
+
+    const item = searchOrchestrator.items[0];
+    expect(item.primaryActionLabel).toBe('Open A');
+    expect(item.rowActions).toHaveLength(1);
+    expect(item.rowActions![0].id).toBe('ext:ext.a:settings');
+    await item.rowActions![0].execute();
+    expect(actionService.executeExtensionAction).toHaveBeenCalledWith('ext.a', 'act-a', undefined);
   });
 });

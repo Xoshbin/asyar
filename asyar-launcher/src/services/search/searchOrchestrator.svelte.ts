@@ -156,15 +156,16 @@ class SearchOrchestratorClass {
           if (typeof extRes.action === 'function') {
             directActions.set(objectId, extRes.action);
           }
+          const ownerKey = `${extRes.extensionId ?? ''}:${objectId}`;
           if (extRes.primaryActionLabel) {
-            primaryActionLabels.set(objectId, extRes.primaryActionLabel);
+            primaryActionLabels.set(ownerKey, extRes.primaryActionLabel);
           }
           if (extRes.actions?.length && extRes.extensionId) {
             const ownerId = extRes.extensionId;
             extensionRowActions.set(
-              objectId,
+              ownerKey,
               extRes.actions.map((a) => ({
-                id: a.id,
+                id: `ext:${ownerId}:${a.id}`,
                 label: a.label,
                 description: a.description,
                 icon: a.icon,
@@ -244,11 +245,12 @@ class SearchOrchestratorClass {
         if (action) {
           (r as any).action = action;
         }
-        const extLabel = primaryActionLabels.get(r.objectId);
+        const ownerKey = `${r.extensionId ?? ''}:${r.objectId}`;
+        const extLabel = primaryActionLabels.get(ownerKey);
         if (extLabel) {
           r.primaryActionLabel = extLabel;
         }
-        const extActions = extensionRowActions.get(r.objectId);
+        const extActions = extensionRowActions.get(ownerKey);
         if (extActions?.length) {
           r.rowActions = extActions;
         }
