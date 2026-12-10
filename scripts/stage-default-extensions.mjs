@@ -30,6 +30,7 @@ const DEFAULT_EXTENSION_DIRS = [
   'raycast-import',
   'scripts',
   'url-opener',
+  'usage-stats',
 ];
 
 const args = new Set(process.argv.slice(2));

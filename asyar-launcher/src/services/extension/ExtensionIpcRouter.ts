@@ -144,6 +144,10 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'raycastImport:parse': ['path', 'password'],
   'raycastImport:apply': ['bundle', 'selection'],
 
+  // usage
+  'usage:getStats': [],
+  'usage:sendNow': [],
+
   // scripts
   'scripts:getAll': [],
   'scripts:listDirectories': [],

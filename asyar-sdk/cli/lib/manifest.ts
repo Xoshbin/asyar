@@ -336,6 +336,8 @@ export const VALID_PERMISSIONS = [
   'scripts:read',
   'scripts:manage',
   'raycast-import:manage',
+  'usage:read',
+  'usage:send',
   'runs:track',
   'browser:tabs.read',
   'browser:tabs.write',

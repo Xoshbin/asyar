@@ -1135,7 +1135,6 @@ mod tests {
             ("scripts", "Scripts"),
             ("shortcuts", "Shortcuts"),
             ("system-settings", "System Settings"),
-            ("usage-stats", "Usage Stats"),
             ("window-management", "Window Management"),
             ("raycast-import", "Raycast Import"),
         ] {
@@ -1178,7 +1177,6 @@ mod tests {
             "scripts",
             "shortcuts",
             "system-settings",
-            "usage-stats",
             "window-management",
             "raycast-import",
         ];

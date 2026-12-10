@@ -48,6 +48,7 @@ const VIEW_PROXY_NAMESPACES = [
   'portals',
   'raycastImport',
   'scripts',
+  'usage',
 ] as const;
 
 function setRole(role: string | undefined) {

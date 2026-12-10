@@ -26,6 +26,7 @@ import { snippetsService } from './snippetsService';
 import { portalsService } from './portalsService';
 import { scriptsService } from './scriptsService';
 import { raycastImportService } from '../raycastImport/raycastImportService';
+import { getUsageStats, sendUsageNow } from '../../lib/ipc/usageCommands';
 import { extensionPreferencesService } from './extensionPreferencesService.svelte';
 import { extensionCacheService } from '../storage/extensionCacheService';
 import { feedbackService } from '../feedback/feedbackService.svelte';
@@ -125,6 +126,10 @@ export function buildServiceRegistry(deps: {
     portals: portalsService,
     scripts: scriptsService,
     raycastImport: raycastImportService,
+    usage: {
+      getStats: () => getUsageStats(),
+      sendNow: () => sendUsageNow(),
+    },
     preferences: {
       getAll: (extensionId: string) =>
         extensionPreferencesService.getEffectivePreferences(extensionId),

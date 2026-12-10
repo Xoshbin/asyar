@@ -61,6 +61,8 @@
     "timers:list",
     "timers:schedule",
     "tools:register",
+    "usage:read",
+    "usage:send",
     "window:manage"
   ],
   "preferenceTypes": [

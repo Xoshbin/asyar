@@ -649,7 +649,6 @@ describe('module resolver forwarding', () => {
         { extId: 'portals', viewPath: 'portals/DefaultView' },
         { extId: 'scripts', viewPath: 'scripts/ScriptLibraryView' },
         { extId: 'shortcuts', viewPath: 'shortcuts/DefaultView' },
-        { extId: 'usage-stats', viewPath: 'usage-stats/DefaultView' },
         { extId: 'window-management', viewPath: 'window-management/ManageView' },
         { extId: 'window-management', viewPath: 'window-management/SwitchWindowsView' },
       ];

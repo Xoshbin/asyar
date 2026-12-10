@@ -77,6 +77,8 @@ const GET_REQUIRED_PERMISSIONS = [
   'timers:cancel',
   'timers:list',
   'timers:schedule',
+  'usage:read',
+  'usage:send',
   'window:manage',
 ];
 
