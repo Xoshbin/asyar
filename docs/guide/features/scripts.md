@@ -7,7 +7,7 @@ _Figure: the Scripts settings tab with watched folders configured._
 
 ## What it does
 
-Scripts lets you run any executable shell script directly from the Asyar search bar. You tell Asyar which folders to watch, and every executable script inside those folders becomes a command you can search and run — no restart needed. When you add or remove scripts from a watched folder, Asyar picks up the change automatically.
+Scripts (bundled as the `org.asyar.scripts` extension) lets you run any executable shell script directly from the Asyar search bar. You tell Asyar which folders to watch, and every executable script inside those folders becomes a command you can search and run — no restart needed. When you add or remove scripts from a watched folder, Asyar picks up the change automatically.
 
 Scripts can optionally declare a title, icon, and up to three input arguments in a header comment at the top of the file. An `inline` mode is also available: the script runs on a timer and its output appears as a live subtitle on the command row in search results.
 

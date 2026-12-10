@@ -57,6 +57,8 @@ export const GATED_PERMISSIONS = [
   "runs:track",
   "screen:capture",
   "screen:pick-color",
+  "scripts:manage",
+  "scripts:read",
   "selection:read",
   "shell:open-path",
   "shell:open-url",

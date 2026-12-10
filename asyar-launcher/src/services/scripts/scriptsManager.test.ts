@@ -5,6 +5,9 @@ vi.mock('../../lib/ipc/commands', () => ({
   scriptsMakeExecutable: vi.fn(async () => {}),
   scriptsPickDirectory: vi.fn(async () => null),
   scriptsAddDirectory: vi.fn(async () => {}),
+  scriptsRemoveDirectory: vi.fn(async () => {}),
+  scriptsListDirectories: vi.fn(async () => []),
+  setFocusLock: vi.fn(async () => {}),
   replaceDynamicCommandsBuiltin: vi.fn(async () => {}),
   scriptsSetInlineScripts: vi.fn(async () => ({
     accepted: [],
@@ -17,23 +20,23 @@ vi.mock('../../lib/ipc/bridgeEvents', () => ({
   bridgeListen: vi.fn(async () => () => {}),
 }));
 
-vi.mock('../../services/log/logService', () => ({
+vi.mock('../log/logService', () => ({
   logService: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('../../services/feedback/feedbackService.svelte', () => ({
+vi.mock('../feedback/feedbackService.svelte', () => ({
   feedbackService: { report: vi.fn(async () => {}) },
 }));
 
-vi.mock('../../services/extension/commandService.svelte', () => ({
+vi.mock('../extension/commandService.svelte', () => ({
   commandService: { liveSubtitles: {} as Record<string, string | null> },
 }));
 
 import { scriptsManager } from './scriptsManager.svelte';
 import * as commands from '../../lib/ipc/commands';
 import { bridgeListen } from '../../lib/ipc/bridgeEvents';
-import { feedbackService } from '../../services/feedback/feedbackService.svelte';
-import { commandService } from '../../services/extension/commandService.svelte';
+import { feedbackService } from '../feedback/feedbackService.svelte';
+import { commandService } from '../extension/commandService.svelte';
 import type { ScannedScript, ScriptScanIssue, ScriptScanReport } from './types';
 
 const mockScript: ScannedScript = {

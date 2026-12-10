@@ -1,8 +1,8 @@
-import { shellService } from '../../services/shell/shellService.svelte';
-import { feedbackService } from '../../services/feedback/feedbackService.svelte';
+import { shellService } from '../shell/shellService.svelte';
+import { feedbackService } from '../feedback/feedbackService.svelte';
 import { scriptsManager } from './scriptsManager.svelte';
 
-const SCRIPTS_EXTENSION_ID = 'scripts';
+const SCRIPTS_EXTENSION_ID = 'org.asyar.scripts';
 
 export async function dispatchScriptCommand(
   dynamicId: string,
@@ -20,10 +20,16 @@ export async function dispatchScriptCommand(
     return;
   }
 
-  const argMap =
-    (args && typeof args === 'object' && 'arguments' in args
+  const maybeEnvelope =
+    args &&
+    typeof args === 'object' &&
+    'arguments' in args &&
+    typeof (args as { arguments?: unknown }).arguments === 'object' &&
+    (args as { arguments?: unknown }).arguments !== null &&
+    !Array.isArray((args as { arguments?: unknown }).arguments)
       ? (args as { arguments: Record<string, unknown> }).arguments
-      : args) ?? {};
+      : undefined;
+  const argMap = maybeEnvelope ?? args ?? {};
 
   const argsArray = script.header.arguments.map((argSpec) => {
     const value = (argMap as Record<string, unknown>)[argSpec.name];

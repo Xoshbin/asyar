@@ -376,6 +376,17 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         "asyar:api:raycastImport:pickExportFile"
         | "asyar:api:raycastImport:parse"
         | "asyar:api:raycastImport:apply" => Some("raycast-import:manage"),
+        // Scripts — extension reads or manages watched script directories
+        "asyar:api:scripts:getAll"
+        | "asyar:api:scripts:listDirectories"
+        | "asyar:api:scripts:subscribeChanged"
+        | "asyar:api:scripts:unsubscribeChanged" => Some("scripts:read"),
+        "asyar:api:scripts:pickDirectory"
+        | "asyar:api:scripts:addDirectory"
+        | "asyar:api:scripts:removeDirectory"
+        | "asyar:api:scripts:rescan"
+        | "asyar:api:scripts:makeExecutable"
+        | "asyar:api:scripts:run" => Some("scripts:manage"),
         // Browser bridge — tabs (read = list/inspect, write = act/open/search).
         "asyar:api:browser:listTabs" => Some("browser:tabs.read"),
         "asyar:api:browser:getActiveTab" => Some("browser:tabs.read"),
@@ -1945,6 +1956,50 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:snippets:openAccessibilityPreferences"),
             Some("snippets:manage"),
+        );
+    }
+
+    #[test]
+    fn scripts_permissions_map_correctly() {
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:getAll"),
+            Some("scripts:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:listDirectories"),
+            Some("scripts:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:subscribeChanged"),
+            Some("scripts:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:unsubscribeChanged"),
+            Some("scripts:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:pickDirectory"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:addDirectory"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:removeDirectory"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:rescan"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:makeExecutable"),
+            Some("scripts:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:scripts:run"),
+            Some("scripts:manage"),
         );
     }
 

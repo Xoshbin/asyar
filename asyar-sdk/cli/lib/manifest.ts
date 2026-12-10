@@ -333,6 +333,8 @@ export const VALID_PERMISSIONS = [
   'snippets:manage',
   'portals:read',
   'portals:manage',
+  'scripts:read',
+  'scripts:manage',
   'raycast-import:manage',
   'runs:track',
   'browser:tabs.read',

@@ -144,6 +144,18 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'raycastImport:parse': ['path', 'password'],
   'raycastImport:apply': ['bundle', 'selection'],
 
+  // scripts
+  'scripts:getAll': [],
+  'scripts:listDirectories': [],
+  'scripts:subscribeChanged': [],
+  'scripts:unsubscribeChanged': ['subscriptionId'],
+  'scripts:pickDirectory': [],
+  'scripts:addDirectory': ['path'],
+  'scripts:removeDirectory': ['path'],
+  'scripts:rescan': [],
+  'scripts:makeExecutable': ['path'],
+  'scripts:run': ['dynamicId', 'args'],
+
   // ai
   'ai:complete': ['prompt', 'options'],
   'ai:streamChat': ['prompt', 'streamId', 'options'],
@@ -691,7 +703,7 @@ export class ExtensionIpcRouter {
       }
     }
     if (
-      (ns === 'notes' || ns === 'snippets' || ns === 'portals') &&
+      (ns === 'notes' || ns === 'snippets' || ns === 'portals' || ns === 'scripts') &&
       methodName === 'subscribeChanged'
     ) {
       const callerId = isPrivilegedHostContext ? (extensionId ?? ns) : extensionId;
