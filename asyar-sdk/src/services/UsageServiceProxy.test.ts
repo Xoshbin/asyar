@@ -29,7 +29,13 @@ describe('UsageServiceProxy', () => {
 
     const result = await proxy.sendNow();
 
-    expect(invokeSpy).toHaveBeenCalledWith('usage:sendNow');
+    expect(invokeSpy).toHaveBeenCalledWith('usage:sendNow', undefined, expect.any(Number));
+    expect(invokeSpy.mock.calls[0][2]).toBeGreaterThan(60_000);
     expect(result).toBe(5);
+  });
+
+  it('resolves null when the user declines', async () => {
+    invokeSpy.mockResolvedValueOnce(null);
+    expect(await proxy.sendNow()).toBeNull();
   });
 });

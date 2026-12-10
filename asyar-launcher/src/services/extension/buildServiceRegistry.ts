@@ -11,6 +11,7 @@ import type {
 } from 'asyar-sdk/contracts';
 import type { ExtendedManifest } from '../../types/ExtendedManifest';
 import { logService } from '../log/logService';
+import { t } from '../i18n';
 import { settingsService } from '../settings/settingsService.svelte';
 import { clipboardHistoryService } from '../clipboard/clipboardHistoryService';
 import { commandService } from './commandService.svelte';
@@ -128,7 +129,20 @@ export function buildServiceRegistry(deps: {
     raycastImport: raycastImportService,
     usage: {
       getStats: () => getUsageStats(),
-      sendNow: () => sendUsageNow(),
+      sendNow: async () => {
+        // An extension IPC call carries no proof of a user gesture, so when
+        // usage sharing is off the host itself must obtain consent (privacy
+        // egress policy). `null` means the user declined.
+        if (settingsService.currentSettings.privacy?.usageShareMode === 'off') {
+          const confirmed = await feedbackService.confirmAlert({
+            title: t('features.usage_stats.send_confirm.title'),
+            message: t('features.usage_stats.send_confirm.message'),
+            confirmText: t('features.usage_stats.send_confirm.confirm'),
+          });
+          if (!confirmed) return null;
+        }
+        return sendUsageNow();
+      },
     },
     preferences: {
       getAll: (extensionId: string) =>

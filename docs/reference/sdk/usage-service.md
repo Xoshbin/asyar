@@ -5,7 +5,7 @@
 **Permissions:**
 
 - `usage:read` for `getStats()`.
-- `usage:send` for `sendNow()`.
+- `usage:send` for `sendNow()`. When usage sharing is off, the host asks the user to confirm before sending; the call resolves `null` if they decline.
 
 `UsageService` exposes Asyar's local launch statistics (active days, total launches, and top-ranked commands) and lets an extension trigger a user-initiated usage snapshot upload.
 
@@ -24,7 +24,8 @@ export interface UsageStats {
 
 export interface IUsageService {
   getStats(): Promise<UsageStats>;
-  sendNow(): Promise<number>;
+  /** Resolves `null` if the user declines the host confirmation. */
+  sendNow(): Promise<number | null>;
 }
 ```
 

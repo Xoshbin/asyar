@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NAMESPACES } from 'asyar-sdk/contracts';
 
 const mockStartProgressForExtension = vi.hoisted(() => vi.fn());
+const mockConfirmAlert = vi.hoisted(() => vi.fn());
+const mockSendUsageNow = vi.hoisted(() => vi.fn());
+const mockSettings = vi.hoisted(() => ({
+  currentSettings: { privacy: { usageShareMode: 'off' } },
+}));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
@@ -14,6 +19,9 @@ vi.mock('../settings/settingsService.svelte', () => ({
     getSettings: vi.fn().mockReturnValue({ search: {} }),
     updateSettings: vi.fn(),
     isExtensionEnabled: vi.fn().mockReturnValue(true),
+    get currentSettings() {
+      return mockSettings.currentSettings;
+    },
   },
 }));
 vi.mock('../notification/notificationService', () => ({
@@ -59,7 +67,12 @@ vi.mock('../storage/extensionCacheService', () => ({
 vi.mock('../feedback/feedbackService.svelte', () => ({
   feedbackService: {
     startProgressForExtension: mockStartProgressForExtension,
+    confirmAlert: mockConfirmAlert,
   },
+}));
+vi.mock('../../lib/ipc/usageCommands', () => ({
+  getUsageStats: vi.fn(),
+  sendUsageNow: mockSendUsageNow,
 }));
 vi.mock('../selection/selectionService', () => ({
   selectionService: {},
@@ -414,5 +427,36 @@ describe('buildServiceRegistry — environment.getPaths', () => {
 
     expect(invoke).toHaveBeenCalledWith('environment_get_paths', { extensionId: 'ext.files' });
     expect(result).toEqual(paths);
+  });
+});
+
+describe('buildServiceRegistry usage entry', () => {
+  beforeEach(() => {
+    mockConfirmAlert.mockReset();
+    mockSendUsageNow.mockReset().mockResolvedValue(3);
+  });
+
+  it('asks the host to confirm before sending when usage sharing is off', async () => {
+    mockSettings.currentSettings.privacy.usageShareMode = 'off';
+    mockConfirmAlert.mockResolvedValueOnce(true);
+
+    expect(await makeRegistry().usage.sendNow()).toBe(3);
+    expect(mockConfirmAlert).toHaveBeenCalledTimes(1);
+    expect(mockSendUsageNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not send and resolves null when the user declines', async () => {
+    mockSettings.currentSettings.privacy.usageShareMode = 'off';
+    mockConfirmAlert.mockResolvedValueOnce(false);
+
+    expect(await makeRegistry().usage.sendNow()).toBeNull();
+    expect(mockSendUsageNow).not.toHaveBeenCalled();
+  });
+
+  it('sends without a prompt when usage sharing is already enabled', async () => {
+    mockSettings.currentSettings.privacy.usageShareMode = 'anonymous';
+
+    expect(await makeRegistry().usage.sendNow()).toBe(3);
+    expect(mockConfirmAlert).not.toHaveBeenCalled();
   });
 });

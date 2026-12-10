@@ -12,5 +12,10 @@ export interface UsageStats {
 
 export interface IUsageService {
   getStats(): Promise<UsageStats>;
-  sendNow(): Promise<number>;
+  /**
+   * Send today's anonymous usage snapshot. When usage sharing is off the host
+   * asks the user to confirm first. Resolves with the number of launch entries
+   * sent, or `null` if the user declined.
+   */
+  sendNow(): Promise<number | null>;
 }
