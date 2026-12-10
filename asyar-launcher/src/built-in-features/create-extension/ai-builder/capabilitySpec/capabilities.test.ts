@@ -68,6 +68,7 @@ const GET_REQUIRED_PERMISSIONS = [
   'snippets:manage',
   'portals:read',
   'portals:manage',
+  'raycast-import:manage',
   'storage:read',
   'storage:write',
   'systemEvents:read',

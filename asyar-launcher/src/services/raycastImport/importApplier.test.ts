@@ -1,22 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('../../services/snippets/snippetStore.svelte', () => ({
+vi.mock('../snippets/snippetStore.svelte', () => ({
   snippetStore: { getAll: vi.fn(() => []), add: vi.fn() },
 }));
-vi.mock('../../services/snippets/snippetService', () => ({
+vi.mock('../snippets/snippetService', () => ({
   snippetService: { syncToRust: vi.fn(async () => {}) },
 }));
-vi.mock('../../services/portals/portalStore.svelte', () => ({
+vi.mock('../portals/portalStore.svelte', () => ({
   portalStore: { getAll: vi.fn(() => []), add: vi.fn() },
 }));
-vi.mock('../../services/portals/portalLifecycle', () => ({
-  syncPortalToIndex: vi.fn(async () => {}),
+vi.mock('../portals/portalLifecycle', () => ({
+  syncAllPortalsToIndex: vi.fn(async () => {}),
   portalObjectId: (id: string) => `cmd_portals_dyn_${id}`,
 }));
-vi.mock('../shortcuts/shortcutService', () => ({
+vi.mock('../../built-in-features/shortcuts/shortcutService', () => ({
   shortcutService: { register: vi.fn(async () => ({ ok: true })) },
 }));
-vi.mock('../aliases/aliasService', () => ({
+vi.mock('../../built-in-features/aliases/aliasService', () => ({
   aliasService: {
     findConflict: vi.fn(async () => null),
     register: vi.fn(
@@ -30,26 +30,26 @@ vi.mock('../aliases/aliasService', () => ({
     ),
   },
 }));
-vi.mock('../aliases/aliasStore.svelte', () => ({
+vi.mock('../../built-in-features/aliases/aliasStore.svelte', () => ({
   aliasStore: { addOptimistic: vi.fn() },
 }));
-vi.mock('../../services/log/logService', () => ({
+vi.mock('../log/logService', () => ({
   logService: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
 import { applyBundle } from './importApplier';
-import type { ImportBundle } from './types';
-import { snippetStore } from '../../services/snippets/snippetStore.svelte';
-import { snippetService } from '../../services/snippets/snippetService';
-import { portalStore } from '../../services/portals/portalStore.svelte';
-import { syncPortalToIndex } from '../../services/portals/portalLifecycle';
-import { shortcutService } from '../shortcuts/shortcutService';
-import { aliasService } from '../aliases/aliasService';
-import { aliasStore } from '../aliases/aliasStore.svelte';
+import type { RaycastImportBundle } from 'asyar-sdk/contracts';
+import { snippetStore } from '../snippets/snippetStore.svelte';
+import { snippetService } from '../snippets/snippetService';
+import { portalStore } from '../portals/portalStore.svelte';
+import { syncAllPortalsToIndex } from '../portals/portalLifecycle';
+import { shortcutService } from '../../built-in-features/shortcuts/shortcutService';
+import { aliasService } from '../../built-in-features/aliases/aliasService';
+import { aliasStore } from '../../built-in-features/aliases/aliasStore.svelte';
 
 const ALL = { snippets: true, portals: true, shortcuts: true, aliases: true };
 
-function makeBundle(overrides: Partial<ImportBundle> = {}): ImportBundle {
+function makeBundle(overrides: Partial<RaycastImportBundle> = {}): RaycastImportBundle {
   return {
     source: 'rayconfigX',
     snippets: [],
@@ -130,7 +130,7 @@ describe('applyBundle', () => {
     const added = vi.mocked(portalStore.add).mock.calls[0][0];
     expect(added.name).toBe('Google');
     expect(added.id).toBeTruthy();
-    expect(syncPortalToIndex).toHaveBeenCalledWith(added);
+    expect(syncAllPortalsToIndex).toHaveBeenCalledTimes(1);
   });
 
   it('registers app shortcuts through shortcutService', async () => {
@@ -360,5 +360,18 @@ describe('applyBundle', () => {
     expect(portalStore.add).not.toHaveBeenCalled();
     expect(shortcutService.register).not.toHaveBeenCalled();
     expect(aliasService.register).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed portal fields before writing snippets or portals', async () => {
+    const bundle = makeBundle({
+      snippets: [{ name: 'S', expansion: 'x', pinned: false }],
+      portals: [{ name: 'Bad', url: 42 as unknown as string, icon: '🔗' }],
+    });
+
+    await expect(applyBundle(bundle, ALL)).rejects.toThrow(
+      'Invalid portal at index 0: url must be a non-empty string',
+    );
+    expect(snippetStore.add).not.toHaveBeenCalled();
+    expect(portalStore.add).not.toHaveBeenCalled();
   });
 });

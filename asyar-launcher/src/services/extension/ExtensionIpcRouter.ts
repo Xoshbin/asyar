@@ -139,6 +139,11 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'portals:fetchFavicon': ['url'],
   'portals:pickPath': ['kind'],
 
+  // raycastImport
+  'raycastImport:pickExportFile': [],
+  'raycastImport:parse': ['path', 'password'],
+  'raycastImport:apply': ['bundle', 'selection'],
+
   // ai
   'ai:complete': ['prompt', 'options'],
   'ai:streamChat': ['prompt', 'streamId', 'options'],

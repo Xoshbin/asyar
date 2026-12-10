@@ -303,18 +303,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         } as ExtendedManifest,
       ],
       [
-        'raycast-import',
-        {
-          id: 'raycast-import',
-          name: 'Raycast Import',
-          description: '',
-          version: '1.0.0',
-          type: 'extension',
-          lifecycle: { disableable: true },
-          commands: [],
-        } as ExtendedManifest,
-      ],
-      [
         'third-party',
         {
           id: 'third-party',
@@ -345,7 +333,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
       expect(extensionStateManager.isExtensionDisableable('shortcuts')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('usage-stats')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('window-management')).toBe(true);
-      expect(extensionStateManager.isExtensionDisableable('raycast-import')).toBe(true);
     });
   });
 
@@ -386,7 +373,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         'shortcuts',
         'usage-stats',
         'window-management',
-        'raycast-import',
       ]) {
         vi.mocked(settingsService.isExtensionEnabled).mockReturnValue(false);
         expect(extensionStateManager.isExtensionEnabled(id)).toBe(false);
@@ -514,7 +500,6 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         'shortcuts',
         'usage-stats',
         'window-management',
-        'raycast-import',
       ]) {
         vi.clearAllMocks();
         vi.mocked(setExtensionEnabled).mockResolvedValue(true);

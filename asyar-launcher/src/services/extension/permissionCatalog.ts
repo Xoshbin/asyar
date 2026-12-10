@@ -267,6 +267,11 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     title: 'Manage portals',
     description: 'Create, edit, delete, import, and open saved portals.',
   },
+  'raycast-import:manage': {
+    title: 'Import from Raycast',
+    description:
+      'Pick, decrypt, and import snippets, portals, shortcuts, and aliases from a Raycast export.',
+  },
   'runs:track': {
     title: 'Track background runs',
     description: "Start and manage long-running work shown in the launcher's runs UI.",

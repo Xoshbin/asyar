@@ -372,6 +372,10 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         | "asyar:api:portals:execute"
         | "asyar:api:portals:fetchFavicon"
         | "asyar:api:portals:pickPath" => Some("portals:manage"),
+        // Raycast import — extension picks, parses, and imports Raycast export files
+        "asyar:api:raycastImport:pickExportFile"
+        | "asyar:api:raycastImport:parse"
+        | "asyar:api:raycastImport:apply" => Some("raycast-import:manage"),
         // Browser bridge — tabs (read = list/inspect, write = act/open/search).
         "asyar:api:browser:listTabs" => Some("browser:tabs.read"),
         "asyar:api:browser:getActiveTab" => Some("browser:tabs.read"),
@@ -2005,6 +2009,18 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:portals:pickPath"),
             Some("portals:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:raycastImport:pickExportFile"),
+            Some("raycast-import:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:raycastImport:parse"),
+            Some("raycast-import:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:raycastImport:apply"),
+            Some("raycast-import:manage"),
         );
     }
 

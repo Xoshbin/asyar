@@ -24,6 +24,7 @@ const LEGACY_EXTENSION_ID_MAP: Readonly<Record<string, string>> = {
   'window-management': 'org.asyar.window-layouts',
   snippets: 'org.asyar.snippets',
   portals: 'org.asyar.portals',
+  'raycast-import': 'org.asyar.raycast-import',
 };
 
 export class DeeplinkService {

@@ -222,6 +222,22 @@ export type {
 } from './contracts/portals';
 
 export type {
+  RaycastSourceFormat,
+  RaycastImportSnippet,
+  RaycastImportPortal,
+  RaycastShortcutTarget,
+  RaycastImportShortcut,
+  RaycastImportAlias,
+  RaycastSkippedCounts,
+  RaycastImportBundle,
+  RaycastParseOutcome,
+  RaycastImportSelection,
+  RaycastCategorySummary,
+  RaycastImportSummary,
+  IRaycastImportService,
+} from './contracts/raycastImport';
+
+export type {
   IWebPreviewService,
   WebPreviewResult,
   WebPreviewUrlOptions,

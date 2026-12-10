@@ -168,3 +168,20 @@ export { AiServiceProxy } from './AiServiceProxy';
 
 export type { IMcpService, McpServerInfo, McpToolDescriptor } from '../contracts/IMcpService';
 export { McpServiceProxy } from './McpServiceProxy';
+
+export type {
+  IRaycastImportService,
+  RaycastSourceFormat,
+  RaycastImportSnippet,
+  RaycastImportPortal,
+  RaycastShortcutTarget,
+  RaycastImportShortcut,
+  RaycastImportAlias,
+  RaycastSkippedCounts,
+  RaycastImportBundle,
+  RaycastParseOutcome,
+  RaycastImportSelection,
+  RaycastCategorySummary,
+  RaycastImportSummary,
+} from '../contracts/raycastImport';
+export { RaycastImportServiceProxy } from './RaycastImportServiceProxy';

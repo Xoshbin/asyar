@@ -646,10 +646,6 @@ pub fn get_builtin_records() -> Vec<ExtensionRecord> {
                     include_str!("../../../src/built-in-features/quit/manifest.json"),
                 ),
                 (
-                    "raycast-import",
-                    include_str!("../../../src/built-in-features/raycast-import/manifest.json"),
-                ),
-                (
                     "runs",
                     include_str!("../../../src/built-in-features/runs/manifest.json"),
                 ),
@@ -2638,7 +2634,7 @@ mod manifest_schema_tests {
     #[test]
     fn test_get_builtin_records_statically_compiled() {
         let records = get_builtin_records();
-        assert_eq!(records.len(), 19, "expected 19 built-in feature records");
+        assert_eq!(records.len(), 18, "expected 18 built-in feature records");
         for record in &records {
             assert!(
                 record.is_built_in,

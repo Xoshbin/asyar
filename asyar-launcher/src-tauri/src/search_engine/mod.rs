@@ -3474,18 +3474,6 @@ mod service_tests {
                 style: None,
                 priority: None,
             },
-            models::ExternalSearchResult {
-                object_id: "cmd_raycast-import_import".to_string(),
-                name: "Import Raycast".to_string(),
-                description: Some("Import extensions".to_string()),
-                result_type: "command".to_string(),
-                score: 1.0,
-                icon: Some("icon:download".to_string()),
-                extension_id: Some("raycast-import".to_string()),
-                category: Some("extension".to_string()),
-                style: None,
-                priority: None,
-            },
         ];
         let disabled_extensions = vec![
             "notes".to_string(),
@@ -3501,7 +3489,6 @@ mod service_tests {
             "shortcuts".to_string(),
             "usage-stats".to_string(),
             "window-management".to_string(),
-            "raycast-import".to_string(),
         ];
 
         let results = state
@@ -3522,7 +3509,6 @@ mod service_tests {
             "shortcuts",
             "usage-stats",
             "window-management",
-            "raycast-import",
         ] {
             assert!(results
                 .iter()

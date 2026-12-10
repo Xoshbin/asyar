@@ -46,6 +46,7 @@ const VIEW_PROXY_NAMESPACES = [
   'snippets',
   'webPreview',
   'portals',
+  'raycastImport',
 ] as const;
 
 function setRole(role: string | undefined) {

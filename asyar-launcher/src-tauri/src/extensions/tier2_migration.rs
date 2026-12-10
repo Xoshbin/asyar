@@ -13,6 +13,7 @@ use tauri_plugin_store::StoreExt;
 
 pub const LEGACY_TIER2_MIGRATED_FLAG: &str = "legacyTier2Migrated";
 pub const LEGACY_PORTALS_MIGRATED_FLAG: &str = "legacyPortalsTier2Migrated";
+pub const LEGACY_RAYCAST_IMPORT_MIGRATED_FLAG: &str = "legacyRaycastImportTier2Migrated";
 
 const LEGACY_PORTALS_STATIC_COMMANDS: &[&str] =
     &["open-portals", "manage", "create-portal", "import-portals"];
@@ -24,6 +25,7 @@ pub const LEGACY_EXTENSION_ID_MAP: &[(&str, &str)] = &[
     ("window-management", "org.asyar.window-layouts"),
     ("snippets", "org.asyar.snippets"),
     ("portals", "org.asyar.portals"),
+    ("raycast-import", "org.asyar.raycast-import"),
 ];
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -312,7 +314,12 @@ pub fn run_legacy_tier2_migration(
         .and_then(|e| e.get(LEGACY_PORTALS_MIGRATED_FLAG))
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    if already_ran_core && already_ran_portals {
+    let already_ran_raycast = settings
+        .get("extensions")
+        .and_then(|e| e.get(LEGACY_RAYCAST_IMPORT_MIGRATED_FLAG))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if already_ran_core && already_ran_portals && already_ran_raycast {
         return Ok(());
     }
 
@@ -331,6 +338,10 @@ pub fn run_legacy_tier2_migration(
             );
             ext_obj.insert(
                 LEGACY_PORTALS_MIGRATED_FLAG.to_string(),
+                serde_json::json!(true),
+            );
+            ext_obj.insert(
+                LEGACY_RAYCAST_IMPORT_MIGRATED_FLAG.to_string(),
                 serde_json::json!(true),
             );
         }
@@ -378,6 +389,10 @@ mod tests {
             remap_legacy_extension_id("portals"),
             Some("org.asyar.portals")
         );
+        assert_eq!(
+            remap_legacy_extension_id("raycast-import"),
+            Some("org.asyar.raycast-import")
+        );
         assert_eq!(remap_legacy_extension_id("calculator"), None);
         assert_eq!(remap_legacy_extension_id("org.asyar.notes"), None);
     }
@@ -407,6 +422,10 @@ mod tests {
         assert_eq!(
             remap_legacy_object_id("cmd_portals_open-portals"),
             Some("cmd_org.asyar.portals_open-portals".to_string())
+        );
+        assert_eq!(
+            remap_legacy_object_id("cmd_raycast-import_import-raycast"),
+            Some("cmd_org.asyar.raycast-import_import-raycast".to_string())
         );
         assert_eq!(remap_legacy_object_id("cmd_portals_dyn_google"), None);
         assert_eq!(remap_legacy_object_id("cmd_portals_p1"), None);

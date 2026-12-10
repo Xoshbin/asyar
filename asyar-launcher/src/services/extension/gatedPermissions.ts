@@ -51,6 +51,7 @@ export const GATED_PERMISSIONS = [
   "preferences:write",
   "process:kill",
   "process:read",
+  "raycast-import:manage",
   "reminders:read",
   "reminders:write",
   "runs:track",

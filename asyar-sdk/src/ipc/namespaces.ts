@@ -47,6 +47,7 @@ export const NAMESPACES = [
   'mcp',
   'webPreview',
   'portals',
+  'raycastImport',
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];
