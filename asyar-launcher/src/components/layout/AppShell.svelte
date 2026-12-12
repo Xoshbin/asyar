@@ -41,6 +41,12 @@
 
   $effect(() => {
     if (!settingsService.initialized) return;
+    document.documentElement.dataset.footerStyle =
+      settingsService.currentSettings.appearance.footerStyle ?? 'glass';
+  });
+
+  $effect(() => {
+    if (!settingsService.initialized) return;
     const opacity = resolveWindowOpacity(
       settingsService.currentSettings.appearance,
       getHostPlatform(),
