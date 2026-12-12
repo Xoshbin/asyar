@@ -59,7 +59,7 @@
   let searchInput = $state<HTMLInputElement | null>(null);
   let listContainer = $state<HTMLDivElement | undefined>(undefined);
   let shellContentEl = $state<HTMLDivElement | null>(null);
-  // Views stay clear of the glass footer, except built-in lists that scroll under it.
+  // Views stay clear of the glass footer unless they are built-in lists or their command opts in.
   const FOOTER_UNDERLAY_VIEWS = new Set([
     'clipboard-history/DefaultView',
     'file-search/DefaultView',
@@ -74,7 +74,11 @@
     const view = controller.activeViewVal;
     if (!view) return false;
     const [extensionId, component = 'DefaultView'] = view.split('/');
-    return !FOOTER_UNDERLAY_VIEWS.has(`${extensionId}/${component}`);
+    if (FOOTER_UNDERLAY_VIEWS.has(`${extensionId}/${component}`)) return false;
+    const command = extensionManager
+      .getManifestById(extensionId)
+      ?.commands?.find((c) => c.component === component);
+    return !command?.footerUnderlay;
   });
   let bottomActionBarInstance = $state<ReturnType<typeof BottomActionBar>>();
   let isActionPanelOpen = $state(false);
