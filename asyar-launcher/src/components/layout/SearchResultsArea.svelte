@@ -43,7 +43,7 @@
   }
 </script>
 
-<div class="min-h-full flex flex-col">
+<div class="flex flex-col" style="min-height: calc(100% - var(--shell-safe-bottom))">
   <!-- svelte-ignore a11y_no_static_element_interactions (Only the result buttons handle a context menu via delegation.) -->
   <div bind:this={listContainer} oncontextmenu={handleContextMenu}>
     {#if feedbackService.current && SEARCH_FATAL_KINDS.has(feedbackService.current.kind)}
