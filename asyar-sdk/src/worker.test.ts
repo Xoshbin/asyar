@@ -46,7 +46,7 @@ const WORKER_PROXY_NAMESPACES = [
   'usage',
 ] as const;
 
-const VIEW_ONLY_NAMESPACES = ['selection', 'interop'] as const;
+const VIEW_ONLY_NAMESPACES = ['selection', 'interop', 'extBuilder'] as const;
 
 function setRole(role: string | undefined) {
   if (role === undefined) {

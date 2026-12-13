@@ -14,12 +14,12 @@ export async function openStore(): Promise<void> {
 
 /** Request the main launcher window to open the AI extension builder. */
 export async function openCreateExtensionWithAi(): Promise<void> {
-  await emitExtensionDeeplink('create-extension', 'build-with-ai');
+  await emitExtensionDeeplink('org.asyar.create-extension', 'build-with-ai');
 }
 
 /** Request the main launcher window to open the extension scaffolder. */
 export async function openCreateExtension(): Promise<void> {
-  await emitExtensionDeeplink('create-extension', 'open');
+  await emitExtensionDeeplink('org.asyar.create-extension', 'open');
 }
 import type { AppWindowInfo, LauncherPlacement } from '../../bindings';
 

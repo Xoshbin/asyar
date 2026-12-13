@@ -251,6 +251,24 @@ export type {
 export type { UsageTopItem, UsageStats, IUsageService } from './contracts/usage';
 
 export type {
+  ExtensionType,
+  ScaffoldRequest,
+  AiBuildJobStatus,
+  AiBuildStep,
+  AiBuildPendingQuestion,
+  AiBuildResult,
+  AiBuildFailure,
+  AiBuildJob,
+  AiBuildStartResult,
+  ReadyBuilderProviderSummary,
+  ReadyBuilderProvidersResponse,
+  AiBuildStateSnapshot,
+  CreatedExtensionInfo,
+  SecretScanResult,
+  IExtBuilderService,
+} from './contracts/extBuilder';
+
+export type {
   IWebPreviewService,
   WebPreviewResult,
   WebPreviewUrlOptions,

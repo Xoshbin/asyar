@@ -44,7 +44,7 @@ describe('presentQuestion', () => {
         }>;
       },
     ];
-    expect(callerExtId).toBe('create-extension');
+    expect(callerExtId).toBe('org.asyar.create-extension');
 
     // Must have an action that deep-links to the build view command
     expect(options.actions).toBeDefined();

@@ -50,6 +50,7 @@ export const NAMESPACES = [
   'raycastImport',
   'scripts',
   'usage',
+  'extBuilder',
 ] as const;
 
 export type Namespace = (typeof NAMESPACES)[number];

@@ -26,6 +26,7 @@ import { notesService } from './notesService';
 import { snippetsService } from './snippetsService';
 import { portalsService } from './portalsService';
 import { scriptsService } from './scriptsService';
+import { extBuilderService, setExtBuilderExtensionManager } from './extBuilderService';
 import { raycastImportService } from '../raycastImport/raycastImportService';
 import { getUsageStats, sendUsageNow } from '../../lib/ipc/usageCommands';
 import { extensionPreferencesService } from './extensionPreferencesService.svelte';
@@ -77,6 +78,7 @@ export function buildServiceRegistry(deps: {
   // Maintained in TS so we can replace-by-id on registerTool and remove-by-id
   // on unregisterTool, then push the full set to Rust atomically.
   const toolMap = new Map<string, ManifestTool[]>();
+  setExtBuilderExtensionManager(deps.extensionManager);
 
   return defineServiceRegistry({
     log: logService,
@@ -126,6 +128,7 @@ export function buildServiceRegistry(deps: {
     snippets: snippetsService,
     portals: portalsService,
     scripts: scriptsService,
+    extBuilder: extBuilderService,
     raycastImport: raycastImportService,
     usage: {
       getStats: () => getUsageStats(),

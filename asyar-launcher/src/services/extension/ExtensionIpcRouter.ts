@@ -160,6 +160,27 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'scripts:makeExecutable': ['path'],
   'scripts:run': ['dynamicId', 'args'],
 
+  // extBuilder
+  'extBuilder:pickDirectory': [],
+  'extBuilder:scaffold': ['request'],
+  'extBuilder:subscribeScaffoldProgress': [],
+  'extBuilder:unsubscribeScaffoldProgress': ['subscriptionId'],
+  'extBuilder:getBuildState': [],
+  'extBuilder:subscribeBuildState': [],
+  'extBuilder:unsubscribeBuildState': ['subscriptionId'],
+  'extBuilder:listReadyProviders': [],
+  'extBuilder:startAiBuild': ['prompt', 'providerId'],
+  'extBuilder:answerQuestion': ['value'],
+  'extBuilder:cancelBuild': [],
+  'extBuilder:resetBuild': [],
+  'extBuilder:approveRuntimes': ['runtimes'],
+  'extBuilder:listCreatedExtensions': [],
+  'extBuilder:searchCreatedExtensions': ['query'],
+  'extBuilder:openInEditor': ['path'],
+  'extBuilder:openTerminal': ['path', 'command'],
+  'extBuilder:publishExtension': ['path'],
+  'extBuilder:scanSecrets': ['path'],
+
   // ai
   'ai:complete': ['prompt', 'options'],
   'ai:streamChat': ['prompt', 'streamId', 'options'],
@@ -707,8 +728,10 @@ export class ExtensionIpcRouter {
       }
     }
     if (
-      (ns === 'notes' || ns === 'snippets' || ns === 'portals' || ns === 'scripts') &&
-      methodName === 'subscribeChanged'
+      ((ns === 'notes' || ns === 'snippets' || ns === 'portals' || ns === 'scripts') &&
+        methodName === 'subscribeChanged') ||
+      (ns === 'extBuilder' &&
+        (methodName === 'subscribeBuildState' || methodName === 'subscribeScaffoldProgress'))
     ) {
       const callerId = isPrivilegedHostContext ? (extensionId ?? ns) : extensionId;
       if (!callerId) {

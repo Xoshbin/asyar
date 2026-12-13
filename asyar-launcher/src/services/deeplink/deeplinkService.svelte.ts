@@ -28,6 +28,7 @@ const LEGACY_EXTENSION_ID_MAP: Readonly<Record<string, string>> = {
   scripts: 'org.asyar.scripts',
   'url-opener': 'org.asyar.url-opener',
   'usage-stats': 'org.asyar.usage-stats',
+  'create-extension': 'org.asyar.create-extension',
 };
 
 export class DeeplinkService {

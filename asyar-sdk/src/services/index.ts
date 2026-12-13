@@ -197,3 +197,22 @@ export type {
   IScriptsService,
 } from '../contracts/scripts';
 export { ScriptsServiceProxy } from './ScriptsServiceProxy';
+
+export type {
+  ExtensionType,
+  ScaffoldRequest,
+  AiBuildJobStatus,
+  AiBuildStep,
+  AiBuildPendingQuestion,
+  AiBuildResult,
+  AiBuildFailure,
+  AiBuildJob,
+  AiBuildStartResult,
+  ReadyBuilderProviderSummary,
+  ReadyBuilderProvidersResponse,
+  AiBuildStateSnapshot,
+  CreatedExtensionInfo,
+  SecretScanResult,
+  IExtBuilderService,
+} from '../contracts/extBuilder';
+export { ExtBuilderServiceProxy } from './ExtBuilderServiceProxy';

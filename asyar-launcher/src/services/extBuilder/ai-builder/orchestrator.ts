@@ -17,7 +17,7 @@ import { feedbackService } from '../../../services/feedback/feedbackService.svel
 import { settingsService } from '../../../services/settings/settingsService.svelte';
 import { listReadyBuilderProviders, pickDefaultBuilderProviderId } from './providerSelection';
 
-const CALLER_EXT_ID = 'create-extension';
+const CALLER_EXT_ID = 'org.asyar.create-extension';
 
 export async function handleEvent(ev: SidecarEvent): Promise<void> {
   switch (ev.kind) {

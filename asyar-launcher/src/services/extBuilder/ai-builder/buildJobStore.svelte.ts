@@ -35,10 +35,29 @@ class BuildJobStore {
   job = $state<BuildJob | null>(null);
   // Build-time third-party secret: in-memory only, never persisted, wiped on completion.
   buildSecret = $state<string | null>(null);
+  private listeners = new Set<() => void>();
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch {
+        // ignore listener errors
+      }
+    }
+  }
 
   reset() {
     this.job = null;
     this.buildSecret = null;
+    this.notify();
   }
 
   start(prompt: string, dir: string) {
@@ -51,23 +70,27 @@ class BuildJobStore {
       result: null,
       failure: null,
     };
+    this.notify();
   }
 
   appendStep(step: BuildStep) {
     if (!this.job) return;
     this.job.steps = [...this.job.steps, step];
+    this.notify();
   }
 
   setQuestion(q: PendingQuestion) {
     if (!this.job) return;
     this.job.pendingQuestion = q;
     this.job.status = 'waiting';
+    this.notify();
   }
 
   clearQuestion() {
     if (!this.job) return;
     this.job.pendingQuestion = null;
     this.job.status = 'working';
+    this.notify();
   }
 
   setBuildSecret(secret: string) {
@@ -80,6 +103,7 @@ class BuildJobStore {
     this.job.result = result;
     this.job.pendingQuestion = null;
     this.buildSecret = null;
+    this.notify();
   }
 
   finishFailed(failure: BuildFailure) {
@@ -89,6 +113,7 @@ class BuildJobStore {
     this.job.failure = failure;
     this.job.pendingQuestion = null;
     this.buildSecret = null;
+    this.notify();
   }
 }
 
