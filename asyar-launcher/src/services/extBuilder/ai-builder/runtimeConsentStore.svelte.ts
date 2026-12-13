@@ -10,6 +10,10 @@ class ExtBuilderRuntimeConsentStore {
   } | null>(null);
 
   request(runtimes: MissingRuntime[]): Promise<boolean> {
+    if (this.prompt) {
+      this.prompt.resolve(false);
+      this.prompt = null;
+    }
     return new Promise((resolve) => {
       this.prompt = { runtimes, resolve };
     });

@@ -27,17 +27,20 @@ function asq(s: string): string {
  * @param dir  - Absolute path to cd into before running `command`.
  * @param command - Shell command to run in the new terminal window.
  */
-export function buildTerminalCommand(plat: string, dir: string, command: string): TerminalCommand {
+export function buildTerminalCommand(plat: string, dir: string, command?: string): TerminalCommand {
+  const trimmedCmd = command?.trim() || '';
   switch (plat) {
     case 'macos': {
-      const inner = `cd ${shq(dir)} && ${command}`;
+      const inner = trimmedCmd ? `cd ${shq(dir)} && ${trimmedCmd}` : `cd ${shq(dir)}`;
       const doScript = `tell application "Terminal" to do script ${asq(inner)}`;
       const activate = `tell application "Terminal" to activate`;
       const script = `osascript -e ${shq(doScript)} -e ${shq(activate)}`;
       return { program: '/bin/sh', args: ['-c', script] };
     }
     case 'linux': {
-      const inner = `cd ${shq(dir)} && ${command}; exec bash`;
+      const inner = trimmedCmd
+        ? `cd ${shq(dir)} && ${trimmedCmd}; exec bash`
+        : `cd ${shq(dir)}; exec bash`;
       const q = shq(inner);
       const script = `gnome-terminal -- bash -c ${q} || x-terminal-emulator -e bash -c ${q} || xterm -e bash -c ${q}`;
       return { program: '/bin/sh', args: ['-c', script] };
@@ -46,9 +49,10 @@ export function buildTerminalCommand(plat: string, dir: string, command: string)
       // cmd.exe quoting is unreliable for metacharacters; fail closed if the path
       // contains any (not valid in real Windows paths anyway) and fall back.
       if (/[\r\n&|<>^"%]/.test(dir)) return { fallback: true };
+      const inner = trimmedCmd ? `cd /d "${dir}" && ${trimmedCmd}` : `cd /d "${dir}"`;
       return {
         program: 'cmd.exe',
-        args: ['/c', 'start', 'cmd', '/k', `cd /d "${dir}" && ${command}`],
+        args: ['/c', 'start', 'cmd', '/k', inner],
       };
     }
     default:
@@ -63,7 +67,7 @@ export function buildTerminalCommand(plat: string, dir: string, command: string)
  * is not recognised or the shell invocation fails, and surfaces a manual-action
  * diagnostic so the user knows what to run.
  */
-export async function openTerminalAt(dir: string, command: string): Promise<void> {
+export async function openTerminalAt(dir: string, command?: string): Promise<void> {
   const tc = buildTerminalCommand(platform(), dir, command);
   if ('fallback' in tc) {
     await openPath(dir).catch(() => {});
@@ -72,7 +76,12 @@ export async function openTerminalAt(dir: string, command: string): Promise<void
       kind: 'manual',
       severity: 'info',
       retryable: false,
-      context: { message: t('features.create_extension.ai.terminal_hint', { dir, command }) },
+      context: {
+        message: t('features.create_extension.ai.terminal_hint', {
+          dir,
+          command: command ?? '',
+        }),
+      },
     });
     return;
   }

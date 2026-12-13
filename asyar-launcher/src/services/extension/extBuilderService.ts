@@ -10,10 +10,8 @@ import type {
 } from 'asyar-sdk/contracts';
 import { postToExtension } from './extensionDelivery';
 import { aiGetCredentialStatus, setFocusLock } from '../../lib/ipc/commands';
-import {
-  extBuilderCheckRuntimes,
-  scanExtensionForSecret,
-} from '../../lib/ipc/extensionBuilderCommands';
+import { extBuilderCheckRuntimes } from '../../lib/ipc/extensionBuilderCommands';
+import { scanForSecret } from '../extBuilder/ai-builder/secretGuard';
 import { t } from '../i18n';
 import { logService } from '../log/logService';
 import { settingsService } from '../settings/settingsService.svelte';
@@ -63,7 +61,10 @@ function clonePlain<T>(value: T): T {
 function buildStateSnapshot(): AiBuildStateSnapshot {
   return {
     job: buildJobStore.job ? clonePlain(buildJobStore.job) : null,
-    startingLabel: formatRuntimeDownloadStatus(runtimeService.downloadProgress, 'Starting…'),
+    startingLabel: formatRuntimeDownloadStatus(
+      runtimeService.downloadProgress,
+      t('features.create_extension.view.starting'),
+    ),
   };
 }
 
@@ -181,6 +182,10 @@ export const extBuilderService = {
   },
 
   async startAiBuild(prompt: string, providerId?: string): Promise<AiBuildStartResult> {
+    const activeStatus = buildJobStore.job?.status;
+    if (activeStatus === 'working' || activeStatus === 'waiting') {
+      return { ok: false, reason: 'A build is already in progress.' };
+    }
     await ensureListening();
     return startBuild(prompt, providerId);
   },
@@ -194,6 +199,10 @@ export const extBuilderService = {
   },
 
   async resetBuild(): Promise<void> {
+    const activeStatus = buildJobStore.job?.status;
+    if (activeStatus === 'working' || activeStatus === 'waiting') {
+      await sidecarClient.cancel().catch(() => {});
+    }
     buildJobStore.reset();
   },
 
@@ -227,7 +236,7 @@ export const extBuilderService = {
   },
 
   async scanSecrets(path: string): Promise<SecretScanResult> {
-    const res = await scanExtensionForSecret(path);
+    const res = await scanForSecret(path, buildJobStore.buildSecret ?? '');
     return clonePlain(res);
   },
 };
