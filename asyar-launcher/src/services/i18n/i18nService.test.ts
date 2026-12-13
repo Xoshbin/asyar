@@ -79,6 +79,14 @@ describe('I18nService', () => {
     },
   );
 
+  it.each(['ar', 'ar-EG', 'ar-SA', 'ar_AE.UTF-8', 'ar-MA'])(
+    'resolves the Arabic catalog for %s',
+    (locale) => {
+      const service = new I18nService(locale);
+      expect(service.t('search.placeholder')).toBe('البحث عن التطبيقات والأوامر...');
+    },
+  );
+
   describe('Chinese locale resolution', () => {
     const SIMPLIFIED = '搜索应用与命令……';
     const TRADITIONAL = '搜尋應用程式與命令……';
