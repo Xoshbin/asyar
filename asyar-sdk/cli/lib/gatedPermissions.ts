@@ -28,6 +28,8 @@ export const GATED_PERMISSIONS = [
   "clipboard:read",
   "clipboard:write",
   "entitlements:read",
+  "extBuilder:manage",
+  "extBuilder:read",
   "extension:invoke",
   "feedback:announce",
   "files:read",

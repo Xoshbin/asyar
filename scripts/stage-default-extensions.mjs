@@ -31,6 +31,7 @@ const DEFAULT_EXTENSION_DIRS = [
   'scripts',
   'url-opener',
   'usage-stats',
+  'create-extension',
 ];
 
 const args = new Set(process.argv.slice(2));

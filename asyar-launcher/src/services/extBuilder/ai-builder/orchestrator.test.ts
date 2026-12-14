@@ -114,7 +114,7 @@ describe('handleEvent', () => {
     expect(buildJobStore.job!.status).toBe('done');
     expect(mockNotify).toHaveBeenCalled();
     const successCall = mockNotify.mock.calls.at(-1)!;
-    expect(successCall[0]).toBe('create-extension');
+    expect(successCall[0]).toBe('org.asyar.create-extension');
     expect((successCall[1] as any).actions[0].commandId).toBe('build-with-ai');
   });
 

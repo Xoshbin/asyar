@@ -55,6 +55,7 @@ describe('NAMESPACES', () => {
       'raycastImport',
       'scripts',
       'usage',
+      'extBuilder',
     ]);
   });
 

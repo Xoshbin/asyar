@@ -91,7 +91,7 @@ describe('BottomActionBar - Update Ready Pill', () => {
   });
 
   it('suppresses search selectedItem action when an extension view is active without activeViewPrimaryActionLabel', () => {
-    (viewManager as any).activeView = 'create-extension/BuildProgressView';
+    (viewManager as any).activeView = 'org.asyar.create-extension/BuildProgressView';
     (viewManager as any).activeViewPrimaryActionLabel = null;
 
     const dummyItem: any = {

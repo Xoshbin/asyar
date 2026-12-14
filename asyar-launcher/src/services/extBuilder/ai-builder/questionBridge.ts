@@ -6,14 +6,14 @@ import { feedbackService } from '../../../services/feedback/feedbackService.svel
 /**
  * The built-in extension ID for the extension builder (must match manifest.json).
  * Used as the callerExtensionId for system notifications so the action deep-link
- * resolves to: cmd_create-extension_build-with-ai.
+ * resolves to: cmd_org.asyar.create-extension_build-with-ai.
  */
-const CALLER_EXT_ID = 'create-extension';
+const CALLER_EXT_ID = 'org.asyar.create-extension';
 
 /**
  * Stores the pending question in the build job store (status → 'waiting') and
  * fires a system notification whose action deep-links to the build view.
- * Clicking the notification action dispatches `cmd_create-extension_build-with-ai`
+ * Clicking the notification action dispatches `cmd_org.asyar.create-extension_build-with-ai`
  * which navigates the user back into the AI builder view.
  */
 export async function presentQuestion(q: PendingQuestion): Promise<void> {

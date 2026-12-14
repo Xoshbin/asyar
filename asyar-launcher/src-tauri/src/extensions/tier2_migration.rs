@@ -17,6 +17,7 @@ pub const LEGACY_RAYCAST_IMPORT_MIGRATED_FLAG: &str = "legacyRaycastImportTier2M
 pub const LEGACY_SCRIPTS_MIGRATED_FLAG: &str = "legacyScriptsTier2Migrated";
 pub const LEGACY_URL_OPENER_MIGRATED_FLAG: &str = "legacyUrlOpenerTier2Migrated";
 pub const LEGACY_USAGE_STATS_MIGRATED_FLAG: &str = "legacyUsageStatsTier2Migrated";
+pub const LEGACY_CREATE_EXTENSION_MIGRATED_FLAG: &str = "legacyCreateExtensionTier2Migrated";
 
 const LEGACY_PORTALS_STATIC_COMMANDS: &[&str] =
     &["open-portals", "manage", "create-portal", "import-portals"];
@@ -32,6 +33,7 @@ pub const LEGACY_EXTENSION_ID_MAP: &[(&str, &str)] = &[
     ("scripts", "org.asyar.scripts"),
     ("url-opener", "org.asyar.url-opener"),
     ("usage-stats", "org.asyar.usage-stats"),
+    ("create-extension", "org.asyar.create-extension"),
 ];
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -277,7 +279,10 @@ pub fn migrate_sqlite_tables(conn: &Connection) -> Result<MigrationStats, AppErr
     Ok(stats)
 }
 
-pub fn migrate_settings_enabled(settings: &mut serde_json::Value) -> bool {
+pub fn migrate_settings_enabled_for(
+    settings: &mut serde_json::Value,
+    entries: &[(&str, &str)],
+) -> bool {
     let mut changed = false;
     let Some(enabled) = settings
         .get_mut("extensions")
@@ -287,7 +292,7 @@ pub fn migrate_settings_enabled(settings: &mut serde_json::Value) -> bool {
         return false;
     };
 
-    for (old_id, new_id) in LEGACY_EXTENSION_ID_MAP {
+    for (old_id, new_id) in entries {
         if let Some(old_val) = enabled.remove(*old_id) {
             changed = true;
             if !enabled.contains_key(*new_id) {
@@ -296,6 +301,10 @@ pub fn migrate_settings_enabled(settings: &mut serde_json::Value) -> bool {
         }
     }
     changed
+}
+
+pub fn migrate_settings_enabled(settings: &mut serde_json::Value) -> bool {
+    migrate_settings_enabled_for(settings, LEGACY_EXTENSION_ID_MAP)
 }
 
 /// Run the one-time legacy Tier 1 -> Tier 2 migration before `SearchState` and
@@ -341,19 +350,31 @@ pub fn run_legacy_tier2_migration(
         .and_then(|e| e.get(LEGACY_USAGE_STATS_MIGRATED_FLAG))
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
-    if already_ran_core
+    let already_ran_create_extension = settings
+        .get("extensions")
+        .and_then(|e| e.get(LEGACY_CREATE_EXTENSION_MIGRATED_FLAG))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let all_prior_ran = already_ran_core
         && already_ran_portals
         && already_ran_raycast
         && already_ran_scripts
         && already_ran_url_opener
-        && already_ran_usage_stats
-    {
+        && already_ran_usage_stats;
+    if all_prior_ran && already_ran_create_extension {
         return Ok(());
     }
 
     let conn = data_store.conn()?;
     let stats = migrate_sqlite_tables(&conn)?;
-    migrate_settings_enabled(&mut settings);
+    if all_prior_ran {
+        migrate_settings_enabled_for(
+            &mut settings,
+            &[("create-extension", "org.asyar.create-extension")],
+        );
+    } else {
+        migrate_settings_enabled(&mut settings);
+    }
 
     if let Some(root) = settings.as_object_mut() {
         let extensions = root
@@ -382,6 +403,10 @@ pub fn run_legacy_tier2_migration(
             );
             ext_obj.insert(
                 LEGACY_USAGE_STATS_MIGRATED_FLAG.to_string(),
+                serde_json::json!(true),
+            );
+            ext_obj.insert(
+                LEGACY_CREATE_EXTENSION_MIGRATED_FLAG.to_string(),
                 serde_json::json!(true),
             );
         }
@@ -444,6 +469,10 @@ mod tests {
         assert_eq!(
             remap_legacy_extension_id("usage-stats"),
             Some("org.asyar.usage-stats")
+        );
+        assert_eq!(
+            remap_legacy_extension_id("create-extension"),
+            Some("org.asyar.create-extension")
         );
         assert_eq!(remap_legacy_extension_id("calculator"), None);
         assert_eq!(remap_legacy_extension_id("org.asyar.notes"), None);

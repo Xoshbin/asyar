@@ -49,6 +49,7 @@ const VIEW_PROXY_NAMESPACES = [
   'raycastImport',
   'scripts',
   'usage',
+  'extBuilder',
 ] as const;
 
 function setRole(role: string | undefined) {

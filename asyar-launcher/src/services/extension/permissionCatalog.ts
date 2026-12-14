@@ -288,6 +288,16 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
     title: 'Send usage statistics',
     description: 'Send an anonymized usage snapshot when triggered by the user.',
   },
+  'extBuilder:read': {
+    title: 'Read extension builder state',
+    description:
+      'View AI build progress, ready providers, and extensions created in ~/AsyarExtensions.',
+  },
+  'extBuilder:manage': {
+    title: 'Scaffold and build extensions',
+    description:
+      'Create new extensions, run AI-assisted builds, open projects in an editor or terminal, and publish.',
+  },
   'runs:track': {
     title: 'Track background runs',
     description: "Start and manage long-running work shown in the launcher's runs UI.",

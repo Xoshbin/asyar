@@ -390,6 +390,27 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         // Usage stats — extension reads local usage stats or triggers manual send
         "asyar:api:usage:getStats" => Some("usage:read"),
         "asyar:api:usage:sendNow" => Some("usage:send"),
+        // Extension builder / Developer Tools
+        "asyar:api:extBuilder:onScaffoldProgress"
+        | "asyar:api:extBuilder:subscribeScaffoldProgress"
+        | "asyar:api:extBuilder:unsubscribeScaffoldProgress"
+        | "asyar:api:extBuilder:getBuildState"
+        | "asyar:api:extBuilder:subscribeBuildState"
+        | "asyar:api:extBuilder:unsubscribeBuildState"
+        | "asyar:api:extBuilder:listReadyProviders"
+        | "asyar:api:extBuilder:listCreatedExtensions"
+        | "asyar:api:extBuilder:searchCreatedExtensions"
+        | "asyar:api:extBuilder:scanSecrets" => Some("extBuilder:read"),
+        "asyar:api:extBuilder:pickDirectory"
+        | "asyar:api:extBuilder:scaffold"
+        | "asyar:api:extBuilder:startAiBuild"
+        | "asyar:api:extBuilder:answerQuestion"
+        | "asyar:api:extBuilder:cancelBuild"
+        | "asyar:api:extBuilder:resetBuild"
+        | "asyar:api:extBuilder:approveRuntimes"
+        | "asyar:api:extBuilder:openInEditor"
+        | "asyar:api:extBuilder:openTerminal"
+        | "asyar:api:extBuilder:publishExtension" => Some("extBuilder:manage"),
         // Browser bridge — tabs (read = list/inspect, write = act/open/search).
         "asyar:api:browser:listTabs" => Some("browser:tabs.read"),
         "asyar:api:browser:getActiveTab" => Some("browser:tabs.read"),
@@ -2087,6 +2108,22 @@ mod tests {
         assert_eq!(
             get_required_permission("asyar:api:usage:sendNow"),
             Some("usage:send"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:extBuilder:getBuildState"),
+            Some("extBuilder:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:extBuilder:listCreatedExtensions"),
+            Some("extBuilder:read"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:extBuilder:scaffold"),
+            Some("extBuilder:manage"),
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:extBuilder:startAiBuild"),
+            Some("extBuilder:manage"),
         );
     }
 
