@@ -97,11 +97,12 @@ expands the placement guidance.
 
 **Utilities & Metadata (direct import, no `getService()`):**
 
-| Export            | Type     | Description                                                       |
-| ----------------- | -------- | ----------------------------------------------------------------- |
-| `environment`     | Object   | Host runtime metadata (locale, language, region, platform, theme) |
-| `stripHtml(html)` | Function | Strip HTML tags, scripts, styles, decode entities                 |
-| `stripRtf(rtf)`   | Function | Strip RTF control words and formatting                            |
+| Export                                         | Type     | Description                                                                                                           |
+| ---------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `environment`                                  | Object   | Host runtime metadata (locale, language, region, platform, theme)                                                     |
+| `createTranslator` / `computeLocaleCandidates` | Function | Lightweight i18n helper from `asyar-sdk/i18n` for translating bundled extension locale files via `environment.locale` |
+| `stripHtml(html)`                              | Function | Strip HTML tags, scripts, styles, decode entities                                                                     |
+| `stripRtf(rtf)`                                | Function | Strip RTF control words and formatting                                                                                |
 
 ---
 
