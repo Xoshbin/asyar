@@ -2,7 +2,7 @@ import { describe, it, expect } from 'bun:test';
 import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs, QuestionRegistry, takeLines } from './main';
+import { parseArgs, QuestionRegistry, takeLines, buildFeasibilityClaudeOptions } from './main';
 import {
   describeToolUse,
   parseSmokeHint,
@@ -319,5 +319,20 @@ describe('utils errMessage / isBuilderError', () => {
     expect(errMessage(new Error('boom'))).toBe('boom');
     expect(errMessage('plain')).toBe('plain');
     expect(errMessage({ a: 1 })).toContain('"a":1');
+  });
+});
+
+describe('buildFeasibilityClaudeOptions (security isolation)', () => {
+  it('runs single-turn with no tools, no filesystem settings, and strict MCP config', () => {
+    const opts = buildFeasibilityClaudeOptions({
+      engine: 'anthropic',
+      mode: 'cli',
+      model: 'claude-sonnet-4-6',
+    });
+    expect(opts.maxTurns).toBe(1);
+    expect(opts.tools).toEqual([]);
+    expect(opts.settingSources).toEqual([]);
+    expect(opts.strictMcpConfig).toBe(true);
+    expect(opts.model).toBe('claude-sonnet-4-6');
   });
 });

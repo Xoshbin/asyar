@@ -573,6 +573,10 @@ export function createKeyboardHandlers(deps: KeyboardDeps) {
     // the region: put it on an inner one and anything that shadows it, a
     // `pointer-events: none` child included, is back to being stolen from.
     if (target.closest('.action-popup, .bottom-action-bar, [data-no-focus-steal]')) return;
+    // Never steal focus when the user just finished drag-selecting text, or
+    // refocusing the search input will immediately clear their selection.
+    const sel = document.getSelection?.();
+    if (sel && !sel.isCollapsed && sel.toString().length > 0) return;
 
     // For everything else, return focus to search after a tick. While the
     // argument chips are up they own the caret, so it goes back to the field
