@@ -95,7 +95,10 @@ interface ClipboardHistoryItem {
 // Result of copyMerged()
 interface ClipboardMergeCopyResult {
   copied: boolean; // true when merged text was written to the clipboard
-  skippedCount: number; // requested items left out of the merge (images, files)
+  // Image and file items left out of the merge. Ids that no longer exist and
+  // items with no content are also left out but NOT counted, so 0 does not
+  // guarantee every requested item was included.
+  skippedCount: number;
 }
 ```
 
@@ -139,7 +142,7 @@ await clip.writeToClipboard({
 // Merge several history items (in the order given) and copy the result to the
 // clipboard as plain text, without pasting. HTML/RTF items are reduced to their
 // text, items are joined with newlines, and images/files are skipped and counted.
-const { copied, skippedCount } = await clip.copyMerged([items[0].id, items[1].id]);
+const { copied, skippedCount } = await clip.copyMerged(items.slice(0, 2).map((item) => item.id));
 if (!copied) {
   // Fewer than two ids, or nothing mergeable (empty / whitespace-only result).
   // The clipboard was left untouched.
