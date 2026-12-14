@@ -4,6 +4,7 @@ import type {
   ClipboardFilter,
   ClipboardHistoryItem,
   ClipboardInitialPage,
+  ClipboardMergeCopyResult,
   ClipboardMergePasteResult,
   ClipboardOlderPage,
   ClipboardSearchResult,
@@ -96,6 +97,10 @@ export class ClipboardHistoryServiceProxy
 
   pasteMerged(ids: string[]): Promise<ClipboardMergePasteResult> {
     return this.broker.invoke<ClipboardMergePasteResult>('clipboard:pasteMerged', { ids });
+  }
+
+  copyMerged(ids: string[]): Promise<ClipboardMergeCopyResult> {
+    return this.broker.invoke<ClipboardMergeCopyResult>('clipboard:copyMerged', { ids });
   }
 
   toggleItemFavorite(itemId: string): Promise<boolean> {

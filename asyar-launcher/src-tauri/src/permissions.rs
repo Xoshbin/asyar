@@ -212,6 +212,7 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         "asyar:api:clipboard:writeToClipboard" => Some("clipboard:write"),
         "asyar:api:clipboard:pasteItem" => Some("clipboard:write"),
         "asyar:api:clipboard:pasteMerged" => Some("clipboard:write"),
+        "asyar:api:clipboard:copyMerged" => Some("clipboard:write"),
         "asyar:api:clipboard:simulatePaste" => Some("clipboard:write"),
         // Clipboard History: stored history query
         "asyar:api:clipboard:getRecentItems" => Some("clipboard-history:read"),
@@ -1442,6 +1443,10 @@ mod tests {
         );
         assert_eq!(
             get_required_permission("asyar:api:clipboard:pasteMerged"),
+            Some("clipboard:write")
+        );
+        assert_eq!(
+            get_required_permission("asyar:api:clipboard:copyMerged"),
             Some("clipboard:write")
         );
         assert_eq!(

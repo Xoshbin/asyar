@@ -922,6 +922,81 @@ describe('pasteItem', () => {
   });
 });
 
+// ── copyMerged ────────────────────────────────────────────────────────────────
+
+describe('copyMerged', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(invoke).mockReset();
+  });
+
+  /** Stub the native merged-text command; every other command resolves undefined. */
+  function mockMergedText(merged: { text: string; skippedCount: number }) {
+    vi.mocked(invoke).mockImplementation(async (cmd: string) =>
+      cmd === 'clipboard_get_merged_text' ? merged : undefined,
+    );
+  }
+
+  function invokedCommands(): string[] {
+    return vi.mocked(invoke).mock.calls.map(([cmd]) => cmd);
+  }
+
+  it('returns copied:false and writes nothing for fewer than two ids', async () => {
+    const { writeText } = await import('tauri-plugin-clipboard-x-api');
+    const svc = getInstance();
+
+    expect(await svc.copyMerged([])).toEqual({ copied: false, skippedCount: 0 });
+    expect(await svc.copyMerged(['only-one'])).toEqual({ copied: false, skippedCount: 0 });
+
+    expect(invoke).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('writes the merged text as plain text and passes the skipped count through', async () => {
+    const { writeText, writeHTML, writeRTF } = await import('tauri-plugin-clipboard-x-api');
+    mockMergedText({ text: 'first\nsecond', skippedCount: 2 });
+    const svc = getInstance();
+
+    const result = await svc.copyMerged(['a', 'b', 'c', 'd']);
+
+    expect(invoke).toHaveBeenCalledWith('clipboard_get_merged_text', { ids: ['a', 'b', 'c', 'd'] });
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith('first\nsecond');
+    expect(writeHTML).not.toHaveBeenCalled();
+    expect(writeRTF).not.toHaveBeenCalled();
+    expect(result).toEqual({ copied: true, skippedCount: 2 });
+  });
+
+  it('writes nothing and preserves the skipped count when the merged text is empty or whitespace', async () => {
+    const { writeText } = await import('tauri-plugin-clipboard-x-api');
+    const svc = getInstance();
+
+    mockMergedText({ text: '', skippedCount: 2 });
+    expect(await svc.copyMerged(['a', 'b'])).toEqual({ copied: false, skippedCount: 2 });
+
+    mockMergedText({ text: ' \n\t ', skippedCount: 1 });
+    expect(await svc.copyMerged(['a', 'b'])).toEqual({ copied: false, skippedCount: 1 });
+
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('does not check Accessibility, hide the window, or simulate a paste', async () => {
+    mockMergedText({ text: 'first\nsecond', skippedCount: 0 });
+    const svc = getInstance();
+    const hideWindowSpy = vi.spyOn(svc, 'hideWindow').mockResolvedValue(undefined);
+    const simulatePasteSpy = vi.spyOn(svc, 'simulatePaste').mockResolvedValue(true);
+
+    await svc.copyMerged(['a', 'b']);
+
+    expect(hideWindowSpy).not.toHaveBeenCalled();
+    expect(simulatePasteSpy).not.toHaveBeenCalled();
+    // The only native command is the merge itself: no accessibility probe,
+    // no settings deeplink, no window hide, no synthetic paste.
+    expect(invokedCommands()).toEqual(['clipboard_get_merged_text']);
+    expect(feedbackService.report).not.toHaveBeenCalled();
+  });
+});
+
 describe('image cache persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
