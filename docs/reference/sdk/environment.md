@@ -91,6 +91,26 @@ console.log(paths.localAppData);
 console.log(paths.config);
 ```
 
+---
+
+## Internationalization (`asyar-sdk/i18n`)
+
+Pair `environment.locale` with `createTranslator` from `asyar-sdk/i18n` (zero external dependencies; safe in both view and worker bundles) to translate bundled JSON catalogs:
+
+```typescript
+import { createTranslator } from 'asyar-sdk/i18n';
+import { environment } from 'asyar-sdk/contracts';
+import en from './locales/en.json';
+import fr from './locales/fr.json';
+
+export const t = createTranslator({ en, fr }, () => environment.locale);
+
+// Refresh the cached snapshot on view mount or worker activation
+void environment.getEnvironment().catch(() => {});
+```
+
+`createTranslator` resolves BCP-47 and POSIX tags (e.g. `zh_TW.UTF-8` → `zh-Hant`, `zh-SG` → `zh-Hans` / `zh-CN`, `pt` → `pt-BR`), interpolates `{param}` placeholders, and falls back to `'en'` automatically.
+
 ### `EnvironmentPaths` Interface
 
 ```typescript

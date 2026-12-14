@@ -36,7 +36,7 @@ Hotkeys and aliases bound to Raycast's own built-in commands or third-party exte
 
 **Then, in the import view:**
 
-1. Click **Choose export file…** and select your Raycast export.
+1. Click **Select Raycast Export…** and select your Raycast export.
 2. If the file is password-protected, enter the password you set in Raycast when you exported it.
 3. Review the preview screen — it shows how many Snippets, Portals, Shortcuts, and Aliases were found. Turn off any category you don't want to bring in.
 4. Click **Import**. A summary shows how many items were added versus skipped as duplicates.

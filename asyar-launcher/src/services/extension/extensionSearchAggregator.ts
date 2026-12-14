@@ -4,6 +4,13 @@ import { extensionIframeManager } from './extensionIframeManager.svelte';
 import { settingsService } from '../settings/settingsService.svelte';
 
 /**
+ * First-party Tier 2 extensions that replaced Tier 1 root-search
+ * interceptors and must remain searchable even when `enableExtensionSearch`
+ * (which gates third-party extension search) is off.
+ */
+const ALWAYS_SEARCHABLE_EXTENSION_IDS = new Set<string>(['org.asyar.url-opener']);
+
+/**
  * Shape of a loaded extension module. Can be either a direct Extension instance
  * or an ES module wrapper where the extension is the default export.
  */
@@ -54,46 +61,50 @@ export class ExtensionSearchAggregator {
     const enableExtensionSearch = settings.search.enableExtensionSearch;
 
     // Tier 2: Send postMessage to searchable iframes (NEW)
-    // Only include Tier 2 if the setting is enabled
-    if (enableExtensionSearch) {
-      this.manifestsById.forEach((manifest, id) => {
-        // Tier 2 extensions (installed) have module: null in our loader,
-        // but they are present in manifestsById.
-        // Built-in extensions are in extensionModulesById.
-        const isTier2 =
-          !this.extensionModulesById.has(id) || this.extensionModulesById.get(id) === null;
+    // Include when `enableExtensionSearch` is enabled, or for always-on
+    // first-party root-search extensions like `org.asyar.url-opener`.
+    this.manifestsById.forEach((manifest, id) => {
+      // Tier 2 extensions (installed) have module: null in our loader,
+      // but they are present in manifestsById.
+      // Built-in extensions are in extensionModulesById.
+      const isTier2 =
+        !this.extensionModulesById.has(id) || this.extensionModulesById.get(id) === null;
 
-        if (isTier2 && manifest.searchable && this.isExtensionEnabled(id)) {
-          searchPromises.push(
-            extensionIframeManager
-              .sendSearchRequestToExtension(id, query)
-              .then((results) => {
-                return (results || []).map((r: any) => ({
-                  ...r,
-                  extensionId: id,
-                  // Carry the worker-side result-action through explicitly so a
-                  // future refactor of the spread can't silently drop them.
-                  actionId: r.actionId,
-                  actionPayload: r.actionPayload,
-                  // Create a host-side action since functions can't be serialized
-                  action: () => {
-                    // Prefer the extension-returned viewPath. Otherwise fall
-                    // back to the first mode=view command's component (the
-                    // new-schema replacement for the old manifest.defaultView).
-                    const firstViewComponent = this.firstViewComponentById.get(id);
-                    const viewPath = r.viewPath || `${id}/${firstViewComponent ?? 'DefaultView'}`;
-                    this.navigateToView(viewPath);
-                  },
-                }));
-              })
-              .catch((error) => {
-                logService.error(`Error searching in Tier 2 extension ${id}: ${error}`);
-                return [];
-              }),
-          );
-        }
-      });
-    }
+      if (
+        isTier2 &&
+        manifest.searchable &&
+        (enableExtensionSearch || ALWAYS_SEARCHABLE_EXTENSION_IDS.has(id)) &&
+        this.isExtensionEnabled(id)
+      ) {
+        searchPromises.push(
+          extensionIframeManager
+            .sendSearchRequestToExtension(id, query)
+            .then((results) => {
+              return (results || []).map((r: any) => ({
+                ...r,
+                extensionId: id,
+                // Carry the worker-side result-action through explicitly so a
+                // future refactor of the spread can't silently drop them.
+                actionId: r.actionId,
+                actionPayload: r.actionPayload,
+                // Create a host-side action since functions can't be serialized
+                action: () => {
+                  // Prefer the extension-returned viewPath. Otherwise fall
+                  // back to the first mode=view command's component (the
+                  // new-schema replacement for the old manifest.defaultView).
+                  const firstViewComponent = this.firstViewComponentById.get(id);
+                  const viewPath = r.viewPath || `${id}/${firstViewComponent ?? 'DefaultView'}`;
+                  this.navigateToView(viewPath);
+                },
+              }));
+            })
+            .catch((error) => {
+              logService.error(`Error searching in Tier 2 extension ${id}: ${error}`);
+              return [];
+            }),
+        );
+      }
+    });
 
     const SEARCH_TIMEOUT_MS = 200;
 

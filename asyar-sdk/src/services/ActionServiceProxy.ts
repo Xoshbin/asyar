@@ -1,4 +1,9 @@
-import type { IActionService, ExtensionAction, ExtensionActionInput } from '../types';
+import type {
+  ActionPromptOptions,
+  IActionService,
+  ExtensionAction,
+  ExtensionActionInput,
+} from '../types';
 import { ActionContext } from '../types';
 import { BaseServiceProxy } from './BaseServiceProxy';
 import { extensionBridge } from '../ExtensionBridge';
@@ -65,5 +70,9 @@ export class ActionServiceProxy extends BaseServiceProxy implements IActionServi
       .catch((err) =>
         console.warn('[ActionServiceProxy] registerActionHandler round-trip failed:', err),
       );
+  }
+
+  openPrompt(options: ActionPromptOptions): Promise<string | null> {
+    return this.broker.invoke<string | null>('actions:openPrompt', { options });
   }
 }
