@@ -421,4 +421,174 @@ mod tests {
             serde_json::json!(false)
         );
     }
+
+    #[tokio::test]
+    async fn smoke_test_new_user_installs_all_staged_default_extensions_and_respects_uninstall() {
+        let default_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("resources/default-extensions");
+        let staged: Vec<_> = if default_dir.is_dir() {
+            fs::read_dir(&default_dir)
+                .unwrap()
+                .filter_map(|e| e.ok().map(|entry| entry.path()))
+                .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("asyar"))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if staged.is_empty() {
+            // CI / clean checkout without `node scripts/stage-default-extensions.mjs`
+            return;
+        }
+
+        let extensions_dir = tempfile::TempDir::new().unwrap();
+        let mut settings = serde_json::json!({});
+
+        let report = seed_from_dir(&default_dir, extensions_dir.path(), &mut settings)
+            .await
+            .unwrap();
+        assert_eq!(
+            report.seeded.len(),
+            staged.len(),
+            "Every staged .asyar package must seed cleanly on first launch; seeded={:?}",
+            report.seeded
+        );
+
+        // Every seeded extension must pass manifest discovery and consent registration
+        // without prompting the user.
+        for ext_id in &report.seeded {
+            let ext_dir = extensions_dir.path().join(ext_id);
+            let manifest = discovery::read_manifest(&ext_dir.join("manifest.json")).unwrap();
+            let perms = manifest.permissions.clone().unwrap_or_default();
+            let args = manifest.permission_args.clone().unwrap_or_default();
+            let consent: Option<ConsentRecord> = settings["extensions"]["consent"]
+                .get(ext_id)
+                .and_then(|v| serde_json::from_value(v.clone()).ok());
+            assert_eq!(
+                crate::extensions::consent::registration_decision(
+                    false,
+                    &perms,
+                    &args,
+                    consent.as_ref()
+                ),
+                crate::extensions::consent::RegistrationDecision::Register,
+                "Seeded extension {ext_id} must register without a permission prompt"
+            );
+            assert_eq!(
+                settings["extensions"][SEEDED_DEFAULTS_KEY][ext_id],
+                serde_json::json!(true)
+            );
+        }
+
+        // Uninstall one default extension and re-run seeder: it must stay uninstalled.
+        let uninstalled_id = &report.seeded[0];
+        fs::remove_dir_all(extensions_dir.path().join(uninstalled_id)).unwrap();
+        let second_report = seed_from_dir(&default_dir, extensions_dir.path(), &mut settings)
+            .await
+            .unwrap();
+        assert!(second_report.seeded.is_empty());
+        assert!(!extensions_dir.path().join(uninstalled_id).exists());
+    }
+
+    #[tokio::test]
+    async fn smoke_test_existing_user_upgrade_preserves_data_and_migrates_to_tier2() {
+        let default_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("resources/default-extensions");
+        let has_staged = default_dir.is_dir()
+            && fs::read_dir(&default_dir)
+                .unwrap()
+                .filter_map(|e| e.ok())
+                .any(|e| e.path().extension().and_then(|s| s.to_str()) == Some("asyar"));
+        if !has_staged {
+            return;
+        }
+
+        let tmp = tempfile::TempDir::new().unwrap();
+        let store = crate::storage::DataStore::in_memory().unwrap();
+        let conn = store.conn().unwrap();
+
+        // Populate legacy Tier 1 shortcuts, favorites, aliases, and frecency
+        conn.execute_batch(
+            "INSERT INTO shortcuts (id, object_id, item_name, item_type, shortcut, created_at) VALUES
+                ('s1', 'cmd_clipboard-history_show-clipboard', 'Clipboard History', 'command', 'Super+Shift+V', 1.0),
+                ('s2', 'cmd_notes_open-notes', 'Notes', 'command', 'Super+Shift+N', 2.0),
+                ('s3', 'cmd_snippets_open-snippets', 'Snippets', 'command', 'Super+Shift+S', 3.0),
+                ('s4', 'cmd_portals_manage', 'Portals', 'command', 'Super+Shift+P', 4.0),
+                ('s5', 'cmd_portals_dyn_google', 'Search Google', 'command', 'Super+G', 5.0),
+                ('s6', 'cmd_scripts_dyn_deploy', 'Deploy Script', 'command', 'Super+D', 6.0);
+             INSERT INTO search_favorites (object_id) VALUES
+                ('cmd_notes_open-notes'),
+                ('cmd_portals_dyn_google');
+             INSERT INTO item_aliases (object_id, alias, item_name, item_type, created_at) VALUES
+                ('cmd_clipboard-history_show-clipboard', 'cb', 'Clipboard History', 'command', 10);
+             INSERT INTO search_items (id, category, data) VALUES
+                ('cmd_notes_open-notes', 'command', '{\"category\":\"command\",\"id\":\"cmd_notes_open-notes\",\"name\":\"Notes\",\"extension\":\"notes\",\"usageCount\":14,\"lastUsedAt\":1700000000}'),
+                ('cmd_portals_dyn_google', 'command', '{\"category\":\"command\",\"id\":\"cmd_portals_dyn_google\",\"name\":\"Search Google\",\"extension\":\"portals\",\"usageCount\":5,\"lastUsedAt\":1700000000}');",
+        )
+        .unwrap();
+
+        let mut settings = serde_json::json!({
+            "extensions": {
+                "enabled": {
+                    "notes": false,
+                    "scripts": false,
+                    "clipboard-history": true
+                }
+            }
+        });
+
+        let stats = crate::extensions::tier2_migration::migrate_sqlite_tables(&conn).unwrap();
+        assert_eq!(stats.shortcuts_remapped, 4);
+        assert_eq!(stats.favorites_remapped, 1);
+        assert_eq!(stats.aliases_remapped, 1);
+        assert_eq!(stats.search_items_remapped, 1);
+
+        assert!(crate::extensions::tier2_migration::migrate_settings_enabled(&mut settings));
+
+        let extensions_dir = tmp.path().join("extensions");
+        let report = seed_from_dir(&default_dir, &extensions_dir, &mut settings)
+            .await
+            .unwrap();
+        assert!(!report.seeded.is_empty());
+
+        // Static shortcuts remapped; dynamic host shortcuts preserved
+        let remapped_cb: String = conn
+            .query_row(
+                "SELECT shortcut FROM shortcuts WHERE object_id = 'cmd_org.asyar.clipboard-history_show-clipboard'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(remapped_cb, "Super+Shift+V");
+
+        let dyn_portal: String = conn
+            .query_row(
+                "SELECT shortcut FROM shortcuts WHERE object_id = 'cmd_portals_dyn_google'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(dyn_portal, "Super+G");
+
+        // Frecency preserved across remap
+        let notes_data: String = conn
+            .query_row(
+                "SELECT data FROM search_items WHERE id = 'cmd_org.asyar.notes_open-notes'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let parsed: serde_json::Value = serde_json::from_str(&notes_data).unwrap();
+        assert_eq!(parsed["usageCount"], serde_json::json!(14));
+        assert_eq!(parsed["extension"], serde_json::json!("org.asyar.notes"));
+
+        // Disabled legacy features stay disabled under Tier 2 IDs
+        assert_eq!(
+            settings["extensions"]["enabled"]["org.asyar.notes"],
+            serde_json::json!(false)
+        );
+        assert_eq!(
+            settings["extensions"]["enabled"]["org.asyar.scripts"],
+            serde_json::json!(false)
+        );
+    }
 }
