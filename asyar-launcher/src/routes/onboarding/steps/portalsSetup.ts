@@ -1,4 +1,4 @@
-import { portalStore } from '../../../built-in-features/portals/portalStore.svelte';
+import { portalStore } from '../../../services/portals/portalStore.svelte';
 
 const SAMPLE_NAME = 'Search GitHub';
 

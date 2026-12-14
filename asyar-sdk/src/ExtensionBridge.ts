@@ -296,6 +296,9 @@ export class ExtensionBridge {
                   viewPath: r.viewPath,
                   actionId: r.actionId,
                   actionPayload: r.actionPayload,
+                  primaryActionLabel: r.primaryActionLabel,
+                  actions: r.actions,
+                  priority: r.priority,
                   // Do NOT send `action` — functions can't be serialized via postMessage
                 })),
               ];
