@@ -94,7 +94,12 @@ export async function openTerminalAt(dir: string, command?: string): Promise<voi
       kind: 'manual',
       severity: 'warning',
       retryable: false,
-      context: { message: t('features.create_extension.ai.terminal_failed', { command, dir }) },
+      context: {
+        message: t('features.create_extension.ai.terminal_failed', {
+          command: command ?? '',
+          dir,
+        }),
+      },
     });
   }
 }

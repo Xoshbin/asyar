@@ -379,7 +379,7 @@ export class SettingsHandler {
           {
             id: 'scripts',
             title: t('settings.tabs.scripts'),
-            subtitle: t('features.scripts.description'),
+            subtitle: t('features.help.topics.scripts_sub'),
             icon: { kind: 'glyph', name: 'terminal' },
             isBuiltIn: true,
             disableable: false,
