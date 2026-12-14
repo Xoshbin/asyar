@@ -31,8 +31,13 @@ function getLikelyScript(tag: string): string | undefined {
   }
 }
 
+function stripFromFirst(value: string, delimiter: string): string {
+  const idx = value.indexOf(delimiter);
+  return idx === -1 ? value : value.slice(0, idx);
+}
+
 function normalizeLocaleTag(tag: string): string {
-  return tag.trim().replace(/\..*$/, '').replace(/@.*$/, '').replace(/_/g, '-');
+  return stripFromFirst(stripFromFirst(tag.trim(), '.'), '@').replace(/_/g, '-');
 }
 
 /**
