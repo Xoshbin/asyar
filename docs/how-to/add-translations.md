@@ -138,7 +138,7 @@ $effect(() => {
 
 ### Naming Keys
 
-Group keys by where they are used and keep them under an existing namespace: `common.*` for shared words (`common.cancel`, `common.save`), `categories.*` for action groups, and `features.<feature>.*` for built-in features (for example `features.snippets.act.add` for an action and `features.snippets.ui.*` for view text). Reuse an existing `common.*` key instead of adding a duplicate.
+Group keys by where they are used and keep them under an existing namespace: `common.*` for shared words (`common.cancel`, `common.save`), `categories.*` for action groups, and `features.<feature>.*` for built-in host features (for example `features.file_search.act.open` for an action and `features.file_search.ui.*` for view text). Reuse an existing `common.*` key instead of adding a duplicate. Tier 2 extensions bundle their own locale files in their extension package instead of adding keys to the host catalogs.
 
 ---
 
@@ -194,7 +194,9 @@ Languages without a native table fall back to English for these strings.
 
 ---
 
-## 4. Localizing Extension Manifests
+## 4. Localizing Extensions
+
+### Manifest Strings
 
 Extension manifests support multi-lingual strings directly for properties like `title`, `description`, and command names. Provide either a string (default) or an object keyed by language tags:
 
@@ -213,6 +215,21 @@ Extension manifests support multi-lingual strings directly for properties like `
 ```
 
 Asyar's [`i18nService.resolveLocalized()`](../../asyar-launcher/src/services/i18n/i18nService.svelte.ts) automatically resolves the best matching translation based on the active system locale and fallback chains.
+
+### Extension Views and Workers (`asyar-sdk/i18n`)
+
+Extensions that render custom UI or return localized worker results can bundle their own `src/locales/*.json` catalogs and translate them with `createTranslator` from `asyar-sdk/i18n` (zero external dependencies):
+
+```typescript
+import { createTranslator } from 'asyar-sdk/i18n';
+import { environment } from 'asyar-sdk/contracts';
+import en from './locales/en.json';
+import fr from './locales/fr.json';
+
+export const t = createTranslator({ en, fr }, () => environment.locale);
+```
+
+Call `void environment.getEnvironment().catch(() => {});` on view mount or worker activation to ensure `environment.locale` reflects the latest host setting. `createTranslator` handles BCP-47/POSIX candidate chains (`zh-TW` → `zh-Hant`, `zh-SG` → `zh-CN`/`zh-Hans`, `pt` → `pt-BR`), `{param}` interpolation, and automatic fallback to `'en'`.
 
 ---
 

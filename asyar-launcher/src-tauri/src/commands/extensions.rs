@@ -141,6 +141,9 @@ pub async fn discover_extensions(
     registry: tauri::State<'_, ExtensionRegistryState>,
     scheduler: tauri::State<'_, SchedulerState>,
 ) -> Result<Vec<ExtensionRecord>, AppError> {
+    if let Err(e) = extensions::seeder::seed_default_extensions(&app_handle).await {
+        log::warn!("Default extension seeding failed: {}", e);
+    }
     let result = extensions::lifecycle::discover_all(&app_handle, &registry)?;
     // Restart all scheduled tasks based on updated registry
     scheduler::start_all_tasks(&app_handle, &registry, &scheduler)?;

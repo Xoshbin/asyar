@@ -3,6 +3,7 @@
   import type { SettingsHandler } from '../settingsHandlers.svelte';
   import ScheduledTasksSection from '../../../components/settings/ScheduledTasksSection.svelte';
   import RuntimesSection from '../../../components/settings/RuntimesSection.svelte';
+  import SnippetsTextExpansionCard from '../../../components/settings/SnippetsTextExpansionCard.svelte';
   import { t } from '../../../services/i18n';
 
   let {
@@ -29,6 +30,8 @@
 <ScheduledTasksSection />
 
 <RuntimesSection />
+
+<SnippetsTextExpansionCard />
 
 {#if handler.saveError && handler.saveMessage}
   <div class="error-message">{handler.saveMessage}</div>

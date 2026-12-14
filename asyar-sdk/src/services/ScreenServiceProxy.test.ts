@@ -65,4 +65,15 @@ describe('ScreenServiceProxy', () => {
 
     await expect(proxy.captureText()).rejects.toThrow('permission denied');
   });
+
+  it('recognizeImageFile invokes screen:recognizeImageFile with path', async () => {
+    vi.mocked(mockBroker.invoke).mockResolvedValueOnce('hello');
+
+    const result = await proxy.recognizeImageFile('/tmp/img.png');
+
+    expect(mockBroker.invoke).toHaveBeenCalledWith('screen:recognizeImageFile', {
+      path: '/tmp/img.png',
+    });
+    expect(result).toBe('hello');
+  });
 });
