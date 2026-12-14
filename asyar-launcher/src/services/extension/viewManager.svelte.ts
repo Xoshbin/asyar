@@ -71,10 +71,6 @@ class ViewManagerClass {
     }
   }
 
-  hasExtension(extensionId: string): boolean {
-    return this.manifestsMap?.has(extensionId) ?? false;
-  }
-
   navigateToView(viewPath: string, options?: NavigateToViewOptions): void {
     logService.info(`[ViewManager] navigateToView called with path: ${viewPath}`);
     if (!this.manifestsMap) {

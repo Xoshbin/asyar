@@ -96,9 +96,7 @@ export function verifyBuildOutput(
     resolvedWorkerEntry.startsWith(path.resolve(distDir) + path.sep) &&
     fs.existsSync(resolvedWorkerEntry);
   const requiresWorker = !!manifest?.background?.main;
-  const requiresView = manifest?.commands
-    ? manifest.commands.some((c) => c.mode === 'view')
-    : !requiresWorker;
+  const requiresView = manifest?.commands ? manifest.commands.some((c) => c.mode === 'view') : true;
 
   // Legacy single-entry layouts (pre-dual-entry extensions).
   const hasWebApp = fs.existsSync(path.join(distDir, 'index.html'));

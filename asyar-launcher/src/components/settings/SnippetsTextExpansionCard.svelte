@@ -1,6 +1,9 @@
 <script lang="ts">
   import { SettingsCard, SettingsRow, Toggle } from '../index';
-  import { snippetService, enabledPersistence } from '../../services/snippets/snippetService';
+  import {
+    snippetService,
+    enabledPersistence,
+  } from '../../built-in-features/snippets/snippetService';
   import { t } from '../../services/i18n';
 
   let snippetsEnabled = $state(enabledPersistence.loadSync(true));

@@ -2,8 +2,8 @@
   import { listen } from '@tauri-apps/api/event';
   import { platform } from '@tauri-apps/plugin-os';
   import { onMount, type Snippet } from 'svelte';
-  import RuntimeBatchConsentDialog from '../../services/extBuilder/ai-builder/RuntimeBatchConsentDialog.svelte';
-  import { extBuilderRuntimeConsentStore } from '../../services/extBuilder/ai-builder/runtimeConsentStore.svelte';
+  import RuntimeBatchConsentDialog from '../../built-in-features/create-extension/ai-builder/RuntimeBatchConsentDialog.svelte';
+  import { extBuilderRuntimeConsentStore } from '../../built-in-features/create-extension/ai-builder/runtimeConsentStore.svelte';
   import PermissionPromptDialog from '../../built-in-features/mcp/PermissionPromptDialog.svelte';
   import RuntimeConsentDialog from '../../built-in-features/mcp/RuntimeConsentDialog.svelte';
   import { mcpService } from '../../built-in-features/mcp/mcpService.svelte';

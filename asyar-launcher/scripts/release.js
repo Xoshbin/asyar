@@ -90,7 +90,13 @@ try {
     console.log('✓ package.json');
 
     // 2. scaffoldService.ts offline fallback (live regex target)
-    const scaffoldPath = resolve(root, 'src', 'services', 'extBuilder', 'scaffoldService.ts');
+    const scaffoldPath = resolve(
+      root,
+      'src',
+      'built-in-features',
+      'create-extension',
+      'scaffoldService.ts',
+    );
     if (existsSync(scaffoldPath)) {
       const before = readFileSync(scaffoldPath, 'utf8');
       const after = before.replace(
@@ -99,7 +105,7 @@ try {
       );
       if (after !== before) {
         writeFileSync(scaffoldPath, after);
-        filesToAdd.push('src/services/extBuilder/scaffoldService.ts');
+        filesToAdd.push('src/built-in-features/create-extension/scaffoldService.ts');
         console.log('✓ scaffoldService.ts');
       }
     }

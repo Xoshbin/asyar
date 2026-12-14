@@ -329,17 +329,6 @@ export const VALID_PERMISSIONS = [
   'feedback:announce',
   'tools:register',
   'snippets:contribute',
-  'snippets:read',
-  'snippets:manage',
-  'portals:read',
-  'portals:manage',
-  'scripts:read',
-  'scripts:manage',
-  'raycast-import:manage',
-  'usage:read',
-  'usage:send',
-  'extBuilder:read',
-  'extBuilder:manage',
   'runs:track',
   'browser:tabs.read',
   'browser:tabs.write',
@@ -354,7 +343,6 @@ export const VALID_PERMISSIONS = [
   'files:search-provider',
   'notes:read',
   'notes:write',
-  'notes:manage',
   'mcp',
   'ai',
   'ai:web-search',
@@ -645,9 +633,7 @@ export function validateManifest(manifest: AsyarManifest, cwd: string): Validati
     }
   } else {
     if (!manifest.commands || manifest.commands.length === 0) {
-      if (!manifest.background?.main) {
-        errors.push({ field: 'commands', message: 'at least one command is required' });
-      }
+      errors.push({ field: 'commands', message: 'at least one command is required' });
     } else {
       const seenCommandIds = new Set<string>();
       manifest.commands.forEach((cmd, i) => {

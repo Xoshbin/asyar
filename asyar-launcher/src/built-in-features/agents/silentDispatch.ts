@@ -261,7 +261,7 @@ async function applyOutputAction(
 ): Promise<void> {
   if (inputSource === 'shortcodeMiss' && userText) {
     await spinner.dismiss();
-    const { snippetService } = await import('../../services/snippets/snippetService');
+    const { snippetService } = await import('../snippets/snippetService');
     const deleteLen = rawInputLength ?? userText.length + 2;
     await snippetService.expandSnippet(deleteLen, result);
     return;

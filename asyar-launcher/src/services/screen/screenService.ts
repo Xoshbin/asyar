@@ -1,6 +1,6 @@
 import type { PickedColor } from 'asyar-sdk/contracts';
 import { screenPickColor } from '../../lib/ipc/systemCommands';
-import { ocrCaptureScreenTextForExtension, ocrRecognizeImageFile } from '../../lib/ipc/ocrCommands';
+import { ocrCaptureScreenTextForExtension } from '../../lib/ipc/ocrCommands';
 
 /**
  * Host-side thin wrapper over the Rust `screen_pick_color` and `ocr_capture_screen_text` Tauri commands.
@@ -16,13 +16,5 @@ export const screenService = {
   },
   async captureText(_extensionId?: string | null): Promise<string | null> {
     return ocrCaptureScreenTextForExtension();
-  },
-  async recognizeImageFile(
-    extensionIdOrPath: string | null,
-    maybePath?: string,
-  ): Promise<string | null> {
-    const path = maybePath ?? extensionIdOrPath;
-    if (!path) return null;
-    return ocrRecognizeImageFile(path);
   },
 };

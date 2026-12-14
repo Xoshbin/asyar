@@ -371,24 +371,6 @@ export class SettingsHandler {
         ];
       }
 
-      // Scripts UI moved to Tier 2 (org.asyar.scripts), while its settings panel
-      // (watched directories + notification toggles) stays under Built-in Features.
-      if (!this.extensions.some((e) => e.id === 'scripts')) {
-        this.extensions = [
-          ...this.extensions,
-          {
-            id: 'scripts',
-            title: t('settings.tabs.scripts'),
-            subtitle: t('features.help.topics.scripts_sub'),
-            icon: { kind: 'glyph', name: 'terminal' },
-            isBuiltIn: true,
-            disableable: false,
-            enabled: true,
-            commands: [],
-          },
-        ];
-      }
-
       for (const ext of this.extensions) {
         if (!ext.id) continue;
         const extPrefs: PreferenceDeclaration[] = (ext.preferences ??

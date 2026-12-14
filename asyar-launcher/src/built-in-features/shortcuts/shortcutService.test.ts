@@ -56,7 +56,7 @@ vi.mock('../../services/extension/extensionManager.svelte', () => ({
   default: { handleCommandAction: mockHandleCommandAction },
 }));
 
-vi.mock('../../services/portals/portalLifecycle', () => ({
+vi.mock('../portals/portalLifecycle', () => ({
   openPortal: mockOpenPortal,
   portalObjectId: (id: string) => `cmd_portals_dyn_${id}`,
 }));
@@ -90,7 +90,7 @@ vi.mock('../../services/search/stores/search.svelte', () => ({
   searchStores: mockSearchStores,
 }));
 
-vi.mock('../../services/portals/portalStore.svelte', () => ({
+vi.mock('../portals/portalStore.svelte', () => ({
   portalStore: { getById: mockPortalGetById },
 }));
 

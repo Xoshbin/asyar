@@ -108,7 +108,7 @@ vi.mock(
   async () => await import('./__stubs__/Stub.svelte'),
 );
 
-vi.mock('../../../services/snippets/snippetService', () => ({
+vi.mock('../../../built-in-features/snippets/snippetService', () => ({
   snippetService: { setEnabled: vi.fn().mockResolvedValue(undefined) },
   enabledPersistence: { loadSync: vi.fn().mockReturnValue(true) },
 }));
@@ -124,7 +124,11 @@ const builtIn = (id: string, title: string) => ({
   disableable: true,
   enabled: true,
 });
-const features = [builtIn('built-in-notes', 'Notes'), builtIn('agents', 'AI')];
+const features = [
+  builtIn('built-in-notes', 'Notes'),
+  builtIn('snippets', 'Snippets'),
+  builtIn('agents', 'AI'),
+];
 const storeExt = { id: 'org.x.store', title: 'Store Ext', type: 'extension', isBuiltIn: false };
 
 function createHandler(extensions: unknown[] = [...features, storeExt]): SettingsHandler {
@@ -148,7 +152,7 @@ describe('BuiltInFeaturesTab', () => {
   it('lists built-in features only', () => {
     render(BuiltInFeaturesTab, { props: { handler: createHandler() } });
     expect(screen.getByText('Notes')).toBeTruthy();
-    expect(screen.getByText('AI')).toBeTruthy();
+    expect(screen.getByText('Snippets')).toBeTruthy();
     expect(screen.queryByText('Store Ext')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add extension' })).toBeNull();
   });
@@ -160,7 +164,13 @@ describe('BuiltInFeaturesTab', () => {
     expect(screen.queryByTestId('panel-stub')).toBeNull();
 
     await fireEvent.click(screen.getByRole('button', { name: 'settings.nav.back' }));
-    expect(screen.getByText('AI')).toBeTruthy();
+    expect(screen.getByText('Snippets')).toBeTruthy();
+  });
+
+  it('renders the Text Expansion card under the Snippets detail panel', async () => {
+    render(BuiltInFeaturesTab, { props: { handler: createHandler() } });
+    await fireEvent.click(screen.getByText('Snippets'));
+    expect(await screen.findByText('settings.advanced.text_expansion')).toBeTruthy();
   });
 
   it('renders the feature settings component for AI', async () => {
@@ -218,6 +228,7 @@ describe('BuiltInFeaturesTab', () => {
   it.each([
     ['file-search', 'File Search'],
     ['scripts', 'Scripts'],
+    ['clipboard-history', 'Clipboard History'],
     ['agents', 'AI'],
     ['browsers', 'Browsers'],
   ])('renders the settings panel for the real manifest id %s', async (id, title) => {
@@ -238,6 +249,6 @@ describe('BuiltInFeaturesTab', () => {
     expect(
       (screen.getByRole('button', { name: 'settings.nav.back' }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    expect(screen.getByText('AI')).toBeTruthy();
+    expect(screen.getByText('Snippets')).toBeTruthy();
   });
 });

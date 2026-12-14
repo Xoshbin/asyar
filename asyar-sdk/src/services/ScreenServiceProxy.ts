@@ -12,8 +12,4 @@ export class ScreenServiceProxy extends BaseServiceProxy implements IScreenServi
   async captureText(): Promise<string | null> {
     return this.broker.invoke<string | null>('screen:captureText', {});
   }
-
-  async recognizeImageFile(path: string): Promise<string | null> {
-    return this.broker.invoke<string | null>('screen:recognizeImageFile', { path });
-  }
 }

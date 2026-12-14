@@ -255,6 +255,18 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         } as ExtendedManifest,
       ],
       [
+        'screen-ocr',
+        {
+          id: 'screen-ocr',
+          name: 'Screen OCR',
+          description: '',
+          version: '1.0.0',
+          type: 'extension',
+          lifecycle: { disableable: true },
+          commands: [],
+        } as ExtendedManifest,
+      ],
+      [
         'scripts',
         {
           id: 'scripts',
@@ -279,10 +291,34 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         } as ExtendedManifest,
       ],
       [
+        'usage-stats',
+        {
+          id: 'usage-stats',
+          name: 'Usage Stats',
+          description: '',
+          version: '1.0.0',
+          type: 'extension',
+          lifecycle: { disableable: true },
+          commands: [],
+        } as ExtendedManifest,
+      ],
+      [
         'window-management',
         {
           id: 'window-management',
           name: 'Window Management',
+          description: '',
+          version: '1.0.0',
+          type: 'extension',
+          lifecycle: { disableable: true },
+          commands: [],
+        } as ExtendedManifest,
+      ],
+      [
+        'raycast-import',
+        {
+          id: 'raycast-import',
+          name: 'Raycast Import',
           description: '',
           version: '1.0.0',
           type: 'extension',
@@ -317,9 +353,12 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
       expect(extensionStateManager.isExtensionDisableable('calculator')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('mcp')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('portals')).toBe(true);
+      expect(extensionStateManager.isExtensionDisableable('screen-ocr')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('scripts')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('shortcuts')).toBe(true);
+      expect(extensionStateManager.isExtensionDisableable('usage-stats')).toBe(true);
       expect(extensionStateManager.isExtensionDisableable('window-management')).toBe(true);
+      expect(extensionStateManager.isExtensionDisableable('raycast-import')).toBe(true);
     });
   });
 
@@ -356,9 +395,12 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         'calculator',
         'mcp',
         'portals',
+        'screen-ocr',
         'scripts',
         'shortcuts',
+        'usage-stats',
         'window-management',
+        'raycast-import',
       ]) {
         vi.mocked(settingsService.isExtensionEnabled).mockReturnValue(false);
         expect(extensionStateManager.isExtensionEnabled(id)).toBe(false);
@@ -482,9 +524,12 @@ describe('extensionStateManager — disableable lifecycle policy', () => {
         'calculator',
         'mcp',
         'portals',
+        'screen-ocr',
         'scripts',
         'shortcuts',
+        'usage-stats',
         'window-management',
+        'raycast-import',
       ]) {
         vi.clearAllMocks();
         vi.mocked(setExtensionEnabled).mockResolvedValue(true);

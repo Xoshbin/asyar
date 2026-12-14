@@ -7,7 +7,7 @@ import { invokeSafe } from './invokeSafe';
 export async function raycastImportParse(
   path: string,
   password?: string,
-): Promise<import('asyar-sdk/contracts').RaycastParseOutcome> {
+): Promise<import('../../built-in-features/raycast-import/types').ParseOutcome> {
   return invokeSafe('raycast_import_parse', { path, password });
 }
 

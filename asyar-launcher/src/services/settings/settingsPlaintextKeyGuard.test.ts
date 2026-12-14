@@ -80,7 +80,7 @@ describe('Plaintext apiKey guard', () => {
       'bindings.ts',
       'services/profile/providers/aiSettingsSyncProvider.ts',
       'services/profile/types.ts',
-      'services/extBuilder/template/README.md.tmpl',
+      'built-in-features/create-extension/template/README.md.tmpl',
     ]);
     const offenders: string[] = [];
     const walk = (dir: string) => {

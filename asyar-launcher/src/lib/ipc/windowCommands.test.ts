@@ -33,7 +33,7 @@ describe('extension navigation commands from settings', () => {
     await openCreateExtensionWithAi();
 
     expect(mockEmit).toHaveBeenCalledWith('asyar:deeplink:extension', {
-      extensionId: 'org.asyar.create-extension',
+      extensionId: 'create-extension',
       commandId: 'build-with-ai',
       args: {},
     });
@@ -43,7 +43,7 @@ describe('extension navigation commands from settings', () => {
     await openCreateExtension();
 
     expect(mockEmit).toHaveBeenCalledWith('asyar:deeplink:extension', {
-      extensionId: 'org.asyar.create-extension',
+      extensionId: 'create-extension',
       commandId: 'open',
       args: {},
     });

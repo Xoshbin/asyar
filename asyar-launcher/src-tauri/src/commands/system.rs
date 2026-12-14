@@ -200,7 +200,7 @@ pub async fn get_autostart_status(app_handle: AppHandle) -> Result<bool, AppErro
     }
 }
 
-pub(crate) fn build_lan_policy(
+fn build_lan_policy(
     registry: &crate::permissions::ExtensionPermissionRegistry,
     store: &DataStore,
     extension_id: Option<&str>,

@@ -11,7 +11,6 @@ import type {
 } from 'asyar-sdk/contracts';
 import type { ExtendedManifest } from '../../types/ExtendedManifest';
 import { logService } from '../log/logService';
-import { t } from '../i18n';
 import { settingsService } from '../settings/settingsService.svelte';
 import { clipboardHistoryService } from '../clipboard/clipboardHistoryService';
 import { commandService } from './commandService.svelte';
@@ -23,12 +22,6 @@ import { gate } from '../auth/gateService.svelte';
 import { authService } from '../auth/authService.svelte';
 import { extensionStorageService } from '../storage/extensionStorageService';
 import { notesService } from './notesService';
-import { snippetsService } from './snippetsService';
-import { portalsService } from './portalsService';
-import { scriptsService } from './scriptsService';
-import { extBuilderService, setExtBuilderExtensionManager } from './extBuilderService';
-import { raycastImportService } from '../raycastImport/raycastImportService';
-import { getUsageStats, sendUsageNow } from '../../lib/ipc/usageCommands';
 import { extensionPreferencesService } from './extensionPreferencesService.svelte';
 import { extensionCacheService } from '../storage/extensionCacheService';
 import { feedbackService } from '../feedback/feedbackService.svelte';
@@ -66,7 +59,6 @@ import { calculatorEvaluateForExtension } from '../../lib/ipc/calculatorCommands
 import { completeExtensionOnboarding } from '../../lib/ipc/extensionLifecycleCommands';
 import { aiService } from '../ai/aiService';
 import { extensionMcpService } from '../mcp/extensionMcpService';
-import { webPreviewService } from '../webPreview/webPreviewService';
 import type { ManifestTool } from 'asyar-sdk/contracts';
 
 export function buildServiceRegistry(deps: {
@@ -78,7 +70,6 @@ export function buildServiceRegistry(deps: {
   // Maintained in TS so we can replace-by-id on registerTool and remove-by-id
   // on unregisterTool, then push the full set to Rust atomically.
   const toolMap = new Map<string, ManifestTool[]>();
-  setExtBuilderExtensionManager(deps.extensionManager);
 
   return defineServiceRegistry({
     log: logService,
@@ -102,22 +93,9 @@ export function buildServiceRegistry(deps: {
       // positionally after the injected extensionId.
       set: (
         extensionId: string,
-        opts: {
-          options?: SearchBarAccessoryDropdownOption[];
-          value?: string;
-          buttonTitle?: string;
-        },
+        opts: { options?: SearchBarAccessoryDropdownOption[]; value?: string },
       ) => searchBarAccessoryService.set(extensionId, opts ?? {}),
       clear: (extensionId: string) => searchBarAccessoryService.clearForExtension(extensionId),
-      setQuery: async (extensionId: string, query: string) => {
-        const [{ viewManager }, { searchStores }] = await Promise.all([
-          import('./viewManager.svelte'),
-          import('../search/stores/search.svelte'),
-        ]);
-        if (viewManager.activeView?.startsWith(`${extensionId}/`)) {
-          searchStores.query = query;
-        }
-      },
     },
     entitlements: {
       check: (entitlement: string) => gate.allows(entitlement as any),
@@ -125,28 +103,6 @@ export function buildServiceRegistry(deps: {
     },
     storage: extensionStorageService,
     notes: notesService,
-    snippets: snippetsService,
-    portals: portalsService,
-    scripts: scriptsService,
-    extBuilder: extBuilderService,
-    raycastImport: raycastImportService,
-    usage: {
-      getStats: () => getUsageStats(),
-      sendNow: async () => {
-        // An extension IPC call carries no proof of a user gesture, so when
-        // usage sharing is off the host itself must obtain consent (privacy
-        // egress policy). `null` means the user declined.
-        if (settingsService.currentSettings.privacy?.usageShareMode === 'off') {
-          const confirmed = await feedbackService.confirmAlert({
-            title: t('features.usage_stats.send_confirm.title'),
-            message: t('features.usage_stats.send_confirm.message'),
-            confirmText: t('features.usage_stats.send_confirm.confirm'),
-          });
-          if (!confirmed) return null;
-        }
-        return sendUsageNow();
-      },
-    },
     preferences: {
       getAll: (extensionId: string) =>
         extensionPreferencesService.getEffectivePreferences(extensionId),
@@ -313,6 +269,5 @@ export function buildServiceRegistry(deps: {
     },
     ai: aiService,
     mcp: extensionMcpService,
-    webPreview: webPreviewService,
   });
 }
