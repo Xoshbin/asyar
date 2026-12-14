@@ -10,11 +10,16 @@ import { packageExtension, computeChecksum } from '../lib/zip';
 import { getExtensionRepoUrl, saveExtensionRepoUrl } from '../lib/config';
 import {
   isOwnGitRoot,
+  resolveExtensionGitRepo,
   ensureExtensionGitignore,
   ensureInitialCommit,
   findEnclosingParentOrigin,
 } from '../lib/extensionRepo';
-import { checkPublishGitState, checkReleaseTagMatchesHead } from '../lib/publishGitGuard';
+import {
+  readOriginRepo,
+  checkPublishGitState,
+  checkReleaseTagMatchesHead,
+} from '../lib/publishGitGuard';
 import { prepareExtensionForPackaging, readPackagedReadme } from '../lib/packaging';
 
 export function registerPublish(program: Command) {
@@ -68,6 +73,8 @@ export function registerPublish(program: Command) {
 
       let repoUrl: string;
 
+      let gitRepo = resolveExtensionGitRepo(cwd);
+
       if (opts.repo) {
         // Explicit --repo flag — validate it's a GitHub URL, store it, use it
         if (!/github\.com\//.test(opts.repo)) {
@@ -78,15 +85,17 @@ export function registerPublish(program: Command) {
         saveExtensionRepoUrl(manifest.id, repoUrl);
         console.log(chalk.green('✓') + ` Using repo: ${repoUrl}`);
       } else {
-        // Try git remote — but ONLY if `cwd` is its own git root. If
-        // cwd is nested inside a parent repo (e.g. running this from
-        // `monorepo/extensions/foo/`), the parent's origin is NOT our
-        // extension's remote and using it would publish to the wrong
-        // GitHub repo.
+        // Try git remote from the owning repo (either standalone root or
+        // unignored monorepo subdirectory). Gitignored subdirectories (e.g.
+        // `Asyar-Project/extensions/foo/`) return null from
+        // `resolveExtensionGitRepo` so they never hijack the launcher repo.
         let remoteUrl: string | null = null;
-        if (isOwnGitRoot(cwd)) {
+        if (gitRepo) {
           try {
-            remoteUrl = execSync('git remote get-url origin', { cwd, stdio: 'pipe' })
+            remoteUrl = execSync('git remote get-url origin', {
+              cwd: gitRepo.repoRoot,
+              stdio: 'pipe',
+            })
               .toString()
               .trim()
               .replace('git@github.com:', 'https://github.com/')
@@ -235,6 +244,10 @@ export function registerPublish(program: Command) {
         }
       }
 
+      // Refresh repository metadata in case auto-create initialized a new
+      // standalone git repo inside `cwd`.
+      gitRepo = resolveExtensionGitRepo(cwd);
+
       // At this point repoUrl is guaranteed to be set
       const repoMatch = repoUrl.match(/github\.com\/([^\/]+)\/([^\/]+)/);
       if (!repoMatch) {
@@ -262,8 +275,17 @@ export function registerPublish(program: Command) {
         console.log(chalk.green('✓') + ` Commit ${targetSha.slice(0, 7)} is pushed`);
       }
 
+      const owningOrigin = gitRepo ? readOriginRepo(gitRepo.repoRoot) : null;
+      const targetMatchesLocalRepo =
+        Boolean(owningOrigin) &&
+        owningOrigin!.owner.toLowerCase() === owner.toLowerCase() &&
+        owningOrigin!.repo.toLowerCase() === repo.toLowerCase();
+      const useMonorepoLayout = Boolean(gitRepo?.isMonorepo && targetMatchesLocalRepo);
+
       // 6. Check version not already released
-      const releaseTag = `v${manifest.version}`;
+      const releaseTag = useMonorepoLayout
+        ? `${manifest.id}@v${manifest.version}`
+        : `v${manifest.version}`;
       const existingRelease = await github.getRelease(owner, repo, releaseTag);
 
       // 6b. An existing tag (a resumed publish, or one made by hand) must
@@ -282,7 +304,16 @@ export function registerPublish(program: Command) {
 
       // 6c. README ships inside the package, with relative links pinned to
       // this release tag so they work on asyar.org and in the launcher.
-      const packagedReadme = readPackagedReadme(cwd, { owner, repo, ref: releaseTag });
+      const packagedReadme = readPackagedReadme(
+        cwd,
+        {
+          owner,
+          repo,
+          ref: releaseTag,
+          subpath: useMonorepoLayout ? gitRepo?.subdir || undefined : undefined,
+        },
+        useMonorepoLayout ? gitRepo?.repoRoot : undefined,
+      );
 
       // 7. Package
       const pkgSpinner = ora('Packaging extension...').start();

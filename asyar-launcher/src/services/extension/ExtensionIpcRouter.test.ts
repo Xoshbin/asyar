@@ -1592,8 +1592,20 @@ describe('ExtensionIpcRouter — real IPC pipeline tests (Calculator, Screen OCR
       )
         required = 'notes:write';
       else if (
+        apiType.startsWith('asyar:api:notes:upsert') ||
+        apiType.startsWith('asyar:api:notes:update') ||
+        apiType.startsWith('asyar:api:notes:remove') ||
+        apiType.startsWith('asyar:api:notes:togglePin') ||
+        apiType.startsWith('asyar:api:notes:exportMarkdown') ||
+        apiType.startsWith('asyar:api:notes:sticky')
+      )
+        required = 'notes:manage';
+      else if (
         apiType.startsWith('asyar:api:notes:search') ||
-        apiType.startsWith('asyar:api:notes:get')
+        apiType.startsWith('asyar:api:notes:get') ||
+        apiType.startsWith('asyar:api:notes:backlinks') ||
+        apiType.startsWith('asyar:api:notes:subscribeChanged') ||
+        apiType.startsWith('asyar:api:notes:unsubscribeChanged')
       )
         required = 'notes:read';
       else if (apiType.startsWith('asyar:api:mcp:')) required = 'mcp';

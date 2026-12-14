@@ -2,7 +2,10 @@ import type { BuilderProviderConfig } from './providerConfig';
 
 export interface ParsedCliLine {
   step?: string;
+  delta?: string;
   text?: string;
+  error?: string;
+  fatal?: boolean;
 }
 
 /** Builds CLI arguments for `codex exec` in read-only or full-auto workspace mode. */
@@ -16,6 +19,8 @@ export function buildCodexExecArgs(
     'exec',
     '--json',
     '--skip-git-repo-check',
+    '-c',
+    'mcp_servers={}',
     ...(readOnly ? ['--sandbox', 'read-only'] : ['--full-auto']),
     '-C',
     baseDir,
@@ -27,8 +32,52 @@ export function buildCodexExecArgs(
   return args;
 }
 
-/** Builds CLI arguments for non-interactive `agy` runs. */
-export function buildAgyExecArgs(prompt: string, model: string | undefined): string[] {
+/**
+ * Session-only `agy --settings` policy for read-only feasibility checks:
+ * keeps the terminal sandbox on and denies all MCP tools, shell commands, and writes.
+ */
+const AGY_READ_ONLY_SETTINGS = JSON.stringify({
+  enableTerminalSandbox: true,
+  toolPermission: 'request-review',
+  permissions: {
+    deny: ['mcp(*)', 'command(*)', 'write_file(*)'],
+  },
+});
+
+/**
+ * Session-only `agy --settings` policy for unattended extension builds:
+ * - `proceed-in-sandbox` auto-approves commands ONLY while they stay inside the OS
+ *   sandbox (deliberately avoiding `command(...)` allow rules, which would also permit
+ *   unsandboxed host execution via `BypassSandbox`).
+ * - `read_url(...)` scopes sandbox outbound network access to npm packages and Asyar's
+ *   authoring examples/docs; all other domains remain blocked.
+ * - `deny: ["mcp(*)"]` blocks the user's personal MCP servers from the builder run.
+ */
+const AGY_BUILD_SETTINGS = JSON.stringify({
+  enableTerminalSandbox: true,
+  toolPermission: 'proceed-in-sandbox',
+  permissions: {
+    allow: ['read_url(registry.npmjs.org)', 'read_url(raw.githubusercontent.com)'],
+    deny: ['mcp(*)'],
+  },
+});
+
+/**
+ * Builds CLI arguments for non-interactive `agy` runs.
+ * Always enables `--sandbox`, passes a session-only `--settings` policy, and never
+ * passes `--dangerously-skip-permissions`.
+ * - `readOnly = true` (feasibility gate): sandboxed read-only run with commands, writes,
+ *   and personal MCP servers denied.
+ * - `readOnly = false` (extension build): pairs `--sandbox` + `--mode accept-edits` with
+ *   `proceed-in-sandbox` and scoped registry/docs `read_url` grants, attaching `extraDirs`
+ *   via `--add-dir` (e.g. capabilitySpecDir).
+ */
+export function buildAgyExecArgs(
+  prompt: string,
+  model: string | undefined,
+  readOnly = true,
+  extraDirs: string[] = [],
+): string[] {
   const args = [
     '-p',
     prompt,
@@ -36,7 +85,17 @@ export function buildAgyExecArgs(prompt: string, model: string | undefined): str
     'stream-json',
     '--disable-slash-commands',
     '--sandbox',
+    '--settings',
+    readOnly ? AGY_READ_ONLY_SETTINGS : AGY_BUILD_SETTINGS,
   ];
+  if (!readOnly) {
+    args.push('--mode', 'accept-edits');
+  }
+  for (const dir of extraDirs) {
+    if (dir.trim().length > 0) {
+      args.push('--add-dir', dir);
+    }
+  }
   const trimmed = model?.trim() ?? '';
   if (trimmed.length > 0 && !trimmed.startsWith('gemini-1.') && !trimmed.startsWith('gemini-2.')) {
     args.push('--model', trimmed);
@@ -44,13 +103,22 @@ export function buildAgyExecArgs(prompt: string, model: string | undefined): str
   return args;
 }
 
-/** Extracts progress steps and assistant text from a `codex exec --json` JSONL line. */
+/** Extracts progress steps, errors, and assistant text from a `codex exec --json` JSONL line. */
 export function parseCodexJsonLine(line: string): ParsedCliLine {
   let obj: Record<string, unknown>;
   try {
     obj = JSON.parse(line) as Record<string, unknown>;
   } catch {
     return {};
+  }
+  if (obj.type === 'error' && typeof obj.message === 'string' && obj.message.length > 0) {
+    return { error: obj.message };
+  }
+  if (obj.type === 'turn.failed' && typeof obj.error === 'object' && obj.error !== null) {
+    const err = obj.error as { message?: string };
+    if (typeof err.message === 'string' && err.message.length > 0) {
+      return { error: err.message, fatal: true };
+    }
   }
   if (obj.type === 'item.completed' && typeof obj.item === 'object' && obj.item !== null) {
     const item = obj.item as Record<string, unknown>;
@@ -70,13 +138,52 @@ export function parseCodexJsonLine(line: string): ParsedCliLine {
   return {};
 }
 
-/** Extracts progress steps and assistant text from an `agy --output-format stream-json` line. */
+/** Extracts progress steps, errors, and assistant text from an `agy --output-format stream-json` line. */
 export function parseAgyJsonLine(line: string): ParsedCliLine {
   let obj: Record<string, unknown>;
   try {
     obj = JSON.parse(line) as Record<string, unknown>;
   } catch {
     return {};
+  }
+  if (
+    obj.event === 'step_update' &&
+    typeof obj.step_update === 'object' &&
+    obj.step_update !== null
+  ) {
+    const su = obj.step_update as {
+      step_type?: string;
+      text_delta?: string;
+      tool_name?: string;
+      state?: string;
+    };
+    const delta =
+      typeof su.text_delta === 'string' && su.text_delta.length > 0 ? su.text_delta : undefined;
+    let step: string | undefined;
+    if (su.step_type === 'tool' && typeof su.tool_name === 'string' && su.state !== 'DONE') {
+      step = `Using ${su.tool_name}`;
+    } else if (
+      typeof su.step_type === 'string' &&
+      su.step_type !== 'user_input' &&
+      su.step_type !== 'agent_response' &&
+      su.step_type !== 'tool' &&
+      su.state !== 'DONE'
+    ) {
+      step = `Running ${su.step_type}`;
+    }
+    return {
+      ...(delta ? { delta } : {}),
+      ...(step ? { step } : {}),
+    };
+  }
+  if (obj.event === 'result' && typeof obj.result === 'object' && obj.result !== null) {
+    const res = obj.result as { status?: string; response?: string; error?: string };
+    if (res.status === 'ERROR' || (typeof res.error === 'string' && res.error.length > 0)) {
+      return { error: res.error || res.response || 'Antigravity CLI failed', fatal: true };
+    }
+    if (typeof res.response === 'string' && res.response.length > 0) {
+      return { text: res.response };
+    }
   }
   if (obj.type === 'assistant' && typeof obj.message === 'object' && obj.message !== null) {
     const msg = obj.message as { content?: Array<{ type?: string; text?: string; name?: string }> };
@@ -131,10 +238,36 @@ async function runCliProcess(
     }
   }
 
+  // Drain stderr concurrently so a chatty CLI can never block on a full pipe buffer.
+  const stderrPromise = new Response(proc.stderr).text();
+
   let log = '';
   let finalText = '';
+  let accumulatedDeltas = '';
+  let streamError = '';
+  let terminalError = '';
   const decoder = new TextDecoder();
   let buffer = '';
+
+  const processLine = (rawLine: string) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return;
+    const parsed = parseLine(trimmed);
+    if (parsed.step && onStep) onStep(parsed.step);
+    if (parsed.error) {
+      streamError = parsed.error;
+      if (parsed.fatal) terminalError = parsed.error;
+      log = `${log}\n${parsed.error}`.slice(-4000);
+    }
+    if (parsed.delta) {
+      accumulatedDeltas += parsed.delta;
+      log = `${log}${parsed.delta}`.slice(-4000);
+    }
+    if (parsed.text) {
+      finalText = parsed.text;
+      log = `${log}\n${parsed.text}`.slice(-4000);
+    }
+  };
 
   const reader = proc.stdout.getReader();
   while (true) {
@@ -144,30 +277,29 @@ async function runCliProcess(
     const parts = buffer.split('\n');
     buffer = parts.pop() ?? '';
     for (const part of parts) {
-      const trimmed = part.trim();
-      if (!trimmed) continue;
-      const parsed = parseLine(trimmed);
-      if (parsed.step && onStep) onStep(parsed.step);
-      if (parsed.text) {
-        finalText = parsed.text;
-        log = `${log}\n${parsed.text}`.slice(-4000);
-      }
+      processLine(part);
     }
   }
   if (buffer.trim()) {
-    const parsed = parseLine(buffer.trim());
-    if (parsed.text) {
-      finalText = parsed.text;
-      log = `${log}\n${parsed.text}`.slice(-4000);
-    }
+    processLine(buffer);
   }
 
-  const stderrText = await new Response(proc.stderr).text();
-  const exitCode = await proc.exited;
+  const [stderrText, exitCode] = await Promise.all([stderrPromise, proc.exited]);
   if (exitCode !== 0) {
-    throw new Error(stderrText.trim() || `CLI process exited with code ${exitCode}`);
+    throw new Error(
+      stderrText.trim() ||
+        terminalError ||
+        streamError ||
+        `CLI process exited with code ${exitCode}`,
+    );
   }
-  return { finalText, log };
+  if (terminalError) {
+    throw new Error(terminalError);
+  }
+  if (streamError && !finalText && !accumulatedDeltas) {
+    throw new Error(streamError);
+  }
+  return { finalText: finalText || accumulatedDeltas, log };
 }
 
 /** Single-shot text completion via `codex` or `agy` CLI. */
@@ -182,7 +314,7 @@ export async function cliCompleteText(
     const { finalText } = await runCliProcess(cfg.cliPath, args, cwd, parseCodexJsonLine);
     return finalText;
   }
-  const args = buildAgyExecArgs(prompt, cfg.model);
+  const args = buildAgyExecArgs(prompt, cfg.model, true);
   const { finalText } = await runCliProcess(cfg.cliPath, args, cwd, parseAgyJsonLine);
   return finalText;
 }
@@ -193,6 +325,7 @@ export async function runCliAgent(
   opts: {
     prompt: string;
     baseDir: string;
+    capabilitySpecDir?: string;
     onStep: (step: string) => void;
     abortSignal?: AbortSignal;
   },
@@ -209,7 +342,8 @@ export async function runCliAgent(
       opts.abortSignal,
     );
   }
-  const args = buildAgyExecArgs(opts.prompt, cfg.model);
+  const extraDirs = opts.capabilitySpecDir ? [opts.capabilitySpecDir] : [];
+  const args = buildAgyExecArgs(opts.prompt, cfg.model, false, extraDirs);
   return runCliProcess(
     cfg.cliPath,
     args,

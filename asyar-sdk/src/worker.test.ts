@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const WORKER_PROXY_NAMESPACES = [
   'log',
+  'clipboard',
   'storage',
   'notes',
   'cache',
@@ -38,9 +39,14 @@ const WORKER_PROXY_NAMESPACES = [
   'ai',
   'mcp',
   'window',
+  'webPreview',
+  'portals',
+  'raycastImport',
+  'scripts',
+  'usage',
 ] as const;
 
-const VIEW_ONLY_NAMESPACES = ['selection', 'interop', 'clipboard'] as const;
+const VIEW_ONLY_NAMESPACES = ['selection', 'interop', 'extBuilder'] as const;
 
 function setRole(role: string | undefined) {
   if (role === undefined) {

@@ -12,6 +12,8 @@ pub mod lifecycle;
 pub mod onboarding_intercept;
 pub mod onboarding_state;
 pub mod scheduler;
+pub mod seeder;
+pub mod tier2_migration;
 pub mod update_scheduler;
 pub mod updater;
 

@@ -3,6 +3,7 @@ import ptBRCatalog from '../../locales/pt-BR.json';
 import zhCNCatalog from '../../locales/zh-CN.json';
 import zhHantCatalog from '../../locales/zh-Hant.json';
 import frCatalog from '../../locales/fr.json';
+import arCatalog from '../../locales/ar.json';
 import { getSystemLocale } from '../../lib/ipc/commands';
 
 function getNestedValue(obj: Record<string, any>, path: string): string | undefined {
@@ -115,6 +116,8 @@ export class I18nService {
     this.catalogs.set('zh-Hant', zhHantCatalog as Record<string, any>);
     // French is not script-split; the bare tag also covers fr-FR, fr-CA, fr-BE, fr-CH.
     this.catalogs.set('fr', frCatalog as Record<string, any>);
+    // Arabic is written in one script; the bare tag covers ar-EG, ar-SA, ar-AE and the other regions.
+    this.catalogs.set('ar', arCatalog as Record<string, any>);
   }
 
   registerCatalog(locale: string, catalog: Record<string, any>): void {

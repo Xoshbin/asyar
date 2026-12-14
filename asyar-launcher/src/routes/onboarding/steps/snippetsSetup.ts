@@ -1,5 +1,5 @@
-import { snippetStore } from '../../../built-in-features/snippets/snippetStore.svelte';
-import { snippetService } from '../../../built-in-features/snippets/snippetService';
+import { snippetStore } from '../../../services/snippets/snippetStore.svelte';
+import { snippetService } from '../../../services/snippets/snippetService';
 
 export const SAMPLE_KEYWORD = ';email';
 export const SAMPLE_EXPANSION = 'you@example.com';

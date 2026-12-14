@@ -76,6 +76,39 @@ describe('rewriteReadmeLinks', () => {
     );
     expect(relativeImages).toEqual(['docs/a.png', 'b.gif']);
   });
+
+  it('prepends monorepo subpath when provided', () => {
+    const { markdown } = rewriteReadmeLinks('![shot](docs/shot.png) [doc](GUIDE.md)', {
+      owner: 'acme',
+      repo: 'asyar-extensions',
+      ref: 'com.acme.timer@v1.2.0',
+      subpath: 'extensions/timer',
+    });
+    expect(markdown).toBe(
+      '![shot](https://raw.githubusercontent.com/acme/asyar-extensions/com.acme.timer@v1.2.0/extensions/timer/docs/shot.png) ' +
+        '[doc](https://github.com/acme/asyar-extensions/blob/com.acme.timer@v1.2.0/extensions/timer/GUIDE.md)',
+    );
+  });
+
+  it('keeps repository-root links at the repo root in a monorepo', () => {
+    const { markdown, relativeImages, rootRelativeImages } = rewriteReadmeLinks(
+      '[license](/LICENSE) [guide](GUIDE.md) ![root](/docs/banner.png) ![local](docs/shot.png)',
+      {
+        owner: 'acme',
+        repo: 'asyar-extensions',
+        ref: 'com.acme.timer@v1.2.0',
+        subpath: 'extensions/timer',
+      },
+    );
+    expect(markdown).toBe(
+      '[license](https://github.com/acme/asyar-extensions/blob/com.acme.timer@v1.2.0/LICENSE) ' +
+        '[guide](https://github.com/acme/asyar-extensions/blob/com.acme.timer@v1.2.0/extensions/timer/GUIDE.md) ' +
+        '![root](https://raw.githubusercontent.com/acme/asyar-extensions/com.acme.timer@v1.2.0/docs/banner.png) ' +
+        '![local](https://raw.githubusercontent.com/acme/asyar-extensions/com.acme.timer@v1.2.0/extensions/timer/docs/shot.png)',
+    );
+    expect(relativeImages).toEqual(['docs/shot.png']);
+    expect(rootRelativeImages).toEqual(['docs/banner.png']);
+  });
 });
 
 describe('findMissingFiles', () => {

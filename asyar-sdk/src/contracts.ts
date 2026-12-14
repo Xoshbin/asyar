@@ -53,6 +53,9 @@ export type {
   INotesService,
   NoteSearchHit,
   NoteDetail,
+  StoredNoteRecord,
+  NoteSearchResult,
+  NoteUpdateChanges,
   IPreferencesService,
   PreferenceValue,
   IOAuthService,
@@ -197,8 +200,80 @@ export { ToolsServiceProxy } from './services/ToolsServiceProxy';
 
 export type { CompletionRule, WalkthroughTaskDecl } from './contracts/walkthrough';
 
-export type { ShortcodeMap, ISnippetsService } from './contracts/snippets';
+export type {
+  ShortcodeMap,
+  SnippetRecord,
+  SnippetCreateInput,
+  SnippetChanges,
+  SnippetExpansionStatus,
+  ISnippetsService,
+} from './contracts/snippets';
 export { SHORTCODE_PATTERN, isValidShortcode } from './contracts/snippets';
+
+export type {
+  PortalRecord,
+  PortalCreateInput,
+  PortalUpdateChanges,
+  PortalImportItem,
+  PortalImportResult,
+  PortalImportDialogResult,
+  PortalOpenOptions,
+  IPortalsService,
+} from './contracts/portals';
+
+export type {
+  RaycastSourceFormat,
+  RaycastImportSnippet,
+  RaycastImportPortal,
+  RaycastShortcutTarget,
+  RaycastImportShortcut,
+  RaycastImportAlias,
+  RaycastSkippedCounts,
+  RaycastImportBundle,
+  RaycastParseOutcome,
+  RaycastImportSelection,
+  RaycastCategorySummary,
+  RaycastImportSummary,
+  IRaycastImportService,
+} from './contracts/raycastImport';
+
+export type {
+  ScriptMode,
+  ParsedScriptHeader,
+  ScannedScript,
+  ScriptScanIssueReason,
+  ScriptScanIssueFix,
+  ScriptScanIssue,
+  ScriptScanReport,
+  IScriptsService,
+} from './contracts/scripts';
+
+export type { UsageTopItem, UsageStats, IUsageService } from './contracts/usage';
+
+export type {
+  ExtensionType,
+  ScaffoldRequest,
+  AiBuildJobStatus,
+  AiBuildStep,
+  AiBuildPendingQuestion,
+  AiBuildResult,
+  AiBuildFailure,
+  AiBuildJob,
+  AiBuildStartResult,
+  ReadyBuilderProviderSummary,
+  ReadyBuilderProvidersResponse,
+  AiBuildStateSnapshot,
+  CreatedExtensionInfo,
+  SecretScanResult,
+  IExtBuilderService,
+} from './contracts/extBuilder';
+
+export type {
+  IWebPreviewService,
+  WebPreviewResult,
+  WebPreviewUrlOptions,
+  WebPreviewHtmlOptions,
+} from './types/WebPreviewType';
 
 export type {
   IBrowserService,

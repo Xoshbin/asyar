@@ -62,6 +62,13 @@ export interface IWindowManagementService {
   focusWindow(id: string): Promise<void>;
 
   /**
+   * Closes a specific window (by ID from `listWindows()`).
+   *
+   * Requires `window:manage` permission.
+   */
+  closeWindow(id: string): Promise<void>;
+
+  /**
    * Toggles the fullscreen state of the frontmost OS application window.
    *
    * On Windows, this maximizes/restores the window.
@@ -132,6 +139,10 @@ export class WindowManagementServiceProxy
 
   async focusWindow(id: string): Promise<void> {
     return this.broker.invoke('window:focusWindow', { id });
+  }
+
+  async closeWindow(id: string): Promise<void> {
+    return this.broker.invoke('window:closeWindow', { id });
   }
 
   async setFullscreen(enable: boolean): Promise<void> {

@@ -91,6 +91,7 @@ export async function prepareExtensionForPackaging(cwd: string): Promise<AsyarMa
 export function readPackagedReadme(
   cwd: string,
   target: ReadmeLinkTarget | null,
+  repoRoot?: string,
 ): string | undefined {
   const readmePath = path.join(cwd, 'README.md');
   if (!fs.existsSync(readmePath)) return undefined;
@@ -98,11 +99,14 @@ export function readPackagedReadme(
   const original = fs.readFileSync(readmePath, 'utf8');
   // The rewrite also finds the relative images; without a target the
   // rewritten text is discarded, so the placeholder never ships.
-  const { markdown, relativeImages } = rewriteReadmeLinks(
+  const { markdown, relativeImages, rootRelativeImages } = rewriteReadmeLinks(
     original,
     target ?? { owner: '_', repo: '_', ref: '_' },
   );
-  const missing = findMissingFiles(cwd, relativeImages);
+  const missing = [
+    ...findMissingFiles(cwd, relativeImages),
+    ...findMissingFiles(repoRoot ?? cwd, rootRelativeImages).map((f) => `/${f}`),
+  ];
   if (missing.length > 0) {
     console.error(chalk.red('\n✗ README.md shows images that do not exist:'));
     missing.forEach((file) => console.error(chalk.red(`    ${file}`)));

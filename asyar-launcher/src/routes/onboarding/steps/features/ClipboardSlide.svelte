@@ -1,6 +1,5 @@
 <script lang="ts">
   import { t } from '../../../../services/i18n';
-  import clipboardIcon from '../../../../built-in-features/clipboard-history/assets/icon.png';
   import MiniLauncherDemo from './MiniLauncherDemo.svelte';
 </script>
 
@@ -9,7 +8,7 @@
   actionLabel="Paste"
   rows={[
     {
-      icon: clipboardIcon,
+      icon: 'icon:clipboard',
       title: t('onboarding.tour.reel_clipboard_row1'),
       subtitle: 'Text',
       accessory: '2m ago',

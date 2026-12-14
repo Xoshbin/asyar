@@ -1,6 +1,6 @@
 [package]
 name = "asyar"
-version = "0.1.3-0"
+version = "0.1.3-2"
 description = "A fast, open-source launcher for macOS, Windows, and Linux."
 authors = ["Khoshbin Ali <xoshbin@gmail.com>"]
 license = "GPL-3.0-only"
@@ -120,7 +120,6 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 # reqwest is host-side Rust HTTP (downloads, the auth/API client, sidecar
 # fetches) that runs in the Rust process with no webview origin.
 reqwest = { version = "0.12", features = ["json", "stream"] } # host-side Rust HTTP
-zip = { version = "4.6", default-features = false, features = ["deflate"] } # For extracting zip files
 futures-util = "0.3" # For stream handling
 tokio-util = { version = "0.7", features = ["codec"] } # For async file I/O helpers
 tokio-tungstenite = { version = "0.21", features = ["native-tls"] }

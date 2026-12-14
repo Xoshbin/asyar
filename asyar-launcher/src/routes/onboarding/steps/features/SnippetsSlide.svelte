@@ -2,8 +2,8 @@
   import { onMount } from 'svelte';
   import { t } from '../../../../services/i18n';
   import { Button } from '../../../../components';
-  import { snippetStore } from '../../../../built-in-features/snippets/snippetStore.svelte';
-  import { snippetService } from '../../../../built-in-features/snippets/snippetService';
+  import { snippetStore } from '../../../../services/snippets/snippetStore.svelte';
+  import { snippetService } from '../../../../services/snippets/snippetService';
   import AccessibilityGate from '../AccessibilityGate.svelte';
   import ExpansionField from './ExpansionField.svelte';
   import {
