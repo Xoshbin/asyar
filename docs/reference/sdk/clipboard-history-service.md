@@ -6,7 +6,7 @@ and live in the view's proxy bag.
 **Permission required:**
 
 - `clipboard:read`: explicit current clipboard reads (`readCurrentClipboard`, `readCurrentText`).
-- `clipboard:write`: clipboard writes and simulated paste (`writeToClipboard`, `pasteItem`, `simulatePaste`).
+- `clipboard:write`: clipboard writes and simulated paste (`writeToClipboard`, `copyMerged`, `pasteItem`, `simulatePaste`).
 - `clipboard-history:read`: querying stored history (`getRecentItems`, `searchHistory`).
 - `clipboard-history:capture`: subscribing to background capture (`subscribeCapture`, `unsubscribeCapture`).
 - `clipboard-history:manage`: managing stored history (`deleteItem`, `toggleItemFavorite`, `clearNonFavorites`).
@@ -24,6 +24,7 @@ interface IClipboardHistoryService {
 
   // Write (requires clipboard:write)
   writeToClipboard(item: ClipboardHistoryItem): Promise<void>;
+  copyMerged(ids: string[]): Promise<ClipboardMergeCopyResult>;
   pasteItem(item: ClipboardHistoryItem): Promise<void>;
   simulatePaste(): Promise<boolean>;
 
@@ -90,6 +91,15 @@ interface ClipboardHistoryItem {
   sourceApp?: ClipboardSourceApp;
   customTitle?: string;
 }
+
+// Result of copyMerged()
+interface ClipboardMergeCopyResult {
+  copied: boolean; // true when merged text was written to the clipboard
+  // Image and file items left out of the merge. Ids that no longer exist and
+  // items with no content are also left out but NOT counted, so 0 does not
+  // guarantee every requested item was included.
+  skippedCount: number;
+}
 ```
 
 **Usage:**
@@ -129,6 +139,15 @@ await clip.writeToClipboard({
   favorite: false,
 });
 
+// Merge several history items (in the order given) and copy the result to the
+// clipboard as plain text, without pasting. HTML/RTF items are reduced to their
+// text, items are joined with newlines, and images/files are skipped and counted.
+const { copied, skippedCount } = await clip.copyMerged(items.slice(0, 2).map((item) => item.id));
+if (!copied) {
+  // Fewer than two ids, or nothing mergeable (empty / whitespace-only result).
+  // The clipboard was left untouched.
+}
+
 // Paste an item by simulating keyboard paste
 await clip.pasteItem(items[0]);
 
@@ -154,5 +173,12 @@ if (current.type === 'rtf') {
   const plain = await clip.stripRtf(current.content);
 }
 ```
+
+**`copyMerged(ids)`** only writes to the clipboard. It does not check Accessibility
+permission, hide the launcher window, or simulate a paste, so call `hideWindow()`
+yourself if the launcher should close afterwards. With fewer than two ids it returns
+`{ copied: false, skippedCount: 0 }`; when the merged text is empty or whitespace-only
+it returns `copied: false` with the `skippedCount` preserved. In both cases nothing is
+written. Requires `asyar-sdk` 4.24.0 or later.
 
 ---

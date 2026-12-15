@@ -358,5 +358,15 @@ describe('ClipboardHistoryServiceProxy', () => {
       });
       expect(res).toEqual({ pasted: true, skippedCount: 0 });
     });
+
+    it('copyMerged invokes clipboard:copyMerged', async () => {
+      const proxy = new ClipboardHistoryServiceProxy();
+      vi.mocked(messageBroker.invoke).mockResolvedValueOnce({ copied: true, skippedCount: 1 });
+      const res = await proxy.copyMerged(['id-1', 'id-2']);
+      expect(messageBroker.invoke).toHaveBeenCalledWith('clipboard:copyMerged', {
+        ids: ['id-1', 'id-2'],
+      });
+      expect(res).toEqual({ copied: true, skippedCount: 1 });
+    });
   });
 });

@@ -4,6 +4,7 @@ import type {
   ClipboardHistoryItem,
   ClipboardInitialPage,
   ClipboardItemType,
+  ClipboardMergeCopyResult,
   ClipboardMergePasteResult,
   ClipboardOlderPage,
   ClipboardSearchResult,
@@ -51,6 +52,12 @@ export interface IClipboardHistoryService {
    * Performs host accessibility permission checks before pasting.
    */
   pasteMerged(ids: string[]): Promise<ClipboardMergePasteResult>;
+  /**
+   * Merge multiple text items (in `ids` order) and write the result to the system
+   * clipboard as plain text, without pasting. Merging is identical to `pasteMerged`.
+   * Does not check accessibility permission, hide the launcher, or simulate a paste.
+   */
+  copyMerged(ids: string[]): Promise<ClipboardMergeCopyResult>;
   toggleItemFavorite(itemId: string): Promise<boolean>;
   deleteItem(itemId: string): Promise<boolean>;
   clearNonFavorites(): Promise<boolean>;

@@ -45,6 +45,7 @@ import {
   type ClipboardFilter,
   type ClipboardHistoryItem,
   type ClipboardInitialPage,
+  type ClipboardMergeCopyResult,
   type ClipboardMergePasteResult,
   type ClipboardOlderPage,
   type ClipboardSearchResult,
@@ -932,6 +933,31 @@ export class ClipboardHistoryService implements IClipboardHistoryService {
       favorite: false,
     });
     return { pasted: true, skippedCount };
+  }
+
+  /**
+   * Merge the given items' text (same native merge as `pasteMerged`) and put it
+   * on the system clipboard as plain text. Never pastes: no Accessibility check,
+   * no window hide, no synthetic keystroke. Closing the launcher is the caller's call.
+   */
+  public async copyMerged(ids: string[]): Promise<ClipboardMergeCopyResult> {
+    if (ids.length < 2) {
+      return { copied: false, skippedCount: 0 };
+    }
+    const merged = await commands.clipboardGetMergedText(ids);
+    const text = merged?.text ?? '';
+    const skippedCount = merged?.skippedCount ?? 0;
+    if (!text.trim()) {
+      return { copied: false, skippedCount };
+    }
+    await this.writeToClipboard({
+      id: 'merged-selection',
+      type: ClipboardItemType.Text,
+      content: text,
+      createdAt: Date.now(),
+      favorite: false,
+    });
+    return { copied: true, skippedCount };
   }
 
   /**

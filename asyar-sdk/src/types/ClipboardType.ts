@@ -108,3 +108,8 @@ export interface ClipboardMergePasteResult {
   pasted: boolean;
   skippedCount: number;
 }
+
+export interface ClipboardMergeCopyResult {
+  copied: boolean;
+  skippedCount: number;
+}

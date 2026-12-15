@@ -207,6 +207,7 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'clipboard:listSourceApps': [],
   'clipboard:getItem': ['id'],
   'clipboard:pasteMerged': ['ids'],
+  'clipboard:copyMerged': ['ids'],
   'clipboard:toggleItemFavorite': ['itemId'],
   'clipboard:deleteItem': ['itemId'],
   'clipboard:clearNonFavorites': [],
