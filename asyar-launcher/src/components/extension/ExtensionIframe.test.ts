@@ -195,6 +195,28 @@ describe('ExtensionIframe', () => {
     expect(themeCall![0].payload['color-scheme']).toBe('light');
   });
 
+  it('resends theme variables on live footer style switch', async () => {
+    const { container } = render(ExtensionIframe, {
+      extensionId: 'org.asyar.google-translate',
+      view: 'org.asyar.google-translate/TranslateView',
+      manifest: null,
+    });
+
+    const iframe = container.querySelector('iframe') as HTMLIFrameElement;
+    const postMessage = mockIframePostMessage(iframe);
+
+    await fireEvent.load(iframe);
+    postMessage.mockClear();
+
+    document.documentElement.dataset.footerStyle = 'glass';
+    await Promise.resolve();
+    await Promise.resolve();
+    delete document.documentElement.dataset.footerStyle;
+
+    const themeCall = postMessage.mock.calls.find(([msg]) => msg?.type === 'asyar:theme:variables');
+    expect(themeCall![0].payload).toHaveProperty('--shell-safe-bottom');
+  });
+
   it('falls back to prefers-color-scheme when data-theme is unset', () => {
     vi.stubGlobal(
       'matchMedia',
