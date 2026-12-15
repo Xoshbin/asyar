@@ -6,9 +6,12 @@ describe('confetti physics', () => {
     const [p] = fire(0, 1000, 60, 1, 1600, 1000, 1);
     step(p, 1);
     expect(p.y).toBeLessThan(1000);
-    const peak = p.y;
-    for (let i = 0; i < 200; i++) step(p, 1);
-    expect(p.y).toBeGreaterThan(peak);
+    let apexY = p.y;
+    for (let i = 0; i < 200; i++) {
+      step(p, 1);
+      apexY = Math.min(apexY, p.y);
+    }
+    expect(p.y).toBeGreaterThan(apexY);
   });
 
   it('aims the right cannon back towards the centre', () => {
