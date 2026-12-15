@@ -10,6 +10,8 @@ import {
   type UninstallScanResult,
 } from '../../lib/ipc/applicationCommands';
 import { syncApplicationIndex, listApplications } from '../../lib/ipc/commands';
+import { getHostPlatform } from '../../lib/keyboard/hostPlatform';
+import { logService } from '../log/logService';
 
 export type { AppDataPath, UninstallScanResult } from '../../lib/ipc/applicationCommands';
 
@@ -21,6 +23,20 @@ export type { AppDataPath, UninstallScanResult } from '../../lib/ipc/application
  * `appEvents:*` namespace, not through this service.
  */
 export class ApplicationService {
+  #uninstallListeners = new Set<(path: string) => void>();
+
+  /**
+   * Subscribe to applications Asyar has uninstalled, keyed by app path.
+   * Lets per-app state (shortcuts, …) be cleaned up without this low-level
+   * service importing the features that own it.
+   */
+  onUninstalled(listener: (path: string) => void): () => void {
+    this.#uninstallListeners.add(listener);
+    return () => {
+      this.#uninstallListeners.delete(listener);
+    };
+  }
+
   async getFrontmostApplication(): Promise<FrontmostApplication | null> {
     return getFrontmostApplication();
   }
@@ -67,9 +83,21 @@ export class ApplicationService {
    * pass-through. The application-index watcher detects the bundle
    * disappearing from the scanned directory and fires
    * `applications-changed` on its own — no manual sync needed.
+   *
+   * `onUninstalled` listeners fire on macOS only: there the bundle is gone
+   * once the command resolves. On Windows the command only launches the
+   * vendor uninstaller, which the user can still cancel.
    */
   async uninstallApplication(path: string, dataPaths: string[] = []): Promise<void> {
     await uninstallApplication(path, dataPaths);
+    if (getHostPlatform() !== 'macos') return;
+    for (const listener of this.#uninstallListeners) {
+      try {
+        listener(path);
+      } catch (err) {
+        logService.warn(`onUninstalled listener threw for '${path}': ${err}`);
+      }
+    }
   }
 
   /**

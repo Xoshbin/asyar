@@ -1677,7 +1677,11 @@
   },
   "components": {
     "shortcut_recorder": {
-      "placeholder": "Cliquez pour enregistrer un raccourci"
+      "placeholder": "Cliquez pour enregistrer un raccourci",
+      "already_assigned": "Déjà attribué à « {name} »",
+      "reassign_prompt": "« {name} » utilise déjà ce raccourci. Le réattribuer ?",
+      "reassign": "Réattribuer",
+      "release_failed": "Impossible de retirer le raccourci de « {name} »"
     },
     "arg_input": {
       "placeholder": "Saisie…"

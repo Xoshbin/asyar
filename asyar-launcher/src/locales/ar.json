@@ -1677,7 +1677,11 @@
   },
   "components": {
     "shortcut_recorder": {
-      "placeholder": "انقر لتسجيل اختصار"
+      "placeholder": "انقر لتسجيل اختصار",
+      "already_assigned": "مُعيّن بالفعل لـ «{name}»",
+      "reassign_prompt": "«{name}» يستخدم هذا الاختصار بالفعل. هل تريد إعادة تعيينه؟",
+      "reassign": "إعادة تعيين",
+      "release_failed": "تعذّرت إزالة الاختصار من «{name}»"
     },
     "arg_input": {
       "placeholder": "إدخال…"

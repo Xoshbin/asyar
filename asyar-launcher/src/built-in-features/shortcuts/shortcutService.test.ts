@@ -47,6 +47,11 @@ vi.mock('../../services/application/applicationsService', () => ({
   applicationService: { open: mockAppOpen },
 }));
 
+const mockOnUninstalled = vi.hoisted(() => vi.fn().mockReturnValue(() => {}));
+vi.mock('../../services/application/applicationService', () => ({
+  applicationService: { onUninstalled: mockOnUninstalled },
+}));
+
 vi.mock('../../services/extension/commandService.svelte', () => ({
   commandService: { executeCommand: mockExecuteCommand },
 }));
@@ -295,6 +300,163 @@ describe('register', () => {
 });
 
 // ── unregister ────────────────────────────────────────────────────────────────
+
+describe('releaseShortcut', () => {
+  it('removes the shortcut from the item that holds it', async () => {
+    const zen = makeShortcut({ objectId: 'app_zen', itemName: 'Zen', shortcut: 'Alt+B' });
+    mockStoreGetAll.mockReturnValue([zen]);
+    mockStoreGetByObjectId.mockImplementation((id: string) =>
+      mockStoreRemove.mock.calls.length === 0 && id === 'app_zen' ? zen : undefined,
+    );
+    const released = await shortcutService.releaseShortcut('Alt+B', 'app_librewolf');
+    expect(mockUnregisterItemShortcut).toHaveBeenCalledWith('Alt', 'B');
+    expect(mockStoreRemove).toHaveBeenCalledWith('app_zen');
+    expect(released).toEqual(zen);
+  });
+
+  it('restoreShortcut re-registers and re-stores the released binding', async () => {
+    const zen = makeShortcut({ objectId: 'app_zen', itemName: 'Zen', shortcut: 'Alt+B' });
+    await shortcutService.restoreShortcut(zen);
+    expect(mockRegisterItemShortcut).toHaveBeenCalledWith('app_zen', 'Alt', 'B');
+    expect(mockStoreAdd).toHaveBeenCalledWith(zen);
+  });
+
+  it('restoreShortcut does not overwrite a newer binding for the same item', async () => {
+    const old = makeShortcut({ objectId: 'app_zen', shortcut: 'Alt+B' });
+    mockStoreGetByObjectId.mockReturnValue(
+      makeShortcut({ objectId: 'app_zen', shortcut: 'Alt+A' }),
+    );
+    await shortcutService.restoreShortcut(old);
+    expect(mockRegisterItemShortcut).not.toHaveBeenCalled();
+    expect(mockStoreAdd).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the same chord (keeps the native binding)', 'Alt+B', false],
+    ['a different chord (drops the stale binding)', 'Alt+A', true],
+  ])(
+    'restoreShortcut racing a newer entry for the same item on %s',
+    async (_label, newerChord, expectUnregister) => {
+      const old = makeShortcut({ objectId: 'app_zen', shortcut: 'Alt+B' });
+      const newer = makeShortcut({ objectId: 'app_zen', shortcut: newerChord, itemName: 'Zen 2' });
+      let stored: typeof newer | undefined;
+      mockStoreGetByObjectId.mockImplementation(() => stored);
+      mockRegisterItemShortcut.mockImplementationOnce(async () => {
+        stored = newer; // sync lands while the native registration is pending
+        return true;
+      });
+      await shortcutService.restoreShortcut(old);
+      expect(mockStoreAdd).not.toHaveBeenCalled();
+      if (expectUnregister) {
+        expect(mockUnregisterItemShortcut).toHaveBeenCalledWith('Alt', 'B');
+      } else {
+        expect(mockUnregisterItemShortcut).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it('restoreShortcut skips when another item now holds the chord', async () => {
+    const old = makeShortcut({ objectId: 'app_zen', shortcut: 'Alt+B' });
+    mockStoreGetAll.mockReturnValue([makeShortcut({ objectId: 'app_other', shortcut: 'Alt+B' })]);
+    await shortcutService.restoreShortcut(old);
+    expect(mockRegisterItemShortcut).not.toHaveBeenCalled();
+    expect(mockStoreAdd).not.toHaveBeenCalled();
+  });
+
+  it('throws when the holder cannot be unregistered', async () => {
+    const zen = makeShortcut({ objectId: 'app_zen', itemName: 'Zen', shortcut: 'Alt+B' });
+    mockStoreGetAll.mockReturnValue([zen]);
+    mockStoreGetByObjectId.mockReturnValue(zen);
+    mockUnregisterItemShortcut.mockRejectedValueOnce(new Error('bad modifier'));
+    await expect(shortcutService.releaseShortcut('Alt+B', 'app_librewolf')).rejects.toThrow();
+    expect(mockStoreRemove).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op when nothing holds the shortcut', async () => {
+    await shortcutService.releaseShortcut('Alt+B', 'app_librewolf');
+    expect(mockUnregisterItemShortcut).not.toHaveBeenCalled();
+  });
+
+  it('refuses to release the launcher toggle', async () => {
+    await expect(shortcutService.releaseShortcut('Alt+Space', 'app_x')).rejects.toThrow();
+    expect(mockUnregisterItemShortcut).not.toHaveBeenCalled();
+  });
+});
+
+describe('unregisterApplicationByPath', () => {
+  it('drops application shortcuts bound to the uninstalled path only', async () => {
+    const zen = makeShortcut({
+      objectId: 'app_zen',
+      itemPath: '/Applications/Zen.app',
+      shortcut: 'Alt+B',
+    });
+    const other = makeShortcut({
+      objectId: 'app_other',
+      itemPath: '/Applications/Other.app',
+      shortcut: 'Alt+A',
+    });
+    mockStoreGetAll.mockReturnValue([zen, other]);
+    const removed = new Set<string>();
+    mockStoreRemove.mockImplementationOnce((id: string) => removed.add(id));
+    mockStoreGetByObjectId.mockImplementation((id: string) =>
+      removed.has(id) ? undefined : [zen, other].find((s) => s.objectId === id),
+    );
+    await shortcutService.unregisterApplicationByPath('/Applications/Zen.app');
+    expect(mockStoreRemove).toHaveBeenCalledTimes(1);
+    expect(mockStoreRemove).toHaveBeenCalledWith('app_zen');
+  });
+
+  it('still drops the stored binding when the OS unregister rejects', async () => {
+    const zen = makeShortcut({
+      objectId: 'app_zen',
+      itemPath: '/Applications/Zen.app',
+      shortcut: 'Option+K',
+    });
+    mockStoreGetAll.mockReturnValue([zen]);
+    mockStoreGetByObjectId.mockReturnValue(zen);
+    mockUnregisterItemShortcut.mockRejectedValueOnce(new Error('invalid modifier'));
+    await expect(
+      shortcutService.unregisterApplicationByPath('/Applications/Zen.app'),
+    ).resolves.toBeUndefined();
+    expect(mockStoreRemove).toHaveBeenCalledWith('app_zen');
+  });
+
+  it('init subscribes to app uninstalls and cleans up their shortcuts', async () => {
+    // Fresh instance: the shared singleton may already be initialised by an earlier test.
+    vi.resetModules();
+    const { shortcutService: fresh } = await import('./shortcutService');
+    await fresh.init();
+    expect(mockOnUninstalled).toHaveBeenCalledTimes(1);
+    const zen = makeShortcut({ objectId: 'app_zen', itemPath: '/Applications/Zen.app' });
+    mockStoreGetAll.mockReturnValue([zen]);
+    mockStoreGetByObjectId.mockReturnValue(zen);
+    const listener = mockOnUninstalled.mock.calls[0][0] as (path: string) => void;
+    listener('/Applications/Zen.app');
+    await vi.waitFor(() => expect(mockStoreRemove).toHaveBeenCalledWith('app_zen'));
+  });
+});
+
+describe('register rollback', () => {
+  it("restores the item's previous shortcut when the new one fails to register", async () => {
+    const previous = makeShortcut({ objectId: 'obj-1', shortcut: 'Alt+A' });
+    let stored: typeof previous | undefined = previous;
+    mockStoreGetByObjectId.mockImplementation((id: string) =>
+      id === 'obj-1' ? stored : undefined,
+    );
+    mockStoreRemove.mockImplementation(() => (stored = undefined));
+    mockRegisterItemShortcut
+      .mockRejectedValueOnce(new Error('OS refused'))
+      .mockResolvedValueOnce(true);
+
+    await expect(
+      shortcutService.register('obj-1', 'Test App', 'application', 'Alt+B'),
+    ).rejects.toThrow('OS refused');
+
+    expect(mockRegisterItemShortcut).toHaveBeenLastCalledWith('obj-1', 'Alt', 'A');
+    expect(mockStoreAdd).toHaveBeenCalledWith(previous);
+    mockStoreRemove.mockReset();
+  });
+});
 
 describe('unregister', () => {
   it('does nothing when no shortcut exists for the objectId', async () => {
