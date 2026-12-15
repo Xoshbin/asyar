@@ -28,6 +28,7 @@
       <SegmentedControl
         {options}
         bind:value={crashMode}
+        ariaLabel={t('settings.privacy.crash_reports')}
         onchange={(v) =>
           settingsService.updateSettings('privacy', { crashReportMode: v as CrashReportMode })}
       />
@@ -40,6 +41,7 @@
       <SegmentedControl
         {options}
         bind:value={usageMode}
+        ariaLabel={t('settings.privacy.usage_share')}
         onchange={(v) =>
           settingsService.updateSettings('privacy', { usageShareMode: v as UsageShareMode })}
       />

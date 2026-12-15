@@ -5,11 +5,12 @@ export interface OnboardingKeydownOptions {
   primaryOnModEnter?: boolean;
 }
 
-// Enter belongs to whatever is focused here: typing, clicking a button, recording a hotkey.
+// Enter belongs to whatever is focused here: typing, clicking a button, following a link, recording a hotkey.
 function ownsEnter(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
-    target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName)
+    target.isContentEditable ||
+    ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target.tagName)
   );
 }
 

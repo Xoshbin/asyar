@@ -47,7 +47,11 @@
 </script>
 
 {#if provider}
-  <textarea class="ai-slide__field" bind:value={text} disabled={running}></textarea>
+  <textarea
+    class="ai-slide__field"
+    aria-label={t('onboarding.tour.ai_title')}
+    bind:value={text}
+    disabled={running}></textarea>
   <div class="ai-slide__footer">
     <Button onclick={fix} disabled={running}>
       {running ? t('onboarding.tour.ai_fixing') : t('onboarding.tour.ai_fix')}

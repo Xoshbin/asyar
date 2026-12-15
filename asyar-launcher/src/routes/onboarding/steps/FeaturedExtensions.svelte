@@ -100,8 +100,9 @@
         }
       }),
     );
+    if (destroyed) return;
     await refreshInstalled();
-    await onDone();
+    if (!destroyed) await onDone();
   }
 
   $effect(() => {
@@ -121,6 +122,7 @@
     });
   });
 
+  let destroyed = false;
   onMount(() => {
     let unlisten: (() => void) | undefined;
 
@@ -143,6 +145,7 @@
     void load();
 
     return () => {
+      destroyed = true;
       window.removeEventListener('store-extension-installed', handleUpdate);
       window.removeEventListener('store-extension-uninstalled', handleUpdate);
       window.removeEventListener('store-extension-updated', handleUpdate);

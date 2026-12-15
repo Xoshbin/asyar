@@ -15,14 +15,19 @@ export async function goBackStep(): Promise<void> {
   await onboardingService.goBack();
 }
 
+let backJumpInFlight = false;
+
 // shortcut: walks the Rust cursor back one call at a time, add a jump command if hops get long.
 export async function goBackToStep(step: OnboardingStepKind): Promise<void> {
+  if (backJumpInFlight) return;
+  backJumpInFlight = true;
   let state = onboardingService.state;
   try {
     while (state && state.current !== step && state.position > 1) {
       state = await onboardingCommands.goBack();
     }
   } finally {
+    backJumpInFlight = false;
     onboardingService.state = state;
   }
 }

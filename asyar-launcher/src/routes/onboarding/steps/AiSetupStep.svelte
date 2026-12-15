@@ -120,6 +120,7 @@
   async function recordGrammarHotkey(detail: { modifier: string; key: string }): Promise<true> {
     grammarModifier = detail.modifier;
     grammarKey = detail.key;
+    grammarReady = false;
     return true;
   }
 
@@ -127,6 +128,7 @@
     grammarWorking = true;
     grammarError = '';
     try {
+      await agentService.init();
       const res = await setUpHiddenCommand(grammarModifier, grammarKey);
       grammarReady = res.ok;
       if (!res.ok) grammarError = res.error ?? t('onboarding.generic_error');

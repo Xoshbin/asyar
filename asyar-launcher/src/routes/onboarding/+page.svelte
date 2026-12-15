@@ -20,6 +20,9 @@
   const state = $derived(onboardingService.state);
   const nav = $derived(onboardingNav.current);
 
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   // Slide direction follows travel: forward enters from the right, Back from the left.
   let lastPosition = 0;
   const direction = $derived.by(() => {
@@ -46,8 +49,17 @@
       {#key state.current}
         <div
           class="onboarding-stage__step custom-scrollbar"
-          in:fly={{ x: 32 * direction, duration: 360, delay: 140, easing: cubicOut }}
-          out:fly={{ x: -32 * direction, duration: 160, easing: cubicIn }}
+          in:fly={{
+            x: prefersReducedMotion() ? 0 : 32 * direction,
+            duration: prefersReducedMotion() ? 0 : 360,
+            delay: prefersReducedMotion() ? 0 : 140,
+            easing: cubicOut,
+          }}
+          out:fly={{
+            x: prefersReducedMotion() ? 0 : -32 * direction,
+            duration: prefersReducedMotion() ? 0 : 160,
+            easing: cubicIn,
+          }}
         >
           <OnboardingStage
             glyph={nav.glyph ?? STEP_GLYPHS[state.current]}
