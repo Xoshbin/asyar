@@ -2,12 +2,14 @@
   let {
     options,
     value = $bindable(''),
+    ariaLabel,
     onchange,
     onfocus,
     onblur,
   }: {
     options: { value: string; label: string }[];
     value: string;
+    ariaLabel?: string;
     /** For callers that persist the choice rather than binding to local
      *  state. Fires only on a real change, so a re-click is not a save. */
     onchange?: (value: string) => void;
@@ -22,7 +24,7 @@
   }
 </script>
 
-<div class="segmented-control" role="radiogroup">
+<div class="segmented-control" role="radiogroup" aria-label={ariaLabel}>
   {#each options as option}
     <button
       type="button"
