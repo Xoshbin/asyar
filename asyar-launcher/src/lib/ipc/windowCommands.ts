@@ -14,12 +14,12 @@ export async function openStore(): Promise<void> {
 
 /** Request the main launcher window to open the AI extension builder. */
 export async function openCreateExtensionWithAi(): Promise<void> {
-  await emitExtensionDeeplink('create-extension', 'build-with-ai');
+  await emitExtensionDeeplink('org.asyar.create-extension', 'build-with-ai');
 }
 
 /** Request the main launcher window to open the extension scaffolder. */
 export async function openCreateExtension(): Promise<void> {
-  await emitExtensionDeeplink('create-extension', 'open');
+  await emitExtensionDeeplink('org.asyar.create-extension', 'open');
 }
 import type { AppWindowInfo, LauncherPlacement } from '../../bindings';
 
@@ -176,18 +176,25 @@ export interface WindowBoundsUpdate {
   y?: number;
   width?: number;
   height?: number;
+  windowId?: string;
 }
 
-export async function windowGetBounds(): Promise<WindowBounds> {
-  return invokeSafe<WindowBounds>('window_management_get_bounds');
+export async function windowGetBounds(windowId?: string): Promise<WindowBounds> {
+  return invokeSafe<WindowBounds>('window_management_get_bounds', {
+    windowId: windowId ?? null,
+  });
 }
 
-export async function windowSetBounds(update: WindowBoundsUpdate): Promise<void> {
+export async function windowSetBounds(
+  update: WindowBoundsUpdate,
+  windowId?: string,
+): Promise<void> {
   await invokeSafe('window_management_set_bounds', {
     x: update.x ?? null,
     y: update.y ?? null,
     width: update.width ?? null,
     height: update.height ?? null,
+    windowId: windowId ?? update.windowId ?? null,
   });
 }
 
@@ -270,6 +277,10 @@ export interface SnapGuideState {
 
 export async function getSnapGuideState(): Promise<SnapGuideState | null> {
   return invokeSafe<SnapGuideState | null>('get_snap_guide_state');
+}
+
+export async function showConfetti(): Promise<void> {
+  return invokeSafe<void>('show_confetti');
 }
 
 // ── Window dragging ───────────────────────────────────────────────────────────

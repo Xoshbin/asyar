@@ -1,6 +1,8 @@
 # Snippets
 
 > Text expansion: type a keyword, paste the full text.
+>
+> Snippets management is provided by the **Snippets** (`org.asyar.snippets`) extension. Install it from **Store** inside Asyar to browse, create, edit, and manage your snippets.
 
 ![Snippets list view](../../images/feature-snippets-hero.png)
 _Figure: the snippets list view._
@@ -54,7 +56,7 @@ Standard formatting tokens (`YYYY`, `yyyy`, `MMMM`, `MMM`, `MM`, `dd`, `d`, `HH`
 1. Open the Snippets view and press `⌘N` (or open the action panel with `⌘K` and choose **Add Snippet**).
 2. Fill in the **Name** (required), an optional **Keyword**, and the **Expansion** text.
 3. To insert a dynamic placeholder, type `{` in the expansion field to open the placeholder picker, or click the `{ }` button next to the field.
-4. Press **Save** (or `⌘S`).
+4. Press **Add Snippet** / **Save** (or `⌘↵`).
 
 **To delete a snippet:**
 
@@ -73,7 +75,7 @@ Standard formatting tokens (`YYYY`, `yyyy`, `MMMM`, `MMM`, `MM`, `dd`, `d`, `HH`
 | Pin / Unpin snippet      | `⌘.`    |
 | Delete snippet (confirm) | `⌃X`    |
 | Clear all snippets       | `⌃⇧X`   |
-| Save form                | `⌘S`    |
+| Save form                | `⌘↵`    |
 | Cancel form              | `Esc`   |
 | Open action panel        | `⌘K`    |
 
@@ -95,7 +97,7 @@ Standard formatting tokens (`YYYY`, `yyyy`, `MMMM`, `MMM`, `MM`, `dd`, `d`, `HH`
 - **Dynamic placeholders** — type `{` in the expansion field while creating or editing to browse all available placeholders. The picker inserts the correct `{token}` syntax for you.
 - **Pinned snippets** — pin frequently used snippets so they always appear at the top of the list regardless of search.
 - **Save from clipboard** — if you see something in Clipboard History that you want to reuse often, use **Save as Snippet** in the clipboard action panel (`⌘K`) to open it pre-filled in the snippet editor.
-- **Disabling the Snippets UI** — You can turn off the bundled Snippets UI in **Settings → Extensions**. Disabling removes snippet commands, views, and search entries, while the background shortcode expansion engine and Tier 2 snippet contribution APIs (`ISnippetsService`) remain functional.
+- **Disabling the Snippets UI** — You can disable or uninstall the **Snippets** extension (`org.asyar.snippets`) in **Settings → Extensions**. Existing snippets stored in SQLite are preserved intact, and the background shortcode expansion engine, global **Text Expansion** toggle (**Settings → Advanced**), and Tier 2 snippet APIs (`ISnippetsService`) remain functional.
 
 ## Emoji shortcodes
 

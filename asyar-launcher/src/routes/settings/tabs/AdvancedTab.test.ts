@@ -87,7 +87,7 @@ vi.mock('../../../lib/ipc/commands', () => ({
   checkSnippetPermission: vi.fn().mockResolvedValue(true),
 }));
 
-vi.mock('../../../built-in-features/snippets/snippetService', () => ({
+vi.mock('../../../services/snippets/snippetService', () => ({
   snippetService: {
     init: vi.fn().mockResolvedValue(undefined),
     setEnabled: vi.fn().mockResolvedValue(undefined),
@@ -178,18 +178,18 @@ describe('AdvancedTab', () => {
     vi.clearAllMocks();
   });
 
-  it('renders only the developer toggle, scheduled tasks and runtimes', async () => {
+  it('renders the developer toggle, scheduled tasks, runtimes, and text expansion', async () => {
     const handler = createMockHandler();
     render(AdvancedTab, { props: { handler } });
 
     expect(screen.getByText('Developer mode')).toBeTruthy();
-    // Relocated rows (see GeneralTab / ExtensionsTab / Snippets drill-down).
+    expect(screen.getByText('Text expansion')).toBeTruthy();
+    // Relocated rows (see GeneralTab / ExtensionsTab).
     expect(screen.queryByText('Extension surface')).toBeNull();
     expect(screen.queryByText('Extension results in search')).toBeNull();
     expect(screen.queryByText('Auto-update extensions')).toBeNull();
     expect(screen.queryByText('Pop to root search')).toBeNull();
     expect(screen.queryByText('Escape key')).toBeNull();
-    expect(screen.queryByText('Text expansion')).toBeNull();
     expect(screen.queryAllByRole('combobox')).toHaveLength(0);
   });
 
@@ -198,7 +198,7 @@ describe('AdvancedTab', () => {
     render(AdvancedTab, { props: { handler } });
 
     const checkboxes = screen.getAllByRole('checkbox');
-    expect(checkboxes).toHaveLength(1);
+    expect(checkboxes).toHaveLength(2);
     await fireEvent.change(checkboxes[0]);
     expect(handler.handleDeveloperModeToggle).toHaveBeenCalledTimes(1);
   });

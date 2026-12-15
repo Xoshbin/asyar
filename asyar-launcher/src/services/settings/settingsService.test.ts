@@ -140,6 +140,26 @@ describe('mergeWithDefaults', () => {
     expect(result.extensions.enabled.store).toBe(true);
   });
 
+  it('preserves Rust-managed extension metadata fields across mergeWithDefaults', () => {
+    const result = merge({
+      extensions: {
+        enabled: { 'org.asyar.notes': true },
+        autoUpdate: false,
+        consentGrandfathered: true,
+        legacyTier2Migrated: true,
+        seededDefaults: { 'org.asyar.notes': true },
+        consent: { 'org.asyar.notes': { permissions: ['notes:read'], consentedAt: 1 } },
+      },
+    }) as any;
+    expect(result.extensions.autoUpdate).toBe(false);
+    expect(result.extensions.consentGrandfathered).toBe(true);
+    expect(result.extensions.legacyTier2Migrated).toBe(true);
+    expect(result.extensions.seededDefaults).toEqual({ 'org.asyar.notes': true });
+    expect(result.extensions.consent).toEqual({
+      'org.asyar.notes': { permissions: ['notes:read'], consentedAt: 1 },
+    });
+  });
+
   it('preserves the user field when present', () => {
     const result = merge({ user: { id: 'u1', syncEnabled: true } });
     expect(result.user).toEqual({ id: 'u1', syncEnabled: true });

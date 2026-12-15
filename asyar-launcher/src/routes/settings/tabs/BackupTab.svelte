@@ -23,11 +23,15 @@
   });
 
   // Settings is a separate webview with no extensionManager of its own, so
-  // opening a Tier 1 view lives in the main launcher window — deep-link into
+  // opening an extension view lives in the main launcher window — deep-link into
   // it via the generic asyar:run-command signal appInitializer.ts listens for
-  // (same pattern as Onboarding's Welcome.svelte).
+  // (same pattern as Onboarding's Welcome.svelte), falling back to the Store
+  // if the user uninstalled org.asyar.raycast-import.
   async function openRaycastImport() {
-    await emit('asyar:run-command', { commandId: 'cmd_raycast-import_import-raycast' });
+    await emit('asyar:run-command', {
+      commandId: 'cmd_org.asyar.raycast-import_import-raycast',
+      fallbackCommandId: 'cmd_store_browse',
+    });
   }
 </script>
 

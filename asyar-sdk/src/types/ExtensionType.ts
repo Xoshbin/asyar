@@ -260,6 +260,16 @@ export interface ExtensionCommand {
   searchBarAccessory?: import('./SearchBarAccessoryType').SearchBarAccessoryManifestDeclaration;
 }
 
+export interface ExtensionResultAction {
+  id: string;
+  label: string;
+  description?: string;
+  icon?: string;
+  shortcut?: string;
+  actionId: string;
+  actionPayload?: unknown;
+}
+
 export interface ExtensionResult {
   /** Optional stable identifier for this result (e.g. for dynamic or addressable commands). */
   id?: string;
@@ -280,6 +290,10 @@ export interface ExtensionResult {
   actionId?: string;
   /** Serializable payload delivered to the action handler. Must survive JSON. */
   actionPayload?: unknown;
+  /** Optional label for the primary Enter action in the launcher footer (e.g. 'Open'). */
+  primaryActionLabel?: string;
+  /** Optional ⌘K panel actions contributed by the extension for this search result. */
+  actions?: ExtensionResultAction[];
   /**
    * @internal Reserved for built-in features (Calculator, Currency, etc.) that
    * compute synthetic answers from the user's query. Third-party extensions

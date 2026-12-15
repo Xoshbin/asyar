@@ -113,6 +113,16 @@ asyar publish --repo https://github.com/yourusername/your-extension-repo
 
 ---
 
+### Submitting to the community `asyar-extensions` repository
+
+If you prefer not to host and maintain a standalone GitHub repository for your extension, you can submit it via Pull Request to the shared [`asyar-extensions`](https://github.com/Xoshbin/asyar-extensions) repository (similar to `raycast/extensions`):
+
+1. Fork [`Xoshbin/asyar-extensions`](https://github.com/Xoshbin/asyar-extensions) and place your extension under `extensions/<name>/` (with a unique reverse-DNS `id` in `manifest.json`, `package.json`, `README.md`, and tests).
+2. Run `pnpm format`, `pnpm --filter <package-name> typecheck`, `pnpm --filter <package-name> test:run`, and `pnpm --filter <package-name> build` from the repo root.
+3. Open a Pull Request — see [`asyar-extensions/CONTRIBUTING.md`](https://github.com/Xoshbin/asyar-extensions/blob/main/CONTRIBUTING.md) for the full checklist.
+
+---
+
 ### Publishing to GitHub without the Store
 
 You can distribute extensions directly via GitHub without going through the Store. Users can install from a direct URL:

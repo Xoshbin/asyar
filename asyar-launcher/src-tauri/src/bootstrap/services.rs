@@ -230,6 +230,7 @@ pub fn init_services(
         crate::file_index::watcher::FileIndexWatcherHandle::new(),
     ));
     app.manage(Arc::new(crate::thumbnail::ThumbnailState::default()));
+    app.manage(Arc::new(crate::web_preview::WebPreviewState::default()));
 
     // Re-open every pinned note's sticky window
     crate::bootstrap::windows::restore_stickies(app.handle());
@@ -280,15 +281,14 @@ pub fn init_services(
         )));
     }
 
-    // Alias storage
+    // Alias storage (orphan pruning runs after `sync_commands` indexes all
+    // built-in + Tier 2 extension commands, never against a pre-discovery
+    // `search_items` snapshot that could drop freshly migrated aliases).
     {
         let alias_state = crate::aliases::AliasState::new_with_db(
             app.state::<crate::storage::DataStore>().inner().clone(),
         )
         .expect("init alias state");
-        if let Ok(live_ids) = search_state.all_ids() {
-            let _ = alias_state.prune_orphans(&live_ids);
-        }
         app.manage(alias_state);
     }
 

@@ -63,13 +63,10 @@ fn main() {
     // location. The source-of-truth lives in the frontend tree; the sidecar reads
     // the staged copy at runtime via tauri.conf.json `resources`. Copying at build
     // time (rather than committing a duplicate) keeps the two from drifting.
-    let cap_spec_source_dir =
-        base_dir.join("../src/built-in-features/create-extension/ai-builder/capabilitySpec");
+    let cap_spec_source_dir = base_dir.join("../src/services/extBuilder/ai-builder/capabilitySpec");
     let cap_spec_staging_dir = base_dir.join("resources/capabilitySpec");
 
-    println!(
-        "cargo:rerun-if-changed=../src/built-in-features/create-extension/ai-builder/capabilitySpec"
-    );
+    println!("cargo:rerun-if-changed=../src/services/extBuilder/ai-builder/capabilitySpec");
 
     if cap_spec_staging_dir.exists() {
         let _ = std::fs::remove_dir_all(&cap_spec_staging_dir);
@@ -78,6 +75,13 @@ fn main() {
         .expect("Failed to create capabilitySpec staging directory");
     copy_capability_spec(&cap_spec_source_dir, &cap_spec_staging_dir);
     println!("Staged capabilitySpec resource");
+
+    // Ensure resources/default-extensions exists so tauri_build does not fail
+    // when default .asyar packages have not been staged yet.
+    let default_ext_staging_dir = base_dir.join("resources/default-extensions");
+    println!("cargo:rerun-if-changed=resources/default-extensions");
+    std::fs::create_dir_all(&default_ext_staging_dir)
+        .expect("Failed to create default-extensions resource staging directory");
 
     // Inject the SDK version from asyar-sdk/package.json so the Rust-side
     // compatibility check cannot drift from the real SDK version. A stale
