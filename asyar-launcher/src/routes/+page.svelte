@@ -185,6 +185,7 @@
   $effect(() => {
     const handleBlur = () => {
       compactSync.compactExpanded = false;
+      keyboard.handleCompositionCancel();
     };
     const handleFocus = () => {
       if (!isAnyModalOpen(document) && !isActionPanelOpen) {
@@ -192,6 +193,8 @@
       }
     };
     document.addEventListener('click', keyboard.maintainSearchFocus, true);
+    window.addEventListener('compositionstart', keyboard.handleCompositionStart, true);
+    window.addEventListener('compositionend', keyboard.handleCompositionEnd, true);
     window.addEventListener('keydown', keyboard.handleGlobalKeydown, true);
     window.addEventListener('blur', handleBlur);
     window.addEventListener('focus', handleFocus);
@@ -239,6 +242,8 @@
       .catch((e) => logService.debug(`[+page] listen become-key failed: ${e}`));
 
     return () => {
+      window.removeEventListener('compositionstart', keyboard.handleCompositionStart, true);
+      window.removeEventListener('compositionend', keyboard.handleCompositionEnd, true);
       window.removeEventListener('keydown', keyboard.handleGlobalKeydown, true);
       document.removeEventListener('click', keyboard.maintainSearchFocus, true);
       window.removeEventListener('blur', handleBlur);

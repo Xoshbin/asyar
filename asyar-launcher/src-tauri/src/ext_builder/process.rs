@@ -62,16 +62,21 @@ fn resolve_first_or_runtime<F: Fn(&std::path::Path) -> bool>(
     resolve_first(candidates, accept).or_else(runtime_fallback)
 }
 
-/// True when `line` is a terminal builder event (`kind` is `done` or `fail`).
+/// True when `line` is a terminal builder event (`done`, `fail`, or `verdict` with `possible: false`).
 /// Parses the JSON rather than substring-matching so a payload that merely
 /// mentions the word in another field can't be mistaken for a terminal event.
 fn is_terminal_event(line: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(line)
         .ok()
         .and_then(|v| {
-            v.get("kind")
-                .and_then(|k| k.as_str())
-                .map(|s| s == "done" || s == "fail")
+            let kind = v.get("kind").and_then(|k| k.as_str())?;
+            if kind == "done" || kind == "fail" {
+                Some(true)
+            } else if kind == "verdict" {
+                Some(v.get("possible").and_then(|p| p.as_bool()) == Some(false))
+            } else {
+                Some(false)
+            }
         })
         .unwrap_or(false)
 }
@@ -79,7 +84,7 @@ fn is_terminal_event(line: &str) -> bool {
 /// Handle to a running build: lets us write answers/cancel to the sidecar stdin.
 pub struct BuildHandle {
     stdin: BufWriter<ChildStdin>,
-    child: tokio::process::Child,
+    child: Arc<Mutex<Option<tokio::process::Child>>>,
 }
 
 #[derive(Default)]
@@ -202,39 +207,163 @@ pub(crate) async fn missing_runtimes_with(
     .await
 }
 
-/// Production entry point: checks `resolve_bun`/`resolve_claude` (cheap, local,
-/// includes the downloaded-runtime tier) and only for whichever is still
-/// unresolved, makes a single `RuntimeManager::ensure` network call.
-pub(crate) async fn missing_runtimes(
+/// Resolved AI provider settings and credentials passed to the sidecar process.
+#[derive(Debug, Clone)]
+pub struct ResolvedBuilderProvider {
+    pub engine: String,
+    pub mode: String, // "api" | "cli"
+    pub api_key: Option<zeroize::Zeroizing<String>>,
+    pub model: Option<String>,
+    pub base_url: Option<String>,
+    pub cli_path: Option<PathBuf>,
+    pub codex_home: Option<PathBuf>,
+}
+
+/// Checks `bun` (always required for the sidecar) and optionally `claude`
+/// (only required when using Anthropic/Claude without a system CLI binary).
+pub(crate) async fn missing_runtimes_for(
     app: &AppHandle,
     manager: &crate::runtimes::RuntimeManager,
+    needs_claude: bool,
 ) -> Result<Vec<MissingRuntime>, crate::error::AppError> {
     let lookup = crate::runtimes::RuntimeManagerSizeLookup { app, manager };
-    missing_runtimes_with(|| resolve_bun(app), || resolve_claude(app), &lookup).await
+    if needs_claude {
+        missing_runtimes_with(|| resolve_bun(app), || resolve_claude(app), &lookup).await
+    } else {
+        let names = vec!["bun".to_string()];
+        crate::runtimes::missing_of_with(&names, |_| resolve_bun(app), &lookup).await
+    }
+}
+
+/// Joins `extra_dirs` with `current_path` (deduplicated, preserving order) so
+/// GUI-launched macOS/Linux apps can locate `node`, `pnpm`, `npm`, and CLI shims.
+pub(crate) fn merge_path_entries(
+    current_path: Option<&std::ffi::OsStr>,
+    extra_dirs: &[PathBuf],
+) -> Option<std::ffi::OsString> {
+    let mut seen: Vec<PathBuf> = Vec::new();
+    for dir in extra_dirs {
+        if !dir.as_os_str().is_empty() && !seen.contains(dir) {
+            seen.push(dir.clone());
+        }
+    }
+    if let Some(existing) = current_path {
+        for dir in std::env::split_paths(existing) {
+            if !dir.as_os_str().is_empty() && !seen.contains(&dir) {
+                seen.push(dir);
+            }
+        }
+    }
+    std::env::join_paths(seen).ok()
+}
+
+fn builder_extra_path_dirs(
+    bun: &std::path::Path,
+    cli_path: Option<&std::path::Path>,
+) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(p) = bun.parent() {
+        dirs.push(p.to_path_buf());
+    }
+    if let Some(p) = cli_path.and_then(|c| c.parent()) {
+        dirs.push(p.to_path_buf());
+    }
+    #[cfg(unix)]
+    {
+        if let Some(home) = crate::ai::cli::resolve_home_dir() {
+            for rel in [
+                ".local/bin",
+                ".bun/bin",
+                ".volta/bin",
+                "Library/pnpm",
+                ".local/share/pnpm",
+                ".cargo/bin",
+                ".npm-global/bin",
+            ] {
+                let candidate = home.join(rel);
+                if candidate.is_dir() {
+                    dirs.push(candidate);
+                }
+            }
+        }
+        for sys in ["/opt/homebrew/bin", "/usr/local/bin"] {
+            let candidate = PathBuf::from(sys);
+            if candidate.is_dir() {
+                dirs.push(candidate);
+            }
+        }
+    }
+    dirs
+}
+
+fn describe_exit_status(status: std::process::ExitStatus) -> String {
+    if let Some(code) = status.code() {
+        return format!("exit code {code}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(sig) = status.signal() {
+            return format!("killed by signal {sig}");
+        }
+    }
+    status.to_string()
+}
+
+/// Formats the synthetic `fail` event emitted when the sidecar closes stdout
+/// without sending a terminal event, surfacing captured stderr and exit details.
+pub(crate) fn format_unexpected_exit_event(stderr: &str, exit_detail: Option<&str>) -> String {
+    let trimmed = stderr.trim();
+    let log = match (
+        trimmed.is_empty(),
+        exit_detail.map(str::trim).filter(|s| !s.is_empty()),
+    ) {
+        (false, Some(detail)) => format!("{trimmed}\n({detail})"),
+        (false, None) => trimmed.to_string(),
+        (true, Some(detail)) => format!("sidecar stdout closed ({detail})"),
+        (true, None) => "sidecar stdout closed".to_string(),
+    };
+    serde_json::json!({
+        "kind": "fail",
+        "step": "process",
+        "error": "builder exited",
+        "log": log,
+    })
+    .to_string()
 }
 
 /// Spawn the sidecar; stream stdout lines as Tauri events; store stdin for answers.
-/// Runs as `bun <sidecar.js> --prompt ... --target-dir ... --capability-spec ...`
-/// so the Agent SDK can spawn subprocess `claude` and host its in-process MCP server.
+/// Runs as `bun <sidecar.js> --prompt ... --target-dir ... --capability-spec ...`.
 pub async fn spawn_build(
     app: AppHandle,
     state: Arc<Mutex<Option<BuildHandle>>>,
     prompt: String,
     target_dir: String,
     capability_spec_dir: String,
-    anthropic_key: zeroize::Zeroizing<String>,
+    provider: ResolvedBuilderProvider,
 ) -> Result<(), String> {
     let bun = resolve_bun(&app).ok_or_else(|| "bundled bun runtime not found".to_string())?;
     let sidecar_js = resolve_sidecar_js(&app).ok_or_else(|| {
         "ext-builder sidecar.js not found (run `pnpm build:js` in asyar-ext-builder)".to_string()
     })?;
 
-    let claude_path = resolve_claude(&app);
-    if claude_path.is_none() {
+    let claude_path = if provider.engine == "anthropic" {
+        provider.cli_path.clone().or_else(|| resolve_claude(&app))
+    } else {
+        None
+    };
+    if provider.engine == "anthropic" && claude_path.is_none() {
         log::warn!("resolve_claude: bundled claude runtime not found; the build will fail at SDK binary resolution");
     }
 
     let mut cmd = Command::new(&bun);
+    crate::ai::cli::hide_console_window(&mut cmd);
+    let extra_path_dirs = builder_extra_path_dirs(&bun, provider.cli_path.as_deref());
+    if let Some(enriched_path) =
+        merge_path_entries(std::env::var_os("PATH").as_deref(), &extra_path_dirs)
+    {
+        cmd.env("PATH", enriched_path);
+    }
     cmd.arg(&sidecar_js)
         .arg("--prompt")
         .arg(&prompt)
@@ -242,7 +371,42 @@ pub async fn spawn_build(
         .arg(&target_dir)
         .arg("--capability-spec")
         .arg(&capability_spec_dir)
-        .env("ANTHROPIC_API_KEY", anthropic_key.as_str());
+        .env("ASYAR_BUILDER_ENGINE", &provider.engine)
+        .env("ASYAR_BUILDER_MODE", &provider.mode);
+
+    // Clear any inherited builder env vars before applying this build's provider config.
+    cmd.env_remove("ASYAR_BUILDER_MODEL")
+        .env_remove("ASYAR_BUILDER_BASE_URL")
+        .env_remove("ASYAR_BUILDER_CLI_PATH")
+        .env_remove("ASYAR_BUILDER_API_KEY")
+        .env_remove("ANTHROPIC_API_KEY")
+        .env_remove("CLAUDE_CODE_EXECUTABLE_PATH");
+
+    if let Some(ref model) = provider.model {
+        if !model.trim().is_empty() {
+            cmd.env("ASYAR_BUILDER_MODEL", model.trim());
+        }
+    }
+    if let Some(ref base_url) = provider.base_url {
+        if !base_url.trim().is_empty() {
+            cmd.env("ASYAR_BUILDER_BASE_URL", base_url.trim());
+        }
+    }
+    if let Some(ref cli_path) = provider.cli_path {
+        cmd.env("ASYAR_BUILDER_CLI_PATH", cli_path);
+    }
+    if let Some(ref codex_home) = provider.codex_home {
+        cmd.env("CODEX_HOME", codex_home);
+    }
+
+    if provider.mode != "cli" {
+        if let Some(ref api_key) = provider.api_key {
+            cmd.env("ASYAR_BUILDER_API_KEY", api_key.as_str());
+            if provider.engine == "anthropic" {
+                cmd.env("ANTHROPIC_API_KEY", api_key.as_str());
+            }
+        }
+    }
 
     if let Some(ref claude) = claude_path {
         cmd.env("CLAUDE_CODE_EXECUTABLE_PATH", claude);
@@ -257,19 +421,38 @@ pub async fn spawn_build(
     let stdin = child.stdin.take().ok_or("no stdin")?;
 
     // Drain stderr in its own task so a full pipe buffer can't block the
-    // sidecar; log lines so they're not silently lost.
-    if let Some(stderr) = child.stderr.take() {
+    // sidecar; capture the tail so an unexpected exit surfaces the real error.
+    let stderr_handle = child.stderr.take().map(|stderr| {
         tauri::async_runtime::spawn(async move {
             use futures_util::StreamExt;
             let mut err_lines =
                 FramedRead::new(tokio::io::BufReader::new(stderr), LinesCodec::new());
+            let mut captured = String::new();
             while let Some(Ok(line)) = err_lines.next().await {
                 log::debug!("[ext-builder stderr] {line}");
+                if !captured.is_empty() {
+                    captured.push('\n');
+                }
+                captured.push_str(&line);
+                if captured.len() > 4096 {
+                    let excess = captured.len() - 4096;
+                    let drain_to = captured
+                        .char_indices()
+                        .map(|(idx, _)| idx)
+                        .find(|&idx| idx >= excess)
+                        .unwrap_or(captured.len());
+                    captured.drain(..drain_to);
+                }
             }
-        });
-    }
+            captured
+        })
+    });
 
     let stdout = child.stdout.take().ok_or("no stdout")?;
+    let shared_child = Arc::new(Mutex::new(Some(child)));
+    let child_for_stream = shared_child.clone();
+    let engine_label = provider.engine.clone();
+    let mode_label = provider.mode.clone();
 
     // Stream stdout lines -> frontend events.
     let app_for_stream = app.clone();
@@ -292,17 +475,40 @@ pub async fn spawn_build(
         // Stdout closed: emit a terminal fail only if the job never reported a
         // terminal event, so a successful build doesn't fire a spurious failure.
         if !terminal_seen {
+            let captured_stderr = match stderr_handle {
+                Some(h) => h.await.unwrap_or_default(),
+                None => String::new(),
+            };
+            let exit_status = {
+                let mut guard = child_for_stream.lock().await;
+                if let Some(ref mut proc) = *guard {
+                    match tokio::time::timeout(std::time::Duration::from_secs(2), proc.wait()).await
+                    {
+                        Ok(Ok(status)) => Some(describe_exit_status(status)),
+                        _ => None,
+                    }
+                } else {
+                    None
+                }
+            };
+            let detail = match exit_status {
+                Some(st) => format!("{st}; engine={engine_label}, mode={mode_label}"),
+                None => format!("engine={engine_label}, mode={mode_label}"),
+            };
             let _ = app_for_stream.emit(
                 BUILDER_EVENT,
-                "{\"kind\":\"fail\",\"step\":\"process\",\"error\":\"builder exited\",\"log\":\"sidecar stdout closed\"}".to_string(),
+                format_unexpected_exit_event(&captured_stderr, Some(&detail)),
             );
         }
     });
 
     let mut guard = state.lock().await;
+    if let Some(previous) = guard.as_mut() {
+        previous.kill().await;
+    }
     *guard = Some(BuildHandle {
         stdin: BufWriter::new(stdin),
-        child,
+        child: shared_child,
     });
     Ok(())
 }
@@ -330,9 +536,24 @@ pub(crate) enum StartOutcome {
 /// succeeds) rather than in `start_checking_runtimes_ensuring`, since
 /// `RuntimeManager` needs no `AppHandle` and this keeps the registration
 /// unit-testable without spawning a real subprocess.
+#[cfg(test)]
 pub(crate) async fn start_checking_runtimes<F, Fut>(
     state: Arc<Mutex<Option<BuildHandle>>>,
     missing: Vec<MissingRuntime>,
+    runtime_manager: &crate::runtimes::RuntimeManager,
+    spawn: F,
+) -> Result<StartOutcome, String>
+where
+    F: FnOnce(Arc<Mutex<Option<BuildHandle>>>) -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
+    start_checking_runtimes_for(state, missing, true, runtime_manager, spawn).await
+}
+
+pub(crate) async fn start_checking_runtimes_for<F, Fut>(
+    state: Arc<Mutex<Option<BuildHandle>>>,
+    missing: Vec<MissingRuntime>,
+    needs_claude: bool,
     runtime_manager: &crate::runtimes::RuntimeManager,
     spawn: F,
 ) -> Result<StartOutcome, String>
@@ -345,7 +566,9 @@ where
     }
 
     runtime_manager.add_consumer("bun", "builtin:ext-builder");
-    runtime_manager.add_consumer("claude", "builtin:ext-builder");
+    if needs_claude {
+        runtime_manager.add_consumer("claude", "builtin:ext-builder");
+    }
 
     {
         let mut guard = state.lock().await;
@@ -370,21 +593,28 @@ pub(crate) async fn start_checking_runtimes_ensuring(
     prompt: String,
     target_dir: String,
     capability_spec_dir: String,
-    anthropic_key: zeroize::Zeroizing<String>,
+    provider: ResolvedBuilderProvider,
 ) -> Result<StartOutcome, String> {
-    let missing = missing_runtimes(&app, runtime_manager)
+    let needs_claude = provider.engine == "anthropic" && provider.cli_path.is_none();
+    let missing = missing_runtimes_for(&app, runtime_manager, needs_claude)
         .await
         .map_err(|e| e.to_string())?;
-    start_checking_runtimes(state, missing, runtime_manager, move |state| {
-        spawn_build(
-            app,
-            state,
-            prompt,
-            target_dir,
-            capability_spec_dir,
-            anthropic_key,
-        )
-    })
+    start_checking_runtimes_for(
+        state,
+        missing,
+        needs_claude,
+        runtime_manager,
+        move |state| {
+            spawn_build(
+                app,
+                state,
+                prompt,
+                target_dir,
+                capability_spec_dir,
+                provider,
+            )
+        },
+    )
     .await
 }
 
@@ -403,7 +633,10 @@ impl BuildHandle {
     }
 
     pub async fn kill(&mut self) {
-        let _ = self.child.start_kill();
+        let mut guard = self.child.lock().await;
+        if let Some(ref mut proc) = *guard {
+            let _ = proc.start_kill();
+        }
     }
 }
 
@@ -471,6 +704,12 @@ mod tests {
         assert!(is_terminal_event(r#"{"kind":"done","extensionId":"x"}"#));
         assert!(is_terminal_event(
             r#"{"kind":"fail","step":"build","error":"boom"}"#
+        ));
+        assert!(is_terminal_event(
+            r#"{"kind":"verdict","possible":false,"reason":"not possible"}"#
+        ));
+        assert!(!is_terminal_event(
+            r#"{"kind":"verdict","possible":true,"reason":"ok"}"#
         ));
     }
 
@@ -749,6 +988,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn start_checking_runtimes_for_non_claude_does_not_register_claude_consumer() {
+        let state: Arc<Mutex<Option<BuildHandle>>> = Arc::new(Mutex::new(None));
+        let runtime_manager = crate::runtimes::RuntimeManager::new();
+
+        let outcome = start_checking_runtimes_for(
+            state,
+            Vec::new(),
+            false,
+            &runtime_manager,
+            |_state| async { Ok(()) },
+        )
+        .await
+        .expect("must succeed when nothing is missing");
+
+        assert!(matches!(outcome, StartOutcome::Started));
+        assert_eq!(
+            runtime_manager.consumers_of("bun"),
+            vec!["builtin:ext-builder".to_string()]
+        );
+        assert!(runtime_manager.consumers_of("claude").is_empty());
+    }
+
+    #[tokio::test]
     async fn start_checking_runtimes_does_not_register_consumer_when_runtimes_are_missing() {
         let state: Arc<Mutex<Option<BuildHandle>>> = Arc::new(Mutex::new(None));
         let runtime_manager = crate::runtimes::RuntimeManager::new();
@@ -766,5 +1028,55 @@ mod tests {
             "must not register a consumer while short-circuiting on missing runtimes"
         );
         assert!(runtime_manager.consumers_of("claude").is_empty());
+    }
+
+    #[test]
+    fn format_unexpected_exit_event_surfaces_stderr_and_exit_detail() {
+        let with_err = format_unexpected_exit_event(
+            "  bun: command crashed\nline 2  ",
+            Some("exit code 1; engine=google, mode=cli"),
+        );
+        let parsed: serde_json::Value = serde_json::from_str(&with_err).unwrap();
+        assert_eq!(parsed["kind"], "fail");
+        assert_eq!(parsed["step"], "process");
+        assert_eq!(parsed["error"], "builder exited");
+        assert_eq!(
+            parsed["log"],
+            "bun: command crashed\nline 2\n(exit code 1; engine=google, mode=cli)"
+        );
+
+        let empty_with_detail = format_unexpected_exit_event("   \n", Some("killed by signal 9"));
+        let parsed_detail: serde_json::Value = serde_json::from_str(&empty_with_detail).unwrap();
+        assert_eq!(
+            parsed_detail["log"],
+            "sidecar stdout closed (killed by signal 9)"
+        );
+
+        let empty = format_unexpected_exit_event("   \n", None);
+        let parsed_empty: serde_json::Value = serde_json::from_str(&empty).unwrap();
+        assert_eq!(parsed_empty["log"], "sidecar stdout closed");
+    }
+
+    #[test]
+    fn merge_path_entries_prepends_extra_dirs_and_deduplicates() {
+        let existing =
+            std::env::join_paths([PathBuf::from("/usr/bin"), PathBuf::from("/bin")]).unwrap();
+        let merged = merge_path_entries(
+            Some(existing.as_os_str()),
+            &[
+                PathBuf::from("/opt/homebrew/bin"),
+                PathBuf::from("/usr/bin"),
+            ],
+        )
+        .unwrap();
+        let parts: Vec<PathBuf> = std::env::split_paths(&merged).collect();
+        assert_eq!(
+            parts,
+            vec![
+                PathBuf::from("/opt/homebrew/bin"),
+                PathBuf::from("/usr/bin"),
+                PathBuf::from("/bin"),
+            ]
+        );
     }
 }

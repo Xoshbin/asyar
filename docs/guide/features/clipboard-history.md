@@ -1,6 +1,8 @@
 # Clipboard History
 
 > Browse, filter, favorite, and paste past copies.
+>
+> Clipboard History is provided by the **Clipboard History** (`org.asyar.clipboard-history`) extension. Install it from **Store** inside Asyar to enable clipboard history capture and the commands below.
 
 ![Clipboard list with type filter](../../images/feature-clipboard-hero.png)
 _Figure: the clipboard list with the type filter visible._
@@ -9,7 +11,7 @@ _Figure: the clipboard list with the type filter visible._
 
 Clipboard History records everything you copy — text, rich text (HTML/RTF), images, and file paths — and lets you browse, search, filter, and paste any past entry. Favourited items are pinned at the top and survive the "clear history" action.
 
-The list is grouped by time: Pinned, Today, Yesterday, This Week, This Month, Older. The detail pane on the right shows a full preview: plain text renders with Markdown highlighting, HTML can be viewed rendered or as raw source, images are shown as thumbnails, and copied URLs can be previewed inline.
+The list is grouped by time: Pinned, Today, Yesterday, This Week, This Month, Older. The detail pane on the right shows a full preview: plain text renders with Markdown highlighting, HTML can be viewed rendered or as raw source, images are shown as thumbnails, and copied URLs render inline with full webpage layout, CSS, and images (falling back to a title/description card for JavaScript-only SPAs or non-HTML links).
 
 Asyar also records which app each item came from, so you can see the source application (and window title) at the bottom of the detail pane.
 

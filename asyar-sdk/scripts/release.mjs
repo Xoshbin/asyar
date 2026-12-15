@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   VERSION_KEYWORDS,
   computeNextVersion,
+  resolveBaseVersion,
   makeExec,
   assertCleanTree,
   assertTagNotOnRemote,
@@ -29,9 +30,15 @@ const exec = makeExec({ dryRun });
 const pkgPath = resolve(sdkRoot, 'package.json');
 const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
 
+const baseVersion = resolveBaseVersion(exec, {
+  localVersion: pkg.version,
+  tagPrefix: 'sdk-v',
+  cwd: monorepoRoot,
+});
+
 let version;
 try {
-  version = computeNextVersion(pkg.version, input);
+  version = computeNextVersion(baseVersion, input);
 } catch (e) {
   console.error(e.message);
   process.exit(1);

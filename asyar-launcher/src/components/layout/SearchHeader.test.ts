@@ -166,3 +166,46 @@ describe('SearchHeader searchbar accessory', () => {
     expect(view.container.textContent).not.toContain('Asyar Assistant');
   });
 });
+
+describe('SearchHeader IME composition handling', () => {
+  it('ignores Enter with keyCode 229 and WebKit post-compositionend Enter', async () => {
+    const { fireEvent } = await import('@testing-library/svelte');
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    try {
+      const onkeydown = vi.fn();
+      const onArgSubmit = vi.fn();
+      const oncompositionend = vi.fn();
+
+      const view = render(SearchHeader, {
+        value: '中文',
+        onkeydown,
+        onArgSubmit,
+        oncompositionend,
+      });
+
+      const input = view.container.querySelector('input.search-input-clean') as HTMLInputElement;
+      expect(input).not.toBeNull();
+
+      // Legacy / WebKit Process key (keyCode 229) with isComposing: false
+      await fireEvent.keyDown(input, { key: 'Enter', isComposing: false, keyCode: 229 });
+      expect(onkeydown).not.toHaveBeenCalled();
+
+      // WebKit ordering: compositionstart -> compositionend -> immediate Enter (isComposing: false)
+      await fireEvent.compositionStart(input);
+      await fireEvent.compositionEnd(input);
+      expect(oncompositionend).toHaveBeenCalledOnce();
+
+      vi.advanceTimersByTime(5);
+      await fireEvent.keyDown(input, { key: 'Enter', isComposing: false, keyCode: 13 });
+      expect(onkeydown).not.toHaveBeenCalled();
+
+      // Subsequent Enter after grace window forwards normally
+      vi.advanceTimersByTime(60);
+      await fireEvent.keyDown(input, { key: 'Enter', isComposing: false, keyCode: 13 });
+      expect(onkeydown).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

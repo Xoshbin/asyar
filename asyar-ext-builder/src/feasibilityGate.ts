@@ -21,14 +21,53 @@ export function buildGatePrompt(request: string, caps: Capabilities): string {
   ].join('\n');
 }
 
-export function parseVerdict(raw: string): Verdict {
-  const match = raw.match(/\{[^{}]*"possible"[\s\S]*?\}/);
-  if (!match)
-    return { possible: false, reason: 'Could not determine feasibility; refusing to guess.' };
+function tryParseVerdictJson(candidate: string): Verdict | null {
   try {
-    const obj = JSON.parse(match[0]);
-    return { possible: Boolean(obj.possible), reason: String(obj.reason ?? '') };
+    const obj = JSON.parse(candidate) as Record<string, unknown>;
+    if (typeof obj === 'object' && obj !== null && typeof obj.possible === 'boolean') {
+      return {
+        possible: obj.possible,
+        reason: String(obj.reason ?? ''),
+        ...(typeof obj.degradedNote === 'string' && obj.degradedNote
+          ? { degradedNote: obj.degradedNote }
+          : {}),
+      };
+    }
   } catch {
-    return { possible: false, reason: 'Could not determine feasibility; refusing to guess.' };
+    // ignore invalid candidate
   }
+  return null;
+}
+
+export function parseVerdict(raw: string): Verdict {
+  const trimmed = raw.trim();
+  const direct = tryParseVerdictJson(trimmed);
+  if (direct) return direct;
+
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced) {
+    const parsedFence = tryParseVerdictJson(fenced[1].trim());
+    if (parsedFence) return parsedFence;
+  }
+
+  const firstBrace = trimmed.indexOf('{');
+  const lastBrace = trimmed.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    const sliced = tryParseVerdictJson(trimmed.slice(firstBrace, lastBrace + 1));
+    if (sliced) return sliced;
+  }
+
+  const match = raw.match(/\{[^{}]*"possible"[\s\S]*?\}/);
+  if (match) {
+    const parsedMatch = tryParseVerdictJson(match[0]);
+    if (parsedMatch) return parsedMatch;
+  }
+
+  const snippet = trimmed.slice(0, 200);
+  return {
+    possible: false,
+    reason: snippet
+      ? `Could not determine feasibility; model returned: ${snippet}`
+      : 'Could not determine feasibility; refusing to guess.',
+  };
 }

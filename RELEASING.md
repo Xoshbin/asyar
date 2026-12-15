@@ -74,7 +74,7 @@ pnpm run release <patch|minor|major|beta> [--dry-run] [--yes|-y]
 | `major` | X.0.0               | `1.0.0` → `2.0.0`                          |
 | `beta`  | numeric pre-release | `0.1.0` → `0.1.0-1`, `0.1.0-1` → `0.1.0-2` |
 
-> The script always produces Windows-MSI-compatible version strings — pre-release suffixes are always numeric (`0.1.0-1`, never `0.1.0-beta`). No manual care needed.
+> The script always produces Windows-MSI-compatible version strings — pre-release suffixes are always numeric (`0.1.0-1`, never `0.1.0-beta`). It also checks remote tags so pre-releases after `0.1.2` advance to `0.1.3-0`, `0.1.3-1`, etc. (never `0.1.2-5` after `0.1.2` is already published).
 
 ### What the release script does
 

@@ -5,7 +5,12 @@ vi.mock('../../services/onboarding/onboardingService.svelte', () => ({
     advance: vi.fn(),
     goBack: vi.fn(),
     complete: vi.fn(),
+    state: null,
   },
+}));
+
+vi.mock('../../lib/ipc/commands', () => ({
+  onboardingCommands: { goBack: vi.fn() },
 }));
 
 vi.mock('../../built-in-features/store/storeFetch', () => ({
@@ -15,11 +20,13 @@ vi.mock('../../built-in-features/store/storeFetch', () => ({
 import {
   advanceStep,
   goBackStep,
+  goBackToStep,
   completeStep,
   fetchTopThemes,
   fetchTopExtensions,
 } from './stepLogic';
 import { onboardingService } from '../../services/onboarding/onboardingService.svelte';
+import { onboardingCommands } from '../../lib/ipc/commands';
 import { fetchAllStoreItems } from '../../built-in-features/store/storeFetch';
 
 describe('stepLogic', () => {
@@ -33,6 +40,18 @@ describe('stepLogic', () => {
   it('goBackStep delegates to onboardingService.goBack', async () => {
     await goBackStep();
     expect(onboardingService.goBack).toHaveBeenCalledOnce();
+  });
+
+  it('goBackToStep walks back until it reaches the step', async () => {
+    const at = (current: string, position: number) =>
+      ({ current, position, total: 12, isMacos: true }) as any;
+    onboardingService.state = at('ai', 7);
+    vi.mocked(onboardingCommands.goBack)
+      .mockResolvedValueOnce(at('emoji', 6))
+      .mockResolvedValueOnce(at('aiSetup', 2));
+    await goBackToStep('aiSetup');
+    expect(onboardingCommands.goBack).toHaveBeenCalledTimes(2);
+    expect(onboardingService.state?.current).toBe('aiSetup');
   });
 
   it('completeStep delegates to onboardingService.complete', async () => {

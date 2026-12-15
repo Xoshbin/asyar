@@ -14,6 +14,7 @@
   import { logService } from '../../services/log/logService';
   import { looksLikeAIIntent } from './aiHintIntensity';
   import { createWindowDragController } from '../../services/launcher/windowDragController';
+  import { createImeCompositionGuard } from '../../lib/keyboard/ime';
   import { t } from '../../services/i18n';
 
   // Public handle exposed via `bind:accessoryRef={...}` so the global
@@ -201,8 +202,19 @@
    * very start has nowhere to go. A selection collapses towards the
    * direction of travel first.
    */
+  const imeGuard = createImeCompositionGuard();
+
+  function handleQueryCompositionStart(): void {
+    imeGuard.onCompositionStart();
+  }
+
+  function handleQueryCompositionEnd(e: CompositionEvent): void {
+    imeGuard.onCompositionEnd();
+    oncompositionend?.(e);
+  }
+
   function handleQueryKeydown(e: KeyboardEvent): void {
-    if (e.isComposing) {
+    if (imeGuard.isComposingOrRecent(e)) {
       return;
     }
     // Closes the Tab ring: forward from the query enters the first field,
@@ -364,7 +376,8 @@
           unstyled
           class="search-input-clean"
           {oninput}
-          {oncompositionend}
+          oncompositionstart={handleQueryCompositionStart}
+          oncompositionend={handleQueryCompositionEnd}
           onkeydown={handleQueryKeydown}
           onfocus={() => onArgFieldsBlur?.()}
         />

@@ -34,6 +34,7 @@ import type { Namespace } from './ipc/namespaces';
 import type { BaseServiceProxy } from './services/BaseServiceProxy';
 
 import { LogServiceProxy } from './services/LogServiceProxy';
+import { ClipboardHistoryServiceProxy } from './services/ClipboardHistoryServiceProxy';
 import { StorageServiceProxy } from './services/StorageServiceProxy';
 import { NotesServiceProxy } from './services/NotesServiceProxy';
 import { CacheServiceProxy } from './services/CacheServiceProxy';
@@ -68,6 +69,12 @@ import { EnvironmentServiceProxy } from './services/EnvironmentServiceProxy';
 import { CalculatorServiceProxy } from './services/CalculatorServiceProxy';
 import { AiServiceProxy } from './services/AiServiceProxy';
 import { McpServiceProxy } from './services/McpServiceProxy';
+import { WindowManagementServiceProxy } from './services/WindowManagementService';
+import { WebPreviewServiceProxy } from './services/WebPreviewServiceProxy';
+import { PortalsServiceProxy } from './services/PortalsServiceProxy';
+import { RaycastImportServiceProxy } from './services/RaycastImportServiceProxy';
+import { ScriptsServiceProxy } from './services/ScriptsServiceProxy';
+import { UsageServiceProxy } from './services/UsageServiceProxy';
 import { extensionRpc } from './services/ExtensionRpc';
 import type { AiCompletionRequest, AiStreamChunk } from './contracts/aiProvider';
 
@@ -77,6 +84,7 @@ import { ExtensionContextCore } from './ExtensionContextCore';
 function buildWorkerProxyBag(): Partial<Record<Namespace, BaseServiceProxy>> {
   return {
     log: new LogServiceProxy(),
+    clipboard: new ClipboardHistoryServiceProxy(),
     storage: new StorageServiceProxy(),
     notes: new NotesServiceProxy(),
     cache: new CacheServiceProxy(),
@@ -110,6 +118,12 @@ function buildWorkerProxyBag(): Partial<Record<Namespace, BaseServiceProxy>> {
     environment: new EnvironmentServiceProxy(),
     ai: new AiServiceProxy(),
     mcp: new McpServiceProxy(),
+    window: new WindowManagementServiceProxy(),
+    webPreview: new WebPreviewServiceProxy(),
+    portals: new PortalsServiceProxy(),
+    raycastImport: new RaycastImportServiceProxy(),
+    scripts: new ScriptsServiceProxy(),
+    usage: new UsageServiceProxy(),
     // Role-neutral: pure postMessage forwarder. Exposes registerAction,
     // unregisterAction, and registerActionHandler so handlers for
     // notification callbacks and search-result actions can register from the

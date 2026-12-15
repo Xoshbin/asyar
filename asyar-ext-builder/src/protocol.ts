@@ -1,3 +1,5 @@
+import { writeSync } from 'node:fs';
+
 export type SidecarEvent =
   | { kind: 'verdict'; possible: boolean; reason: string; degradedNote?: string }
   | { kind: 'step'; label: string; detail?: string }
@@ -15,5 +17,5 @@ export type BuilderCommand =
   { kind: 'answer'; questionId: string; value: string } | { kind: 'cancel' };
 
 export function emit(ev: SidecarEvent): void {
-  process.stdout.write(JSON.stringify(ev) + '\n');
+  writeSync(1, JSON.stringify(ev) + '\n');
 }

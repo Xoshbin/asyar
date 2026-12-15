@@ -111,7 +111,7 @@ export function reasoningEffortAfterModelChange(
 }
 
 export type ProviderStatus =
-  'ready' | 'checking' | 'cli_missing' | 'needs_key' | 'needs_url' | 'needs_model' | 'error';
+  'ready' | 'checking' | 'cli_missing' | 'needs_key' | 'needs_url' | 'needs_model' | 'fetch_failed';
 
 /** A row's status from what is already known locally; never probes the network. */
 export function providerStatus(

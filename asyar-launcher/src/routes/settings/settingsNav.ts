@@ -30,14 +30,7 @@ export const BUILT_IN_FEATURE_TAB_IDS = {
 } as const;
 
 /** Manifest ids of platform features that live under Built-in Features. */
-const BUILT_IN_FEATURE_IDS: readonly string[] = [
-  'file-search',
-  'scripts',
-  'clipboard-history',
-  'snippets',
-  'agents',
-  'browsers',
-];
+const BUILT_IN_FEATURE_IDS: readonly string[] = ['file-search', 'scripts', 'agents', 'browsers'];
 
 export type SidebarGroupId = 'top' | 'app' | 'system';
 
@@ -111,12 +104,9 @@ export const SETTINGS_TAB_KEYWORDS: Partial<Record<SettingsTabId, string[]>> = {
     'ai',
     'clipboard',
     'file search',
-    'snippets',
     'browsers',
     'scripts',
     'calculator',
-    'notes',
-    'portals',
     'ocr',
     'window management',
   ],

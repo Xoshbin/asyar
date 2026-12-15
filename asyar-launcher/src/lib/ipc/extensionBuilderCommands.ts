@@ -1,5 +1,6 @@
 import { invokeSafe, invokeSafeVoid } from './invokeSafe';
 import type { ManifestIcon } from '../../bindings';
+import type { ProviderConfig } from '../../services/ai/IProviderPlugin';
 
 export interface CreatedExtension {
   id: string;
@@ -26,16 +27,23 @@ export async function extBuilderStart(opts: {
   prompt: string;
   targetDir: string;
   capabilitySpecDir: string;
+  providerId?: string;
+  providerConfig?: ProviderConfig;
 }): Promise<ExtBuilderStartResult> {
   return invokeSafe<ExtBuilderStartResult>('ext_builder_start', {
     prompt: opts.prompt,
     targetDir: opts.targetDir,
     capabilitySpecDir: opts.capabilitySpecDir,
+    ...(opts.providerId !== undefined ? { providerId: opts.providerId } : {}),
+    ...(opts.providerConfig !== undefined ? { providerConfig: opts.providerConfig } : {}),
   });
 }
 
-export async function extBuilderCheckRuntimes(): Promise<MissingRuntime[]> {
-  return invokeSafe<MissingRuntime[]>('ext_builder_check_runtimes');
+export async function extBuilderCheckRuntimes(needsClaude?: boolean): Promise<MissingRuntime[]> {
+  return invokeSafe<MissingRuntime[]>(
+    'ext_builder_check_runtimes',
+    needsClaude !== undefined ? { needsClaude } : undefined,
+  );
 }
 
 export async function extBuilderAnswer(line: string): Promise<boolean> {

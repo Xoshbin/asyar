@@ -6,7 +6,7 @@ import * as path from 'path';
 import { execFileSync } from 'child_process';
 import { packageExtension } from '../lib/zip';
 import { prepareExtensionForPackaging, readPackagedReadme } from '../lib/packaging';
-import { isOwnGitRoot } from '../lib/extensionRepo';
+import { resolveExtensionGitRepo } from '../lib/extensionRepo';
 import { readOriginRepo } from '../lib/publishGitGuard';
 import { getDevExtensionsFile } from '../lib/platform';
 
@@ -87,9 +87,15 @@ export function registerPack(program: Command) {
       // Same README as `asyar publish` would ship: links pinned to the
       // release tag of this extension's GitHub repo, read from git, not
       // the network. Without one, the links stay relative.
-      const origin = isOwnGitRoot(cwd) ? readOriginRepo(cwd) : null;
-      const readmeTarget = origin ? { ...origin, ref: `v${manifest.version}` } : null;
-      const packagedReadme = readPackagedReadme(cwd, readmeTarget);
+      const gitRepo = resolveExtensionGitRepo(cwd);
+      const origin = gitRepo ? readOriginRepo(gitRepo.repoRoot) : null;
+      const ref = gitRepo?.isMonorepo
+        ? `${manifest.id}@v${manifest.version}`
+        : `v${manifest.version}`;
+      const readmeTarget = origin
+        ? { ...origin, ref, subpath: gitRepo?.subdir || undefined }
+        : null;
+      const packagedReadme = readPackagedReadme(cwd, readmeTarget, gitRepo?.repoRoot);
 
       const pkgSpinner = ora('Packaging extension...').start();
       const { zipPath, sizeBytes } = packageExtension(
@@ -124,8 +130,8 @@ export function registerPack(program: Command) {
 
       if (
         outPath.startsWith(cwd + path.sep) &&
-        isOwnGitRoot(cwd) &&
-        isUnignoredInRepo(cwd, outPath)
+        gitRepo &&
+        isUnignoredInRepo(gitRepo.repoRoot, outPath)
       ) {
         console.log(
           chalk.yellow('⚠') +

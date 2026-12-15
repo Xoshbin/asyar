@@ -222,11 +222,11 @@ asyar pack --out ~/Desktop/
 asyar pack --out build/my-extension.asyar
 ```
 
-It runs the same steps as `asyar publish` before sign-in: manifest validation, `vite build` and output check, the stale-build guard, and the Store icon check. The archive has the same layout: `manifest.json` at the root, `dist/` flattened into it, and `background.main` rewritten to match. When the extension folder is its own git repository with a GitHub `origin`, `README.md` links are pinned to the `v<version>` tag exactly as at publish; otherwise they stay as written.
+It runs the same steps as `asyar publish` before sign-in: manifest validation, `vite build` and output check, the stale-build guard, and the Store icon check. The archive has the same layout: `manifest.json` at the root, `dist/` flattened into it, and `background.main` rewritten to match. When the extension folder is in a git repository with a GitHub `origin` (either a standalone repo or an unignored monorepo subdirectory), `README.md` links are pinned to the release tag (`v<version>`, or `<id>@v<version>` with the subdirectory prefix in a monorepo) exactly as at publish; otherwise they stay as written.
 
 > **Unlink first.** Asyar loads a linked or attached extension from your project folder, even when the same ID is installed. Run `asyar unlink` (or `asyar unlink --dev` for the dev flavor, or `asyar detach`) before installing the package, or you will be testing your project folder, not the package. `asyar pack` warns when the extension is still linked.
 
-> **Git:** `asyar publish` stops on untracked files. If the extension folder is its own git repository, add `*.asyar` to `.gitignore` (or use `--out`) so a package left there does not block publishing. `asyar pack` warns when it isn't ignored.
+> **Git:** `asyar publish` stops on untracked files. If the extension folder is in a git repository, add `*.asyar` to `.gitignore` (or use `--out`) so a package left there does not block publishing. `asyar pack` warns when it isn't ignored.
 
 ---
 

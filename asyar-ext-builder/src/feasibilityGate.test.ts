@@ -25,8 +25,20 @@ describe('parseVerdict', () => {
       parseVerdict('garbage {"possible":false,"reason":"needs a keylogger"} trailing'),
     ).toEqual({ possible: false, reason: 'needs a keylogger' });
   });
-  it('defaults to impossible when unparseable (fail safe)', () => {
+  it('parses fenced JSON and reasons containing braces', () => {
+    const raw = '```json\n{"possible":true,"reason":"Use {storage:read} permission"}\n```';
+    expect(parseVerdict(raw)).toEqual({
+      possible: true,
+      reason: 'Use {storage:read} permission',
+    });
+  });
+  it('rejects non-boolean possible values like string "false"', () => {
+    const v = parseVerdict('{"possible":"false","reason":"Cannot access {native} APIs"}');
+    expect(v.possible).toBe(false);
+  });
+  it('defaults to impossible when unparseable (fail safe) and surfaces snippet', () => {
     const v = parseVerdict('no json here');
     expect(v.possible).toBe(false);
+    expect(v.reason).toContain('no json here');
   });
 });

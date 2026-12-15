@@ -25,6 +25,7 @@ import { quickLookPath } from '../ipc/fileSearchCommands';
 import { openerService } from '../../services/opener/openerService';
 import { actionService } from '../../services/action/actionService.svelte';
 import { preferencesPromptStore } from '../../services/extension/preferencesPromptStore.svelte';
+import { createImeCompositionGuard } from './ime';
 
 /** Minimal contract the global ⌘P handler needs from the accessory dropdown. */
 export interface AccessoryRefHandle {
@@ -439,7 +440,7 @@ export function createKeyboardHandlers(deps: KeyboardDeps) {
       // bare only skips the launcher's own logic below.
       return;
     }
-    if (event.isComposing) {
+    if (imeGuard.isComposingOrRecent(event)) {
       return;
     }
     // Searchbar accessory popover (⌘P) or action prompt popover (e.g. rename) open:
@@ -572,6 +573,10 @@ export function createKeyboardHandlers(deps: KeyboardDeps) {
     // the region: put it on an inner one and anything that shadows it, a
     // `pointer-events: none` child included, is back to being stolen from.
     if (target.closest('.action-popup, .bottom-action-bar, [data-no-focus-steal]')) return;
+    // Never steal focus when the user just finished drag-selecting text, or
+    // refocusing the search input will immediately clear their selection.
+    const sel = document.getSelection?.();
+    if (sel && !sel.isCollapsed && sel.toString().length > 0) return;
 
     // For everything else, return focus to search after a tick. While the
     // argument chips are up they own the caret, so it goes back to the field
@@ -782,10 +787,12 @@ export function createKeyboardHandlers(deps: KeyboardDeps) {
     return false;
   }
 
+  const imeGuard = createImeCompositionGuard();
+
   function handleKeydown(event: KeyboardEvent) {
     if (shortcutStore.isCapturing || isAnyModalOpen(document)) return;
     if (event.defaultPrevented) return;
-    if (event.isComposing) return;
+    if (imeGuard.isComposingOrRecent(event)) return;
     if (tryHandleEscape(event)) return;
     if (tryHandleBackspaceInView(event)) return;
     if (tryHandleSearchNavigation(event)) return;
@@ -802,6 +809,9 @@ export function createKeyboardHandlers(deps: KeyboardDeps) {
   return {
     handleKeydown,
     handleGlobalKeydown,
+    handleCompositionStart: imeGuard.onCompositionStart,
+    handleCompositionEnd: imeGuard.onCompositionEnd,
+    handleCompositionCancel: imeGuard.reset,
     maintainSearchFocus,
     restoreSearchFocus,
     isInputFocused,

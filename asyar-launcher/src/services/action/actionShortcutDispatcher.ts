@@ -17,6 +17,7 @@
  * reimplements.
  */
 import { isAnyModalOpen } from '../../components/base/Modal.logic';
+import { isImeKeyEvent } from '../../lib/keyboard/ime';
 import {
   RESERVED_ACTION_SHORTCUTS,
   actionShortcutMatchesChord,
@@ -118,7 +119,7 @@ export function createActionShortcutDispatcher(
   const warned = new Set<string>();
 
   function handle(event: KeyboardEvent): boolean {
-    if (event.defaultPrevented || event.isComposing) return false;
+    if (event.defaultPrevented || isImeKeyEvent(event)) return false;
     const chord = eventToActionChord(event, deps.platform);
     if (!chord) return false;
     if (chord === 'Enter') {

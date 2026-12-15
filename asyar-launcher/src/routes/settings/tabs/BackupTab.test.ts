@@ -53,7 +53,8 @@ describe('BackupTab', () => {
     await fireEvent.click(btn);
 
     expect(emitMock).toHaveBeenCalledWith('asyar:run-command', {
-      commandId: 'cmd_raycast-import_import-raycast',
+      commandId: 'cmd_org.asyar.raycast-import_import-raycast',
+      fallbackCommandId: 'cmd_store_browse',
     });
   });
 });

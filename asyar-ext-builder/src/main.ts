@@ -1,10 +1,17 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { query, type Options } from '@anthropic-ai/claude-agent-sdk';
 import { emit, type BuilderCommand } from './protocol';
 import { buildGatePrompt, parseVerdict, type Capabilities } from './feasibilityGate';
-import { runBuilder } from './builder';
+import { ensureBaseDir, runBuilder } from './builder';
 import { isBuilderError, errMessage, claudeExecutablePath } from './utils';
+import {
+  readProviderConfigFromEnv,
+  validateProviderConfig,
+  type BuilderProviderConfig,
+} from './providerConfig';
+import { apiCompleteText } from './apiBackend';
+import { cliCompleteText } from './cliBackend';
 
 export interface ParsedArgs {
   prompt: string;
@@ -66,21 +73,43 @@ export function takeLines(buffer: string): { lines: string[]; rest: string } {
 }
 
 /**
- * Single-shot model call for the feasibility gate. No tools, no cwd writes.
- * Concatenates the streamed assistant text. ANTHROPIC_API_KEY is read from env
- * by the SDK automatically; we guard for its absence in run().
+ * Builds isolated Claude Agent SDK options for the single-shot feasibility gate.
+ * Disables tools, filesystem settings, and external MCP configs.
  */
-export async function modelComplete(prompt: string): Promise<string> {
+export function buildFeasibilityClaudeOptions(provider: BuilderProviderConfig): Options {
   // `tools: []` fully removes built-in tools from the model's context, so a
   // stray tool_use can't trigger a permission prompt that would corrupt the
   // JSON event stream on stdout. (allowedTools:[] alone keeps them in context.)
-  const options: Options = {
+  return {
     maxTurns: 1,
     tools: [],
+    settingSources: [],
+    strictMcpConfig: true,
+    ...(provider.model ? { model: provider.model } : {}),
     ...(claudeExecutablePath() !== undefined
       ? { pathToClaudeCodeExecutable: claudeExecutablePath() }
       : {}),
   };
+}
+
+/**
+ * Single-shot model call for the feasibility gate. No tools, no cwd writes.
+ * Concatenates the streamed assistant text. ANTHROPIC_API_KEY is read from env
+ * by the SDK automatically; we guard for its absence in run().
+ */
+export async function modelComplete(
+  prompt: string,
+  provider: BuilderProviderConfig = readProviderConfigFromEnv(),
+  cwd: string = process.cwd(),
+): Promise<string> {
+  if (provider.engine !== 'anthropic') {
+    if (provider.mode === 'cli') {
+      return cliCompleteText(provider, prompt, cwd);
+    }
+    return apiCompleteText(provider, prompt);
+  }
+
+  const options = buildFeasibilityClaudeOptions(provider);
   let text = '';
   const q = query({ prompt, options });
   for await (const message of q) {
@@ -104,11 +133,12 @@ export async function modelComplete(prompt: string): Promise<string> {
 
 export async function run(argv: string[]): Promise<void> {
   const args = parseArgs(argv);
+  const provider = readProviderConfigFromEnv();
 
-  // Fail fast & gracefully if the key is missing — never crash.
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key || key.trim().length === 0) {
-    emit({ kind: 'fail', step: 'config', error: 'ANTHROPIC_API_KEY missing', log: '' });
+  // Fail fast & gracefully if required credentials / CLI path are missing — never crash.
+  const configError = validateProviderConfig(provider);
+  if (configError) {
+    emit({ kind: 'fail', step: 'config', error: configError, log: '' });
     process.exit(1);
   }
 
@@ -154,13 +184,19 @@ export async function run(argv: string[]): Promise<void> {
   };
 
   try {
+    const targetDir = args.targetDir ? resolve(args.targetDir) : process.cwd();
+    const capabilitySpecDir = args.capabilitySpec ? resolve(args.capabilitySpec) : '';
+
     // ---- read the capability spec ----
-    const caps = readCapabilities(args.capabilitySpec);
-    const authoringGuide = readAuthoringGuide(args.capabilitySpec);
+    const caps = readCapabilities(capabilitySpecDir);
+    const authoringGuide = readAuthoringGuide(capabilitySpecDir);
 
     // ---- feasibility gate ----
+    if (args.targetDir) {
+      ensureBaseDir(targetDir);
+    }
     const gatePrompt = buildGatePrompt(args.prompt, caps);
-    const raw = await modelComplete(gatePrompt);
+    const raw = await modelComplete(gatePrompt, provider, targetDir);
     const verdict = parseVerdict(raw);
     emit({
       kind: 'verdict',
@@ -176,11 +212,12 @@ export async function run(argv: string[]): Promise<void> {
     // ---- builder ----
     const out = await runBuilder({
       prompt: args.prompt,
-      baseDir: args.targetDir,
-      capabilitySpecDir: args.capabilitySpec,
+      baseDir: targetDir,
+      capabilitySpecDir,
       authoringGuide,
       askUser,
       abortController,
+      provider,
     });
 
     emit({

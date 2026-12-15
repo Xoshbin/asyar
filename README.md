@@ -3,6 +3,7 @@
   <h1>Asyar</h1>
   <p><strong>The power of Raycast. The speed of Alfred. Privacy by design.</strong></p>
   <p>A fast, native Rust & Tauri launcher for macOS, Windows, and Linux.</p>
+  <p><sub><strong>Asyar</strong> (<em>az-yar</em>) — of Kurdish origin, meaning <em>"Protector of caravans"</em>; from <em>az</em> ("I" / "me") + <em>yar</em> ("lover").</sub></p>
   <p>
     <a href="https://www.reddit.com/r/asyarapp/"><img alt="Reddit" src="https://img.shields.io/badge/Reddit-r%2Fasyarapp-FF4500?logo=reddit&logoColor=white"></a>
     <a href="https://discord.gg/vvYRXrs7Xa"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?logo=discord&logoColor=white"></a>
@@ -98,8 +99,6 @@ curl -fsSL https://raw.githubusercontent.com/Xoshbin/asyar/main/install.sh | sh
 **macOS, via Homebrew:**
 
 ```bash
-brew tap Xoshbin/asyar
-brew trust --tap xoshbin/asyar   # one-time — Homebrew 6+ requires trusting third-party taps
 brew install --cask asyar
 ```
 
@@ -194,6 +193,7 @@ If you are moving over from Raycast, you don't have to rebuild your configuratio
 The launcher interface follows your system language and is available in:
 
 - English
+- العربية (Arabic)
 - Français
 - Português (Brasil)
 - 简体中文 (Simplified Chinese)
@@ -538,7 +538,7 @@ cd asyar
 node setup.mjs
 ```
 
-`setup.mjs` installs workspace dependencies, builds the SDK, clones any optional Tier 2 sample extensions (like `sdk-playground`) into `extensions/`, and runs `asyar doctor` to verify the setup.
+`setup.mjs` installs workspace dependencies, builds the SDK, and runs `asyar doctor` to verify the setup. Tier 2 extensions live in [asyar-extensions](https://github.com/Xoshbin/asyar-extensions).
 
 ### Runtime downloads (bun / uv / claude)
 
