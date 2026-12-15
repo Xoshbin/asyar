@@ -14,6 +14,9 @@ vi.mock('../settings/settingsService.svelte', () => ({
   },
 }));
 
+const mockHostPlatform = vi.hoisted(() => vi.fn().mockReturnValue('macos'));
+vi.mock('../../lib/keyboard/hostPlatform', () => ({ getHostPlatform: mockHostPlatform }));
+
 import { ApplicationService } from './applicationService';
 import { invoke } from '@tauri-apps/api/core';
 
@@ -84,6 +87,39 @@ describe('ApplicationService', () => {
           '/Users/me/Library/Preferences/com.example.Foo.plist',
         ],
       });
+    });
+
+    it('notifies onUninstalled listeners on macOS after a successful uninstall', async () => {
+      mockHostPlatform.mockReturnValue('macos');
+      vi.mocked(invoke).mockResolvedValueOnce(undefined);
+      const listener = vi.fn();
+      service.onUninstalled(listener);
+
+      await service.uninstallApplication('/Applications/Zen.app');
+
+      expect(listener).toHaveBeenCalledWith('/Applications/Zen.app');
+    });
+
+    it('does not notify on Windows, where the vendor uninstaller can still be cancelled', async () => {
+      mockHostPlatform.mockReturnValue('windows');
+      vi.mocked(invoke).mockResolvedValueOnce(undefined);
+      const listener = vi.fn();
+      service.onUninstalled(listener);
+
+      await service.uninstallApplication('C:/Zen.lnk');
+
+      expect(listener).not.toHaveBeenCalled();
+      mockHostPlatform.mockReturnValue('macos');
+    });
+
+    it('does not notify when the uninstall fails', async () => {
+      vi.mocked(invoke).mockRejectedValueOnce('boom');
+      const listener = vi.fn();
+      service.onUninstalled(listener);
+
+      await expect(service.uninstallApplication('/Applications/Zen.app')).rejects.toBeDefined();
+
+      expect(listener).not.toHaveBeenCalled();
     });
 
     it('rejects when the Rust uninstall fails', async () => {
