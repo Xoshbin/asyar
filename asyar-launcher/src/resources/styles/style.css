@@ -1333,6 +1333,10 @@ html[data-platform='windows'] body {
 
 /* ── Platform: Linux ────────────────────────────────────── */
 
+html[data-platform='linux'] {
+  --footer-glass-bg: var(--bg-popup);
+}
+
 @media (prefers-color-scheme: light) {
   html[data-platform='linux']:not([data-theme]) {
     --bg-primary: rgb(247, 249, 251);

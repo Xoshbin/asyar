@@ -175,7 +175,7 @@
           >{readyVersion ? `Update ${readyVersion} ready` : 'Update ready'}</span
         >
       </button>
-      <span aria-hidden="true" class="bottom-bar-separator"></span>
+      <span aria-hidden="true" class="bottom-bar-separator capsule-separator"></span>
     {/if}
 
     <div class="action-capsule">
@@ -232,7 +232,7 @@
           >{readyVersion ? `Update ${readyVersion} ready` : 'Update ready'}</span
         >
       </button>
-      <span aria-hidden="true" class="bottom-bar-separator"></span>
+      <span aria-hidden="true" class="bottom-bar-separator capsule-separator"></span>
     {/if}
     <div class="action-capsule">
       <BottomBarButton label={t('common.show_more')} keyHint="↓" onclick={() => onexpand?.()} />
@@ -301,6 +301,23 @@
   }
   :global(html[data-footer-style='glass']) .status-capsule[data-tone='success'] {
     border-color: color-mix(in srgb, var(--accent-success) 40%, transparent);
+  }
+  :global(html[data-footer-style='glass']) .update-ready-pill {
+    backdrop-filter: blur(60px) saturate(140%);
+    -webkit-backdrop-filter: blur(60px) saturate(140%);
+  }
+
+  /* Linux WebKitGTK doesn't blur reliably; use a solid pill surface like .launcher-popup. */
+  :global(html[data-platform='linux'][data-footer-style='glass']) .bottom-action-bar::before {
+    display: none;
+  }
+  :global(html[data-platform='linux'][data-footer-style='glass']) .action-capsule,
+  :global(html[data-platform='linux'][data-footer-style='glass']) .update-ready-pill {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  :global(html[data-platform='linux'][data-footer-style='glass']) .update-ready-pill {
+    background: color-mix(in srgb, var(--accent-primary) 16%, var(--bg-popup));
   }
 
   :global(html:not([data-platform='macos'])) .bottom-action-bar.is-compact {
