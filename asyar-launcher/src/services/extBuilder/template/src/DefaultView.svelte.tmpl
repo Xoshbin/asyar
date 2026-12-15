@@ -293,8 +293,8 @@
   .list-container {
     flex: 1;
     overflow-y: auto;
-    /* The manifest opts into footerUnderlay: with the glass footer style the list
-       runs under the footer, so the last row needs room to scroll clear. */
+    /* 0px unless the command opts into footerUnderlay; then the list runs under
+       the glass footer and the last row needs room to scroll clear. */
     padding: 0 var(--space-2) calc(var(--space-3) + var(--shell-safe-bottom, 0px));
     scroll-padding-bottom: var(--shell-safe-bottom, 0px);
     display: flex;
