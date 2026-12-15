@@ -38,6 +38,8 @@ export interface AppSettings {
     /** Hide the dot under the icon of running apps in search results. */
     hideRunningIndicator?: boolean;
     hudFollowCursor?: boolean;
+    /** Absent means glass: actions float in capsules over a list that scrolls under them. */
+    footerStyle?: 'glass' | 'classic';
     windowWidth: number;
     windowHeight: number;
     activeTheme?: string | null;

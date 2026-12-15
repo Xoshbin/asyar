@@ -273,5 +273,21 @@
           })}
       />
     </SettingsRow>
+    <SettingsRow
+      label={t('settings.appearance.footer_style')}
+      description={t('settings.appearance.footer_style_description')}
+    >
+      <Select
+        value={handler.settings.appearance.footerStyle ?? 'glass'}
+        options={[
+          { value: 'glass', label: t('settings.appearance.footer_style_glass') },
+          { value: 'classic', label: t('settings.appearance.footer_style_classic') },
+        ]}
+        onchange={(value) =>
+          settingsService.updateSettings('appearance', {
+            footerStyle: value as 'glass' | 'classic',
+          })}
+      />
+    </SettingsRow>
   </div>
 </SettingsCard>

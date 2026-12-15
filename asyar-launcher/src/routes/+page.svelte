@@ -59,6 +59,23 @@
   let searchInput = $state<HTMLInputElement | null>(null);
   let listContainer = $state<HTMLDivElement | undefined>(undefined);
   let shellContentEl = $state<HTMLDivElement | null>(null);
+  // Views stay clear of the glass footer, except built-in lists that scroll under it.
+  const FOOTER_UNDERLAY_VIEWS = new Set([
+    'clipboard-history/DefaultView',
+    'file-search/DefaultView',
+    'notes/DefaultView',
+    'portals/DefaultView',
+    'shortcuts/DefaultView',
+    'snippets/DefaultView',
+    'store/DefaultView',
+  ]);
+  let clearsFooter = $derived.by(() => {
+    if (preferencesPromptStore.active) return true;
+    const view = controller.activeViewVal;
+    if (!view) return false;
+    const [extensionId, component = 'DefaultView'] = view.split('/');
+    return !FOOTER_UNDERLAY_VIEWS.has(`${extensionId}/${component}`);
+  });
   let bottomActionBarInstance = $state<ReturnType<typeof BottomActionBar>>();
   let isActionPanelOpen = $state(false);
   // Bound by SearchHeader when the accessory dropdown is rendered. Task 15
@@ -575,6 +592,8 @@
     bind:this={shellContentEl}
     class="shell-content custom-scrollbar"
     class:shell-content--view={!!controller.activeViewVal || !!preferencesPromptStore.active}
+    class:shell-content--clear-footer={clearsFooter}
+    class:shell-scroll-safe={!controller.activeViewVal && !preferencesPromptStore.active}
   >
     {#if preferencesPromptStore.active}
       {@const prompt = preferencesPromptStore.active}
