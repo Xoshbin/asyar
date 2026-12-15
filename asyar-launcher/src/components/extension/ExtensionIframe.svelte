@@ -3,6 +3,7 @@
   import { logService as logger } from '../../services/log/logService';
   import { extensionIframeManager } from '../../services/extension/extensionIframeManager.svelte';
   import { viewRegistry } from '../../services/extension/viewRegistry.svelte';
+  import { viewManager } from '../../services/extension/viewManager.svelte';
   import type { ExtensionManifest } from 'asyar-sdk/contracts';
   import { collectThemeVariables } from '../../lib/themeVariables';
   import { buildFontFaceCSS } from '../../lib/themeFonts';
@@ -140,6 +141,10 @@
       // (without this, Chromium/WebView2 paints an opaque white canvas when
       // the parent is dark and the child defaults to color-scheme: normal).
       'color-scheme': resolveColorScheme(),
+      // Read at the iframe: 0px unless its command opted into footerUnderlay.
+      '--shell-safe-bottom': iframeElement
+        ? getComputedStyle(iframeElement).getPropertyValue('--shell-safe-bottom').trim()
+        : '0px',
     });
   }
 
@@ -166,7 +171,7 @@
     });
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme'],
+      attributeFilter: ['data-theme', 'data-footer-style'],
     });
 
     return () => {
@@ -174,6 +179,12 @@
       observer.disconnect();
       extensionIframeManager.hasInputFocus = false;
     };
+  });
+
+  // The footerUnderlay opt-in follows the active view, so resend its --shell-safe-bottom.
+  $effect(() => {
+    void viewManager.activeView;
+    untrack(sendThemeVariables);
   });
 
   import { getExtensionFrameOrigin } from '../../lib/ipc/extensionOrigin';
