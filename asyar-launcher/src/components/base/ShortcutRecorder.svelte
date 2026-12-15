@@ -35,6 +35,7 @@
   } = $props();
 
   let buttonEl = $state<HTMLButtonElement>();
+  let reassignActionsEl = $state<HTMLDivElement>();
 
   const capture = useShortcutCapture({
     get conflictChecker() {
@@ -77,6 +78,52 @@
     capture.startRecording();
     buttonEl?.focus();
   }
+
+  function handleCancelReassign() {
+    capture.cancelReassign();
+    buttonEl?.focus();
+  }
+
+  // Move focus to Reassign and handle prompt keys even when launcherKeyboard
+  // suppresses DOM-level key events while shortcutStore.isCapturing is true.
+  $effect(() => {
+    if (!capture.state.awaitingReassign) return;
+
+    const actionsEl = reassignActionsEl;
+    const buttons = actionsEl ? Array.from(actionsEl.querySelectorAll('button')) : [];
+    const primaryBtn = actionsEl?.querySelector<HTMLButtonElement>('.btn-primary') ?? buttons[1];
+    primaryBtn?.focus();
+
+    function onReassignKeydown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        handleCancelReassign();
+        return;
+      }
+      if (event.key === 'Tab' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        if (buttons.length < 2) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const nextIndex = currentIndex === 0 ? 1 : 0;
+        buttons[nextIndex]?.focus();
+        return;
+      }
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (document.activeElement === buttons[0]) {
+          handleCancelReassign();
+        } else {
+          capture.confirmReassign();
+        }
+      }
+    }
+
+    window.addEventListener('keydown', onReassignKeydown, true);
+    return () => window.removeEventListener('keydown', onReassignKeydown, true);
+  });
 
   // Skip click-outside when autoRecord — modal handles dismissal
   $effect(() => {
@@ -252,9 +299,9 @@
           name: capture.state.conflictInfo ?? '',
         })}
       </div>
-      <div class="reassign-actions">
-        <Button onclick={() => capture.cancelReassign()}>{t('common.cancel')}</Button>
-        <Button class="btn-primary" autofocus onclick={() => capture.confirmReassign()}>
+      <div class="reassign-actions" bind:this={reassignActionsEl}>
+        <Button onclick={handleCancelReassign}>{t('common.cancel')}</Button>
+        <Button class="btn-primary" onclick={() => capture.confirmReassign()}>
           {t('components.shortcut_recorder.reassign')}
         </Button>
       </div>
