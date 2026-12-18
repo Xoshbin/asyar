@@ -17,7 +17,7 @@ supportedArchitectures:
     - 'linux'
 
 overrides:
-  vite: '6.4.3'
+  vite: '^6.4.5'
   asyar-sdk: 'workspace:*'
   vitest: '^4.1.10'
   '@vitest/coverage-v8': '^4.1.10'
