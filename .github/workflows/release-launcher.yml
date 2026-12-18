@@ -86,6 +86,7 @@ jobs:
           path: asyar-extensions-repo
 
       - name: Stage default extensions
+        shell: bash
         working-directory: .
         env:
           ASYAR_EXTENSIONS_DIR: ${{ github.workspace }}/asyar-extensions-repo
@@ -203,6 +204,7 @@ jobs:
           path: asyar-extensions-repo
 
       - name: Stage default extensions
+        shell: bash
         working-directory: .
         env:
           ASYAR_EXTENSIONS_DIR: ${{ github.workspace }}/asyar-extensions-repo
@@ -329,6 +331,7 @@ jobs:
           path: asyar-extensions-repo
 
       - name: Stage default extensions
+        shell: bash
         working-directory: .
         env:
           ASYAR_EXTENSIONS_DIR: ${{ github.workspace }}/asyar-extensions-repo
