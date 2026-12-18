@@ -10,7 +10,7 @@ const host = process.env.TAURI_DEV_HOST;
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const sdkSrcDir = resolve(__dirname, '../asyar-sdk/src');
-const sdkSubpaths = /** @type {const} */ (['contracts', 'worker', 'view']);
+const sdkSubpaths = /** @type {const} */ (['contracts', 'worker', 'view', 'packageManager']);
 const useLocalSdk = sdkSubpaths.every((sub) => existsSync(resolve(sdkSrcDir, `${sub}.ts`)));
 
 export default defineConfig(({ mode }) => {

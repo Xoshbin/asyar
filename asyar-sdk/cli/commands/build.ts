@@ -4,6 +4,7 @@ import ora from 'ora';
 import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { buildViteCommand } from 'asyar-sdk/packageManager';
 import { readManifest, lintManifest } from '../lib/manifest';
 import { toPackagedPath } from '../lib/zip';
 import { workerBundleNeedsDomFallback, workerCompatWarning } from '../lib/workerCompat';
@@ -45,12 +46,29 @@ export function registerBuild(program: Command) {
     });
 }
 
+export function resolveViteSpawn(
+  cwd: string,
+  runtime: { isBun: boolean; execPath: string } = {
+    isBun: typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined',
+    execPath: process.execPath,
+  },
+): { program: string; args: string[]; shell: boolean } {
+  try {
+    const viteEntry = require.resolve('vite/bin/vite.js', { paths: [cwd] });
+    const spec = buildViteCommand(viteEntry, ['build', '--base', './'], runtime);
+    return { program: spec.program, args: spec.args, shell: false };
+  } catch {
+    const viteBin = path.join(cwd, 'node_modules', '.bin', 'vite');
+    return { program: viteBin, args: ['build', '--base', './'], shell: true };
+  }
+}
+
 export async function runViteBuild(cwd: string): Promise<void> {
   const spinner = ora('Building extension...').start();
 
   return new Promise((resolve, reject) => {
-    const viteBin = path.join(cwd, 'node_modules', '.bin', 'vite');
-    const child = spawn(viteBin, ['build', '--base', './'], { cwd, stdio: 'pipe', shell: true });
+    const { program, args, shell } = resolveViteSpawn(cwd);
+    const child = spawn(program, args, { cwd, stdio: 'pipe', shell });
 
     let output = '';
     child.stdout.on('data', (d) => {

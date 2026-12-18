@@ -94,9 +94,13 @@ describe('takeLines', () => {
 });
 
 describe('describeToolUse', () => {
-  it('labels pnpm install / build distinctly', () => {
+  it('labels package manager install / build distinctly', () => {
     expect(describeToolUse('Bash', { command: 'pnpm install' })).toBe('Installing dependencies');
     expect(describeToolUse('Bash', { command: 'pnpm run build' })).toBe('Building the extension');
+    expect(describeToolUse('Bash', { command: 'bun install --ignore-scripts' })).toBe(
+      'Installing dependencies',
+    );
+    expect(describeToolUse('Bash', { command: 'bun run build' })).toBe('Building the extension');
   });
   it('labels file writes by basename', () => {
     expect(describeToolUse('Write', { file_path: '/x/y/manifest.json' })).toBe(
@@ -275,11 +279,16 @@ describe('isAllowedBashCommand (security gate)', () => {
     expect(isAllowedBashCommand('mkdir x && pnpm install')).toBe(true);
   });
 
-  it('allows only safe pnpm/npm subcommand forms', () => {
+  it('allows only safe pnpm/bun/npm/yarn subcommand forms', () => {
     expect(isAllowedBashCommand('pnpm install')).toBe(true);
     expect(isAllowedBashCommand('pnpm install --frozen-lockfile')).toBe(true);
     expect(isAllowedBashCommand('pnpm install --ignore-scripts')).toBe(true);
     expect(isAllowedBashCommand('pnpm i')).toBe(true);
+    expect(isAllowedBashCommand('bun install --ignore-scripts')).toBe(true);
+    expect(isAllowedBashCommand('bun run build')).toBe(true);
+    expect(isAllowedBashCommand('bun run test')).toBe(true);
+    expect(isAllowedBashCommand('yarn install --ignore-scripts')).toBe(true);
+    expect(isAllowedBashCommand('yarn run build')).toBe(true);
     expect(isAllowedBashCommand('npm ci')).toBe(true);
     expect(isAllowedBashCommand('pnpm run build')).toBe(true);
     expect(isAllowedBashCommand('pnpm run test')).toBe(true);
@@ -288,12 +297,18 @@ describe('isAllowedBashCommand (security gate)', () => {
     expect(isAllowedBashCommand('cd /home/u/AsyarExtensions/com.x.tool && pnpm install')).toBe(
       true,
     );
+    expect(isAllowedBashCommand('cd /home/u/AsyarExtensions/com.x.tool && bun install')).toBe(true);
   });
 
-  it('denies dangerous pnpm/npm subcommands and package specs (fail-closed)', () => {
+  it('denies dangerous package manager subcommands and package specs (fail-closed)', () => {
     expect(isAllowedBashCommand('pnpm dlx cowsay')).toBe(false);
     expect(isAllowedBashCommand('pnpm exec rm -rf x')).toBe(false);
     expect(isAllowedBashCommand('pnpm x cowsay')).toBe(false);
+    expect(isAllowedBashCommand('bun x cowsay')).toBe(false);
+    expect(isAllowedBashCommand('bunx cowsay')).toBe(false);
+    expect(isAllowedBashCommand('bun add left-pad')).toBe(false);
+    expect(isAllowedBashCommand('yarn dlx cowsay')).toBe(false);
+    expect(isAllowedBashCommand('yarn add left-pad')).toBe(false);
     expect(isAllowedBashCommand('pnpm create vite')).toBe(false);
     expect(isAllowedBashCommand('pnpm add left-pad')).toBe(false);
     expect(isAllowedBashCommand('npm exec foo')).toBe(false);

@@ -1,3 +1,13 @@
+import { existsSync } from 'fs';
+import { join } from 'path';
+import { execSync } from 'child_process';
+import {
+  PACKAGE_MANAGERS,
+  resolvePackageManagerSync,
+  type PackageManagerId,
+  type ResolvedPackageManager,
+} from '../../asyar-sdk/src/packageManager';
+
 /**
  * Returns the path to the Claude Code executable if set via env, or undefined
  * to let the SDK fall back to its own built-in resolution.
@@ -102,11 +112,44 @@ function programTokens(segment: string): string[] {
   return tokens.slice(i);
 }
 
+function isSupportedPackageManager(prog: string): prog is PackageManagerId {
+  return (PACKAGE_MANAGERS as readonly string[]).includes(prog);
+}
+
+function isCommandOnPath(cmd: string): boolean {
+  const bunWhich = (globalThis as { Bun?: { which?: (c: string) => string | null } }).Bun?.which;
+  if (typeof bunWhich === 'function') {
+    return bunWhich(cmd) !== null;
+  }
+  try {
+    execSync(`${cmd} --version`, { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Subcommand-aware gate for a single pnpm/npm invocation. Fails CLOSED: only a
- * small set of install/run/script-shorthand forms pass; everything else (dlx,
- * exec, x, create, add, publish, store, …) is denied. `tokens[0]` is the
- * program (`pnpm`/`npm`); `tokens[1...]` are its arguments.
+ * Resolves the package manager for the AI extension builder using the shared
+ * SDK spec (`ASYAR_PM` -> lockfile -> PATH -> current Bun runtime fallback).
+ */
+export function resolveBuilderPackageManager(baseDir: string): ResolvedPackageManager {
+  return (
+    resolvePackageManagerSync({
+      envOverride: process.env.ASYAR_PM,
+      hasLockfile: (filename: string) => existsSync(join(baseDir, filename)),
+      hasCommand: (pm: PackageManagerId) => isCommandOnPath(pm),
+      managedBunPath:
+        typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined' ? process.execPath : null,
+    }) ?? { pm: 'bun', source: 'managed', executable: 'bun' }
+  );
+}
+
+/**
+ * Subcommand-aware gate for a single package manager invocation. Fails CLOSED:
+ * only a small set of install/run/script-shorthand forms pass; everything else
+ * (dlx, exec, x, create, add, publish, store, …) is denied. `tokens[0]` is
+ * the program (`pnpm`/`bun`/`npm`/`yarn`); `tokens[1...]` are its arguments.
  */
 function isAllowedPackageManager(tokens: string[]): boolean {
   // First non-flag token after the program is the subcommand.
@@ -160,9 +203,9 @@ function isAllowedSegment(segment: string): boolean {
   const prog = tokens[0];
 
   if (prog === 'mkdir' || prog === 'ls') return true;
-  if (prog === 'pnpm' || prog === 'npm') return isAllowedPackageManager(tokens);
+  if (isSupportedPackageManager(prog)) return isAllowedPackageManager(tokens);
 
-  // Any other program (node, npx, curl, …) → DENY.
+  // Any other program (node, npx, bunx, curl, …) → DENY.
   return false;
 }
 

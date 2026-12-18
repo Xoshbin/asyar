@@ -3,8 +3,8 @@ import chalk from 'chalk';
 import * as os from 'os';
 import * as fs from 'fs';
 import * as path from 'path';
-import { execSync } from 'child_process';
 import { STORE_URL } from '../lib/auth';
+import { detectCliPackageManager, getCommandVersion } from '../lib/packageManagerProbe';
 import { getExtensionsDir } from '../lib/platform';
 import { toPackagedPath } from '../lib/zip';
 import { WORKER_FALLBACK_REMOVED_IN, workerBundleNeedsDomFallback } from '../lib/workerCompat';
@@ -134,13 +134,24 @@ export function registerDoctor(program: Command) {
 
       // 1. Platform info
       console.log(`  OS:        ${os.platform()} ${os.arch()} (${os.release()})`);
-      console.log(`  Node:      ${process.version}`);
-      try {
-        const pnpmVer = execSync('pnpm --version', { stdio: 'pipe' }).toString().trim();
-        console.log(`  pnpm:      ${pnpmVer}`);
-      } catch {
-        console.log(`  pnpm:      ${chalk.red('not found')}`);
-        results.push({ name: 'pnpm', status: 'fail', message: 'pnpm is not installed' });
+      const bunVersion = (process.versions as { bun?: string }).bun;
+      if (bunVersion) {
+        console.log(`  Runtime:   Bun v${bunVersion}`);
+      } else {
+        console.log(`  Node:      ${process.version}`);
+      }
+      const detectedPm = detectCliPackageManager(process.cwd());
+      if (detectedPm) {
+        const pmVer = getCommandVersion(detectedPm.executable);
+        const verLabel = pmVer ? ` ${pmVer}` : '';
+        console.log(`  PM:        ${detectedPm.pm}${verLabel} (${detectedPm.source})`);
+      } else {
+        console.log(`  PM:        ${chalk.red('not found')}`);
+        results.push({
+          name: 'Package manager',
+          status: 'fail',
+          message: 'No supported JS package manager (pnpm, bun, npm, or yarn) is installed',
+        });
       }
       console.log(`  Store URL: ${STORE_URL}`);
       console.log();

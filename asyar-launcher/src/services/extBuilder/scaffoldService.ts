@@ -1,5 +1,10 @@
 import { Command } from '@tauri-apps/plugin-shell';
 import { openPath } from '@tauri-apps/plugin-opener';
+import {
+  buildInstallCommand,
+  buildRunScriptCommand,
+  formatShellCommand,
+} from 'asyar-sdk/packageManager';
 import { logService } from '../../services/log/logService';
 import {
   writeTextFileAbsolute,
@@ -7,6 +12,7 @@ import {
   checkPathExists,
   registerDevExtension,
 } from '../../lib/ipc/commands';
+import { resolveLauncherPackageManager } from './packageManagerResolver';
 
 async function writeTextFile(path: string, content: string) {
   await writeTextFileAbsolute(path, content);
@@ -188,53 +194,43 @@ export async function generateExtension(options: ScaffoldOptions): Promise<void>
   }
 
   // ── Install & build ───────────────────────────────────────────────────────
-  onProgress("Running 'pnpm install'... (this may take a minute)");
+  const resolvedPm = (await resolveLauncherPackageManager(location, isWindows)) ?? {
+    pm: 'pnpm' as const,
+    source: 'path' as const,
+    executable: 'pnpm',
+  };
+  const installShellCmd = formatShellCommand(buildInstallCommand(resolvedPm), isWindows);
+  const buildShellCmd = formatShellCommand(buildRunScriptCommand(resolvedPm, 'build'), isWindows);
+
+  const runShell = async (shellCmd: string, label: string): Promise<number | null> => {
+    const cmd = isWindows
+      ? Command.create('cmd-exe', ['/c', shellCmd], { cwd: location })
+      : Command.create('sh', ['-l', '-c', shellCmd], { cwd: location });
+    cmd.on('error', (error) => logService.error(`${label} error: "${error}"`));
+    cmd.stdout.on('data', (line) => logService.debug(`${label}: "${line}"`));
+    cmd.stderr.on('data', (line) => logService.error(`${label} err: "${line}"`));
+    const output = await cmd.execute();
+    return output.code;
+  };
+
+  onProgress(`Running '${installShellCmd}'... (this may take a minute)`);
 
   try {
-    let installOutput: { code: number | null };
-    let buildOutput: { code: number | null };
-
-    if (isWindows) {
-      const installCmd = Command.create('cmd-exe', ['/c', 'pnpm install'], { cwd: location });
-      installCmd.on('error', (error) => logService.error(`pnpm install error: "${error}"`));
-      installCmd.stdout.on('data', (line) => logService.debug(`pnpm: "${line}"`));
-      installCmd.stderr.on('data', (line) => logService.error(`pnpm err: "${line}"`));
-      installOutput = await installCmd.execute();
-    } else {
-      const installCmd = Command.create('sh', ['-l', '-c', 'pnpm install'], { cwd: location });
-      installCmd.on('error', (error) => logService.error(`pnpm install error: "${error}"`));
-      installCmd.stdout.on('data', (line) => logService.debug(`pnpm: "${line}"`));
-      installCmd.stderr.on('data', (line) => logService.error(`pnpm err: "${line}"`));
-      installOutput = await installCmd.execute();
-    }
-
-    if (installOutput.code !== 0) {
-      throw new Error(`pnpm install failed with code ${installOutput.code}`);
+    const installCode = await runShell(installShellCmd, `${resolvedPm.pm} install`);
+    if (installCode !== 0) {
+      throw new Error(`${installShellCmd} failed with code ${installCode}`);
     }
 
     onProgress('Building extension...');
 
-    if (isWindows) {
-      const buildCmd = Command.create('cmd-exe', ['/c', 'pnpm run build'], { cwd: location });
-      buildCmd.on('error', (error) => logService.error(`pnpm build error: "${error}"`));
-      buildCmd.stdout.on('data', (line) => logService.debug(`pnpm build: "${line}"`));
-      buildCmd.stderr.on('data', (line) => logService.error(`pnpm build err: "${line}"`));
-      buildOutput = await buildCmd.execute();
-    } else {
-      const buildCmd = Command.create('sh', ['-l', '-c', 'pnpm run build'], { cwd: location });
-      buildCmd.on('error', (error) => logService.error(`pnpm build error: "${error}"`));
-      buildCmd.stdout.on('data', (line) => logService.debug(`pnpm build: "${line}"`));
-      buildCmd.stderr.on('data', (line) => logService.error(`pnpm build err: "${line}"`));
-      buildOutput = await buildCmd.execute();
-    }
-
-    if (buildOutput.code !== 0) {
-      throw new Error(`pnpm run build failed with code ${buildOutput.code}`);
+    const buildCode = await runShell(buildShellCmd, `${resolvedPm.pm} build`);
+    if (buildCode !== 0) {
+      throw new Error(`${buildShellCmd} failed with code ${buildCode}`);
     }
   } catch (error) {
     logService.error(`Failed to run commands automatically: ${error}`);
     onProgress(
-      "Note: Could not build automatically. Please run 'pnpm install && pnpm run build' in the extension directory.",
+      `Note: Could not build automatically. Please run '${installShellCmd} && ${buildShellCmd}' in the extension directory.`,
     );
   }
 

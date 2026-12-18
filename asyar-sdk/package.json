@@ -33,11 +33,16 @@
     "./i18n": {
       "types": "./dist/i18n.d.ts",
       "default": "./dist/i18n.js"
+    },
+    "./packageManager": {
+      "types": "./dist/packageManager.d.ts",
+      "import": "./dist/packageManager.js",
+      "require": "./dist/cli/lib/packageManager.js"
     }
   },
   "scripts": {
     "build": "tsc",
-    "build:cli": "tsc --project tsconfig.cli.json && node -e \"require('fs').chmodSync('dist/cli/index.js', 0o755)\"",
+    "build:cli": "tsc --project tsconfig.cli.json && tsc src/packageManager.ts --target ES2022 --module CommonJS --moduleResolution node --esModuleInterop --strict --outDir dist/cli/lib --skipLibCheck && node -e \"require('fs').chmodSync('dist/cli/index.js', 0o755)\"",
     "build:all": "npm run build && npm run build:cli",
     "prepare": "npm run build:all",
     "test": "vitest",

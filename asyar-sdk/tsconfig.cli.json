@@ -6,6 +6,10 @@
     "outDir": "./dist/cli",
     "module": "CommonJS",
     "moduleResolution": "node",
+    "baseUrl": ".",
+    "paths": {
+      "asyar-sdk/packageManager": ["./dist/packageManager.d.ts"]
+    },
     "esModuleInterop": true
   },
   "include": ["cli/**/*"],

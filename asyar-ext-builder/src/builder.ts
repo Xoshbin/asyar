@@ -6,11 +6,17 @@ import { emit } from './protocol';
 import { knowledgePromptSection } from './knowledge';
 import { runSmoke, type SmokeResult } from './smokeTest';
 import {
+  buildInstallCommand,
+  buildRunScriptCommand,
+  formatShellCommand,
+} from '../../asyar-sdk/src/packageManager';
+import {
   type BuilderError,
   isBuilderError,
   errMessage,
   isAllowedBashCommand,
   claudeExecutablePath,
+  resolveBuilderPackageManager,
 } from './utils';
 import { readProviderConfigFromEnv, type BuilderProviderConfig } from './providerConfig';
 import { runApiAgent } from './apiBackend';
@@ -132,6 +138,15 @@ function snapshotDirs(baseDir: string): Set<string> {
 
 /** Builds the natural-language build instructions handed to the agent. */
 export function buildInstructions(input: BuilderInput): string {
+  const pm = resolveBuilderPackageManager(input.baseDir);
+  const installCmd = formatShellCommand(
+    buildInstallCommand({ pm: pm.pm, executable: pm.pm }, { ignoreScripts: true }),
+    process.platform === 'win32',
+  );
+  const buildCmd = formatShellCommand(
+    buildRunScriptCommand({ pm: pm.pm, executable: pm.pm }, 'build'),
+    process.platform === 'win32',
+  );
   return [
     'You are scaffolding and building a real, working Asyar Tier-2 extension that satisfies this user request:',
     `"""${input.prompt}"""`,
@@ -150,7 +165,7 @@ export function buildInstructions(input: BuilderInput): string {
     '4. If the integration calls a third-party API, fetch its live documentation with your web tools',
     '   and write real request/response code against the current endpoints.',
     '5. Declare any required API key / secret as a `password` preference in the manifest. NEVER hardcode secrets.',
-    '6. Run `pnpm install --ignore-scripts` (no dependency lifecycle scripts) then `pnpm run build` inside the',
+    `6. Run \`${installCmd}\` (no dependency lifecycle scripts) then \`${buildCmd}\` inside the`,
     `   extension directory. If the build fails, read the errors and fix them. You get at most ${MAX_BUILD_ATTEMPTS} build attempts — do not loop forever.`,
     '7. If you need any decision or input from the user (a choice, a confirmation, or a secret like an API key),',
     '   call the `ask_user` tool. Use inputKind "secret" for API keys / tokens, "confirm" for yes/no, "text" otherwise.',
@@ -269,7 +284,7 @@ export function buildClaudeAgentOptions(
         }
         return {
           behavior: 'deny',
-          message: 'Blocked by Asyar: only build commands (pnpm/npm/node) are permitted.',
+          message: 'Blocked by Asyar: only build commands (pnpm/bun/npm/yarn) are permitted.',
         };
       }
       return { behavior: 'allow', updatedInput: toolInput };
@@ -400,8 +415,8 @@ export function describeToolUse(name: string, rawInput: unknown): string | null 
   switch (name) {
     case 'Bash': {
       const cmd = typeof input.command === 'string' ? input.command : '';
-      if (/pnpm\s+install/.test(cmd)) return 'Installing dependencies';
-      if (/pnpm\s+(run\s+)?build/.test(cmd)) return 'Building the extension';
+      if (/(?:pnpm|bun|npm|yarn)\s+(?:install|i|ci)\b/.test(cmd)) return 'Installing dependencies';
+      if (/(?:pnpm|bun|npm|yarn)\s+(?:run\s+)?build\b/.test(cmd)) return 'Building the extension';
       return cmd ? `Running: ${truncate(cmd, 60)}` : 'Running a command';
     }
     case 'Write':

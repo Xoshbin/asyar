@@ -268,7 +268,7 @@ export async function executeWorkspaceTool(
       case 'Bash': {
         const command = String(rawArgs.command ?? '');
         if (!isAllowedBashCommand(command)) {
-          return 'Blocked by Asyar: only build commands (pnpm/npm/node) are permitted.';
+          return 'Blocked by Asyar: only build commands (pnpm/bun/npm/yarn) are permitted.';
         }
         const cwd = rawArgs.cwd
           ? resolveAllowedPath(String(rawArgs.cwd), [ctx.baseDir], ctx.baseDir)
@@ -388,7 +388,7 @@ export const WORKSPACE_TOOL_DEFINITIONS = [
   {
     name: 'Bash',
     description:
-      'Run an allowlisted build command (pnpm install --ignore-scripts, pnpm run build, node/tsc) inside the workspace.',
+      'Run an allowlisted build command (install --ignore-scripts, run build via pnpm/bun/npm/yarn) inside the workspace.',
     parameters: {
       type: 'object',
       properties: {

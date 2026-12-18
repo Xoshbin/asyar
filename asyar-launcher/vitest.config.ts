@@ -6,7 +6,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const sdkSrcDir = resolve(__dirname, '../asyar-sdk/src');
-const sdkSubpaths = ['contracts', 'worker', 'view'] as const;
+const sdkSubpaths = ['contracts', 'worker', 'view', 'packageManager'] as const;
 const useLocalSdk = sdkSubpaths.every((sub) => existsSync(resolve(sdkSrcDir, `${sub}.ts`)));
 
 const sdkAliases = useLocalSdk

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { verifyBuildOutput } from './build';
+import { verifyBuildOutput, resolveViteSpawn } from './build';
 
 describe('verifyBuildOutput', () => {
   let cwd: string;
@@ -118,5 +118,24 @@ describe('verifyBuildOutput', () => {
   it('accepts legacy single-entry layouts without a manifest', () => {
     writeDist('index.html');
     expect(() => verifyBuildOutput(cwd)).not.toThrow();
+  });
+});
+
+describe('resolveViteSpawn', () => {
+  it('uses --bun when running under bun without requiring node on PATH', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'asyar-vite-spawn-'));
+    try {
+      const viteBinDir = path.join(tmp, 'node_modules', 'vite', 'bin');
+      fs.mkdirSync(viteBinDir, { recursive: true });
+      const viteJs = path.join(viteBinDir, 'vite.js');
+      fs.writeFileSync(viteJs, '// vite');
+
+      const res = resolveViteSpawn(tmp, { isBun: true, execPath: '/usr/local/bin/bun' });
+      expect(res.program).toBe('/usr/local/bin/bun');
+      expect(res.args).toEqual(['--bun', fs.realpathSync(viteJs), 'build', '--base', './']);
+      expect(res.shell).toBe(false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
