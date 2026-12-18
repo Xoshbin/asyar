@@ -17,7 +17,7 @@ pub mod window;
 pub mod linux;
 #[cfg(not(target_os = "linux"))]
 pub mod linux; // compiled for test mocks / desktop entry parsing
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", test))]
 pub mod linux_key_resolver;
 
 #[cfg(target_os = "macos")]

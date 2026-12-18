@@ -13,11 +13,87 @@
 //! separate follow-up — the Windows resolver gets this for free via
 //! `GetKeyboardLayout` per call, but xkbcommon has no equivalent fast query.
 
-#![cfg(target_os = "linux")]
-
+#[cfg(target_os = "linux")]
 use std::sync::{Mutex, OnceLock};
+#[cfg(target_os = "linux")]
 use xkbcommon::xkb;
 
+/// Parsed XKB RMLVO fields from the X11 `_XKB_RULES_NAMES` root window property.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct XkbNames {
+    pub rules: String,
+    pub model: String,
+    pub layout: String,
+    pub variant: String,
+    pub options: Option<String>,
+}
+
+/// Parses the NUL-delimited `_XKB_RULES_NAMES` property (`rules\0model\0layout\0variant\0options\0`).
+/// Returns `None` if `layout` is missing or empty.
+pub(crate) fn parse_xkb_rules_names(bytes: &[u8]) -> Option<XkbNames> {
+    let mut parts = bytes
+        .split(|&b| b == 0)
+        .map(|slice| String::from_utf8_lossy(slice).into_owned());
+    let rules = parts.next().unwrap_or_default();
+    let model = parts.next().unwrap_or_default();
+    let layout = parts.next().unwrap_or_default();
+    let variant = parts.next().unwrap_or_default();
+    let options = parts.next().filter(|s| !s.is_empty());
+
+    if layout.is_empty() {
+        return None;
+    }
+
+    Some(XkbNames {
+        rules,
+        model,
+        layout,
+        variant,
+        options,
+    })
+}
+
+/// Chooses the XKB RMLVO names to pass to `xkb::Keymap::new_from_names`.
+/// Explicit `XKB_DEFAULT_LAYOUT` overrides X11 detection (returns empty `XkbNames`
+/// so `libxkbcommon` reads `XKB_DEFAULT_*` env vars).
+pub(crate) fn resolve_xkb_names(env_layout: Option<&str>, x11_raw: Option<&[u8]>) -> XkbNames {
+    if env_layout.is_some_and(|s| !s.is_empty()) {
+        return XkbNames::default();
+    }
+    x11_raw.and_then(parse_xkb_rules_names).unwrap_or_default()
+}
+
+/// Queries the X11 root window's `_XKB_RULES_NAMES` property to discover the
+/// active desktop keyboard layout without requiring `XKB_DEFAULT_LAYOUT`.
+#[cfg(target_os = "linux")]
+fn query_x11_xkb_names_raw() -> Option<Vec<u8>> {
+    use x11rb::connection::Connection as _;
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _};
+
+    let (conn, screen_num) = x11rb::connect(None).ok()?;
+    let root = conn.setup().roots.get(screen_num)?.root;
+    let atom = conn
+        .intern_atom(true, b"_XKB_RULES_NAMES")
+        .ok()?
+        .reply()
+        .ok()?
+        .atom;
+    if atom == x11rb::NONE {
+        return None;
+    }
+    let prop = conn
+        .get_property(false, root, atom, AtomEnum::STRING, 0, 1024)
+        .ok()?
+        .reply()
+        .ok()?;
+    if prop.value.is_empty() {
+        None
+    } else {
+        Some(prop.value)
+    }
+}
+
+#[cfg(target_os = "linux")]
 struct XkbResolver {
     state: xkb::State,
     shift_mod_index: xkb::ModIndex,
@@ -29,15 +105,19 @@ struct XkbResolver {
 // Every touch of the inner state goes through `RESOLVER.lock()`, so only one
 // thread can ever hold a reference at a time — making the move-between-threads
 // requirement of `Send` trivially satisfied.
+#[cfg(target_os = "linux")]
 unsafe impl Send for XkbResolver {}
 
 // LIMITATION: process-lifetime keymap cache. Live layout updates require
 // subscribing to XKB events (XkbStateNotify / XkbNewKeyboardNotify), which
 // is a separate follow-up.
+#[cfg(target_os = "linux")]
 static RESOLVER: Mutex<Option<XkbResolver>> = Mutex::new(None);
+#[cfg(target_os = "linux")]
 static INIT_DONE: OnceLock<()> = OnceLock::new();
 
 /// True if `$WAYLAND_DISPLAY` is set and `$DISPLAY` is empty/unset.
+#[cfg(target_os = "linux")]
 fn is_pure_wayland_session() -> bool {
     let has_wayland = std::env::var_os("WAYLAND_DISPLAY")
         .map(|v| !v.is_empty())
@@ -48,6 +128,7 @@ fn is_pure_wayland_session() -> bool {
     has_wayland && !has_x11
 }
 
+#[cfg(target_os = "linux")]
 fn init_resolver() -> Option<XkbResolver> {
     if is_pure_wayland_session() {
         log::warn!(
@@ -57,14 +138,22 @@ fn init_resolver() -> Option<XkbResolver> {
         return None;
     }
 
+    let env_layout = std::env::var("XKB_DEFAULT_LAYOUT").ok();
+    let x11_raw = if env_layout.as_deref().is_some_and(|s| !s.is_empty()) {
+        None
+    } else {
+        query_x11_xkb_names_raw()
+    };
+    let names = resolve_xkb_names(env_layout.as_deref(), x11_raw.as_deref());
+
     let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
     let keymap = match xkb::Keymap::new_from_names(
         &context,
-        "",
-        "",
-        "",
-        "",
-        None,
+        &names.rules,
+        &names.model,
+        &names.layout,
+        &names.variant,
+        names.options,
         xkb::KEYMAP_COMPILE_NO_FLAGS,
     ) {
         Some(k) => k,
@@ -88,6 +177,7 @@ fn init_resolver() -> Option<XkbResolver> {
     })
 }
 
+#[cfg(target_os = "linux")]
 fn scan_code_to_xkb_keycode(key: rdev::Key) -> Option<u32> {
     use rdev::Key;
     // xkb keycodes are evdev codes + 8 (X11 offset). evdev codes per
@@ -186,6 +276,7 @@ fn scan_code_to_xkb_keycode(key: rdev::Key) -> Option<u32> {
 /// and restores it on drop — even if the wrapped query panics. Required so
 /// that an FFI surprise can't leave the cached `xkb::State` polluted with
 /// synthetic modifier bits for the next call.
+#[cfg(target_os = "linux")]
 struct ModifierGuard<'s> {
     state: &'s mut xkb::State,
     depressed: xkb::ModMask,
@@ -196,6 +287,7 @@ struct ModifierGuard<'s> {
     lock_layout: xkb::LayoutIndex,
 }
 
+#[cfg(target_os = "linux")]
 impl<'s> ModifierGuard<'s> {
     /// Snapshot the current modifier/layout state, then immediately overwrite
     /// it with the supplied synthetic depressed-modifier mask (all latched,
@@ -223,6 +315,7 @@ impl<'s> ModifierGuard<'s> {
     }
 }
 
+#[cfg(target_os = "linux")]
 impl Drop for ModifierGuard<'_> {
     fn drop(&mut self) {
         self.state.update_mask(
@@ -240,6 +333,7 @@ impl Drop for ModifierGuard<'_> {
 /// commit on the active xkb layout, considering the caller-declared shift state.
 /// Pure query — does not mutate dead-key composition state.
 /// Returns `None` for non-character keys and on pure-Wayland sessions.
+#[cfg(target_os = "linux")]
 pub fn resolve_keypress(rdev_key: rdev::Key, shift_held: bool) -> Option<char> {
     INIT_DONE.get_or_init(|| {
         let mut guard = RESOLVER.lock().expect("resolver mutex poisoned");
@@ -265,7 +359,7 @@ pub fn resolve_keypress(rdev_key: rdev::Key, shift_held: bool) -> Option<char> {
     utf8.chars().next().filter(|c| !c.is_control())
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(all(target_os = "linux", any(test, feature = "test-support")))]
 pub fn reset_resolver_for_test() {
     // Force re-init using the current env vars. INIT_DONE can't be reset, so
     // we reach in and replace the cached resolver — subsequent calls' INIT_DONE
@@ -277,6 +371,71 @@ pub fn reset_resolver_for_test() {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_xkb_rules_names_for_french_azerty() {
+        let raw = b"evdev\0pc105\0fr\0oss\0grp:alt_shift_toggle\0";
+        let parsed = parse_xkb_rules_names(raw).expect("valid _XKB_RULES_NAMES");
+        assert_eq!(
+            parsed,
+            XkbNames {
+                rules: "evdev".to_string(),
+                model: "pc105".to_string(),
+                layout: "fr".to_string(),
+                variant: "oss".to_string(),
+                options: Some("grp:alt_shift_toggle".to_string()),
+            }
+        );
+    }
+
+    #[test]
+    fn parses_xkb_rules_names_with_empty_variant_and_options() {
+        let raw = b"evdev\0pc105\0fr\0\0\0";
+        let parsed = parse_xkb_rules_names(raw).expect("valid _XKB_RULES_NAMES");
+        assert_eq!(
+            parsed,
+            XkbNames {
+                rules: "evdev".to_string(),
+                model: "pc105".to_string(),
+                layout: "fr".to_string(),
+                variant: String::new(),
+                options: None,
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_xkb_rules_names_with_empty_layout() {
+        let raw = b"evdev\0pc105\0\0\0\0";
+        assert_eq!(parse_xkb_rules_names(raw), None);
+        assert_eq!(parse_xkb_rules_names(b""), None);
+    }
+
+    #[test]
+    fn resolve_xkb_names_uses_x11_when_env_unset() {
+        let raw = b"evdev\0pc105\0fr\0\0\0";
+        let names = resolve_xkb_names(None, Some(raw));
+        assert_eq!(names.layout, "fr");
+        assert_eq!(names.rules, "evdev");
+    }
+
+    #[test]
+    fn resolve_xkb_names_prefers_explicit_env_override() {
+        let raw = b"evdev\0pc105\0fr\0\0\0";
+        let names = resolve_xkb_names(Some("us"), Some(raw));
+        assert_eq!(names, XkbNames::default());
+    }
+
+    #[test]
+    fn resolve_xkb_names_falls_back_when_both_missing() {
+        let names = resolve_xkb_names(Some(""), None);
+        assert_eq!(names, XkbNames::default());
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod linux_tests {
     use super::*;
     use rdev::Key;
     use serial_test::serial;
