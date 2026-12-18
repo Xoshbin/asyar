@@ -427,10 +427,16 @@ select:focus-visible,
   }
 }
 
+html {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   height: 100vh;
   user-select: none;
   font-size: var(--font-size-base);
@@ -816,6 +822,7 @@ html[data-footer-style='glass'] {
     @apply fixed left-0 right-0 overflow-y-auto;
     top: var(--shell-header-h);
     bottom: calc(var(--shell-footer-h) - var(--shell-safe-bottom));
+    overscroll-behavior: contain;
   }
 
   /* A view that hasn't opted into footerUnderlay keeps clear of the glass. */
@@ -1037,6 +1044,7 @@ html[data-footer-style='glass'] {
 
   .custom-scrollbar {
     @apply overflow-y-auto;
+    overscroll-behavior: contain;
   }
 
   /*

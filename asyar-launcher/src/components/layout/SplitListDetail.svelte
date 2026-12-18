@@ -86,6 +86,7 @@
   .list-panel {
     height: 100%;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: var(--space-3);
   }
   .list-panel:focus {
@@ -98,6 +99,7 @@
     padding-bottom: var(--shell-safe-bottom);
     display: flex;
     flex-direction: column;
+    overscroll-behavior: contain;
     overflow: hidden;
     position: relative;
   }
