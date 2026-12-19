@@ -87,6 +87,14 @@ describe('I18nService', () => {
     },
   );
 
+  it.each(['tr', 'tr-TR', 'tr_TR.UTF-8', 'tr-CY'])(
+    'resolves the Turkish catalog for %s',
+    (locale) => {
+      const service = new I18nService(locale);
+      expect(service.t('search.placeholder')).toBe('Uygulama ve komut ara...');
+    },
+  );
+
   describe('Chinese locale resolution', () => {
     const SIMPLIFIED = '搜索应用与命令……';
     const TRADITIONAL = '搜尋應用程式與命令……';

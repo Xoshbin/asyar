@@ -4,6 +4,7 @@ import zhCNCatalog from '../../locales/zh-CN.json';
 import zhHantCatalog from '../../locales/zh-Hant.json';
 import frCatalog from '../../locales/fr.json';
 import arCatalog from '../../locales/ar.json';
+import trCatalog from '../../locales/tr.json';
 import { getSystemLocale } from '../../lib/ipc/commands';
 
 function getNestedValue(obj: Record<string, any>, path: string): string | undefined {
@@ -118,6 +119,8 @@ export class I18nService {
     this.catalogs.set('fr', frCatalog as Record<string, any>);
     // Arabic is written in one script; the bare tag covers ar-EG, ar-SA, ar-AE and the other regions.
     this.catalogs.set('ar', arCatalog as Record<string, any>);
+    // Turkish is not script-split; the bare tag also covers tr-TR and tr-CY.
+    this.catalogs.set('tr', trCatalog as Record<string, any>);
   }
 
   registerCatalog(locale: string, catalog: Record<string, any>): void {

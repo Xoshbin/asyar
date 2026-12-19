@@ -196,6 +196,7 @@ The launcher interface follows your system language and is available in:
 - العربية (Arabic)
 - Français
 - Português (Brasil)
+- Türkçe (Turkish)
 - 简体中文 (Simplified Chinese)
 - 繁體中文 (Traditional Chinese)
 
