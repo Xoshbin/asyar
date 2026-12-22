@@ -5,7 +5,7 @@
 use super::ParsedLocale;
 
 /// Languages with a native-string table. Mirrors the frontend catalogs
-/// (`en`, `pt-BR`, `zh-CN`, `zh-Hant`, `fr`, `ar`).
+/// (`en`, `pt-BR`, `zh-CN`, `zh-Hant`, `fr`, `ar`, `tr`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NativeLang {
     En,
@@ -14,6 +14,7 @@ pub enum NativeLang {
     ZhHant,
     Fr,
     Ar,
+    Tr,
 }
 
 /// Strings Rust shows to the user without going through the frontend.
@@ -36,6 +37,7 @@ impl NativeLang {
             "pt" => Self::PtBr,
             "fr" => Self::Fr,
             "ar" => Self::Ar,
+            "tr" => Self::Tr,
             "zh" => match (locale.script.as_deref(), locale.region.as_deref()) {
                 (Some("Hant"), _) => Self::ZhHant,
                 (Some(_), _) => Self::ZhHans,
@@ -57,6 +59,7 @@ pub fn native_text(locale: &ParsedLocale, key: NativeText) -> &'static str {
         (NativeText::TrayQuit, NativeLang::ZhHant) => "結束 Asyar",
         (NativeText::TrayQuit, NativeLang::Fr) => "Quitter Asyar",
         (NativeText::TrayQuit, NativeLang::Ar) => "إنهاء Asyar",
+        (NativeText::TrayQuit, NativeLang::Tr) => "Asyar'dan Çık",
 
         (NativeText::TrayCheckUpdates, NativeLang::En) => "Check for Updates",
         (NativeText::TrayCheckUpdates, NativeLang::PtBr) => "Verificar atualizações",
@@ -64,6 +67,7 @@ pub fn native_text(locale: &ParsedLocale, key: NativeText) -> &'static str {
         (NativeText::TrayCheckUpdates, NativeLang::ZhHant) => "檢查更新",
         (NativeText::TrayCheckUpdates, NativeLang::Fr) => "Rechercher des mises à jour",
         (NativeText::TrayCheckUpdates, NativeLang::Ar) => "التحقق من وجود تحديثات",
+        (NativeText::TrayCheckUpdates, NativeLang::Tr) => "Güncellemeleri Denetle",
 
         (NativeText::TraySettings, NativeLang::En) => "Settings",
         (NativeText::TraySettings, NativeLang::PtBr) => "Configurações",
@@ -71,6 +75,7 @@ pub fn native_text(locale: &ParsedLocale, key: NativeText) -> &'static str {
         (NativeText::TraySettings, NativeLang::ZhHant) => "設定",
         (NativeText::TraySettings, NativeLang::Fr) => "Réglages",
         (NativeText::TraySettings, NativeLang::Ar) => "الإعدادات",
+        (NativeText::TraySettings, NativeLang::Tr) => "Ayarlar",
 
         (NativeText::SettingsWindowTitle, NativeLang::En) => "Asyar Settings",
         (NativeText::SettingsWindowTitle, NativeLang::PtBr) => "Configurações do Asyar",
@@ -78,6 +83,7 @@ pub fn native_text(locale: &ParsedLocale, key: NativeText) -> &'static str {
         (NativeText::SettingsWindowTitle, NativeLang::ZhHant) => "Asyar 設定",
         (NativeText::SettingsWindowTitle, NativeLang::Fr) => "Réglages Asyar",
         (NativeText::SettingsWindowTitle, NativeLang::Ar) => "إعدادات Asyar",
+        (NativeText::SettingsWindowTitle, NativeLang::Tr) => "Asyar Ayarları",
 
         (NativeText::StickyNoteTitle, NativeLang::En) => "Sticky Note",
         (NativeText::StickyNoteTitle, NativeLang::PtBr) => "Nota adesiva",
@@ -85,6 +91,7 @@ pub fn native_text(locale: &ParsedLocale, key: NativeText) -> &'static str {
         (NativeText::StickyNoteTitle, NativeLang::ZhHant) => "便利貼",
         (NativeText::StickyNoteTitle, NativeLang::Fr) => "Pense-bête",
         (NativeText::StickyNoteTitle, NativeLang::Ar) => "ملاحظة لاصقة",
+        (NativeText::StickyNoteTitle, NativeLang::Tr) => "Yapışkan Not",
 
         (NativeText::OnboardingTitle, NativeLang::En) => "Welcome to Asyar",
         (NativeText::OnboardingTitle, NativeLang::PtBr) => "Boas-vindas ao Asyar",
@@ -92,6 +99,7 @@ pub fn native_text(locale: &ParsedLocale, key: NativeText) -> &'static str {
         (NativeText::OnboardingTitle, NativeLang::ZhHant) => "歡迎使用 Asyar",
         (NativeText::OnboardingTitle, NativeLang::Fr) => "Bienvenue dans Asyar",
         (NativeText::OnboardingTitle, NativeLang::Ar) => "مرحبًا بك في Asyar",
+        (NativeText::OnboardingTitle, NativeLang::Tr) => "Asyar'a Hoş Geldiniz",
     }
 }
 
@@ -128,6 +136,9 @@ mod tests {
         assert_eq!(lang("ar"), NativeLang::Ar);
         assert_eq!(lang("ar-EG"), NativeLang::Ar);
         assert_eq!(lang("ar-SA"), NativeLang::Ar);
+        assert_eq!(lang("tr"), NativeLang::Tr);
+        assert_eq!(lang("tr-TR"), NativeLang::Tr);
+        assert_eq!(lang("tr-CY"), NativeLang::Tr);
     }
 
     #[test]
@@ -153,7 +164,9 @@ mod tests {
             NativeText::StickyNoteTitle,
             NativeText::OnboardingTitle,
         ];
-        for tag in ["en-US", "pt-BR", "zh-CN", "zh-Hant", "fr-FR", "ar-EG"] {
+        for tag in [
+            "en-US", "pt-BR", "zh-CN", "zh-Hant", "fr-FR", "ar-EG", "tr-TR",
+        ] {
             let locale = ParsedLocale::parse(tag).unwrap();
             for key in keys {
                 assert!(!native_text(&locale, key).is_empty(), "{tag} {key:?}");

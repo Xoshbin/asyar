@@ -5,6 +5,7 @@ import zhCNCatalog from '../../locales/zh-CN.json';
 import zhHantCatalog from '../../locales/zh-Hant.json';
 import frCatalog from '../../locales/fr.json';
 import arCatalog from '../../locales/ar.json';
+import trCatalog from '../../locales/tr.json';
 
 /** Interpolation placeholders such as `{title}` must survive translation verbatim. */
 function getPlaceholders(value: string): Set<string> {
@@ -52,6 +53,7 @@ describe('Translation Catalog Integrity', () => {
     { name: 'zh-Hant.json', catalog: zhHantCatalog as Record<string, any> },
     { name: 'fr.json', catalog: frCatalog as Record<string, any> },
     { name: 'ar.json', catalog: arCatalog as Record<string, any> },
+    { name: 'tr.json', catalog: trCatalog as Record<string, any> },
   ];
 
   const catalogs = [en, ...translatedCatalogs];
