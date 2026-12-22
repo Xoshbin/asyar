@@ -272,14 +272,6 @@ pub fn init_windows(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         }
     }
 
-    // Confetti floats above the launcher too, as a non-activating overlay panel.
-    #[cfg(target_os = "macos")]
-    if let Some(confetti) = handle.get_webview_window(crate::confetti::CONFETTI_WINDOW_LABEL) {
-        if let Err(e) = crate::platform::macos::setup_hud_window(&confetti) {
-            log::warn!("[confetti] panel setup failed: {e}");
-        }
-    }
-
     #[cfg(target_os = "macos")]
     crate::platform::macos::install_appearance_observer(handle);
 
@@ -489,21 +481,6 @@ pub fn init_window_listeners(app: &tauri::AppHandle) -> Result<(), Box<dyn std::
         if apply_acrylic(&window, Some((0, 0, 0, 0))).is_err() {
             let _ = apply_mica(&window, None);
         }
-    }
-
-    // Prevent settings window from being destroyed on close
-    if let Some(settings_window) = handle.get_webview_window("settings") {
-        let sw = settings_window.clone();
-        settings_window.on_window_event(move |event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = sw.hide();
-                #[cfg(target_os = "macos")]
-                crate::platform::macos::sync_activation_policy(sw.app_handle());
-            }
-        });
-        #[cfg(target_os = "macos")]
-        crate::platform::macos::track_app_window(&settings_window);
     }
 
     setup_global_shortcut(handle);

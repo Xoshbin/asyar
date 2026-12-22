@@ -43,6 +43,9 @@
   onMount(async () => {
     await initAppUpdateStore();
     await refreshPendingUpdate();
+    if (new URLSearchParams(window.location.search).get('checkUpdates') === '1') {
+      void checkForUpdates();
+    }
   });
 
   $effect(() => {

@@ -49,6 +49,7 @@
   }
 
   onMount(() => {
+    void burst();
     const unlisten = listen('confetti:burst', burst);
     return () => {
       cancelAnimationFrame(frame);

@@ -158,7 +158,17 @@
       document.documentElement.dataset.platform = 'macos';
     }
     void i18nService.init();
-    handler.init();
+    await handler.init();
+    const initialParams = new URLSearchParams(window.location.search);
+    const initialTab = initialParams.get('tab');
+    if (initialTab) {
+      const target = resolveNavigation(
+        { tab: initialTab, extensionId: initialParams.get('extensionId') },
+        handler.settings.developer?.enabled === true,
+      );
+      handler.activeTab = target.tab;
+      handler.pendingExtensionSelection = target.extensionId;
+    }
     preloadApplications(handler.settings.search?.additionalScanPaths ?? []);
     await authService.init();
     await Promise.all([shortcutStore.init(), snippetStore.init(), portalStore.init()]);

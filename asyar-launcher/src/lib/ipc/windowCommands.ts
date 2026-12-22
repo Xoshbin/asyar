@@ -149,19 +149,10 @@ export function registerLauncherResetHook(fn: LauncherResetHandler): void {
 
 export async function showSettingsWindow(tab?: string, extensionId?: string): Promise<void> {
   await hideWindow();
-  const { WebviewWindow } = await import('@tauri-apps/api/webviewWindow');
-  const settingsWindow = await WebviewWindow.getByLabel('settings');
-  if (settingsWindow) {
-    if (tab) {
-      // Navigate while still hidden so the window opens on the target page
-      // instead of flashing the last one. The settings window is created
-      // hidden at startup, so its listener is already registered.
-      const { emit } = await import('@tauri-apps/api/event');
-      await emit('asyar:navigate-settings-tab', { tab, extensionId: extensionId ?? null });
-    }
-    await settingsWindow.show();
-    await settingsWindow.setFocus();
-  }
+  await invokeSafe<void>('open_settings_window', {
+    tab: tab ?? null,
+    extensionId: extensionId ?? null,
+  });
 }
 
 export interface WindowBounds {
