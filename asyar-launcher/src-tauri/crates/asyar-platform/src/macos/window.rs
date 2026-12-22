@@ -20,6 +20,7 @@ pub fn spotlight_collection_behavior_bits() -> u64 {
 pub struct HudPanelFlags {
     pub collection_behavior_bits: u64,
     pub style_mask: i32,
+    pub becomes_key_only_if_needed: bool,
 }
 
 pub fn hud_panel_flags() -> HudPanelFlags {
@@ -28,6 +29,7 @@ pub fn hud_panel_flags() -> HudPanelFlags {
     HudPanelFlags {
         collection_behavior_bits,
         style_mask,
+        becomes_key_only_if_needed: true,
     }
 }
 
@@ -880,6 +882,7 @@ mod tests {
         assert!(flags.collection_behavior_bits & FULL_SCREEN_AUXILIARY != 0);
         assert!(flags.collection_behavior_bits & CAN_JOIN_ALL_SPACES != 0);
         assert_eq!(flags.style_mask, NON_ACTIVATING_PANEL);
+        assert!(flags.becomes_key_only_if_needed);
     }
 
     #[test]

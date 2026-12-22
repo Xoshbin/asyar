@@ -84,8 +84,37 @@ pub fn setup_hud_window<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<
     }
 
     panel.set_style_mask(flags.style_mask);
+    panel.set_becomes_key_only_if_needed(flags.becomes_key_only_if_needed);
 
     Ok(panel)
+}
+
+/// Shows an overlay HUD panel without making it key or taking focus from the
+/// launcher or the previously active application.
+pub fn show_hud_panel<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, label: &str) {
+    use objc2::runtime::{AnyClass, Bool};
+    use tauri_nspanel::ManagerExt;
+    let is_main: Bool = unsafe {
+        let cls = AnyClass::get("NSThread").expect("NSThread class");
+        msg_send![cls, isMainThread]
+    };
+    let app_handle = app.clone();
+    let window_clone = window.clone();
+    let label = label.to_string();
+    let show = move || {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if let Ok(panel) = app_handle.get_webview_panel(&label) {
+                panel.order_front_regardless();
+            } else {
+                let _ = window_clone.show();
+            }
+        }));
+    };
+    if is_main.as_bool() {
+        show();
+    } else {
+        let _ = app.run_on_main_thread(show);
+    }
 }
 
 pub fn setup_sticky_window<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<Panel> {

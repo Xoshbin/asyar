@@ -93,6 +93,9 @@ pub fn show(
         crate::platform::macos::set_window_alpha(&window, 0.0);
     }
 
+    #[cfg(target_os = "macos")]
+    crate::platform::macos::show_hud_panel(app, &window, HUD_WINDOW_LABEL);
+    #[cfg(not(target_os = "macos"))]
     let _ = window.show();
 
     // Reveal watchdog. Armed on every show (not just the alpha-0 path), and
