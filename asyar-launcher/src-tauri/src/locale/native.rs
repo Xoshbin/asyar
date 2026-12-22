@@ -164,7 +164,9 @@ mod tests {
             NativeText::StickyNoteTitle,
             NativeText::OnboardingTitle,
         ];
-        for tag in ["en-US", "pt-BR", "zh-CN", "zh-Hant", "fr-FR", "ar-EG", "tr-TR"] {
+        for tag in [
+            "en-US", "pt-BR", "zh-CN", "zh-Hant", "fr-FR", "ar-EG", "tr-TR",
+        ] {
             let locale = ParsedLocale::parse(tag).unwrap();
             for key in keys {
                 assert!(!native_text(&locale, key).is_empty(), "{tag} {key:?}");
