@@ -39,9 +39,19 @@ fn is_currency_code(token: &str) -> bool {
     is_iso_currency(token) || CRYPTO_CODES.iter().any(|c| c.eq_ignore_ascii_case(token))
 }
 
+/// Currencies whose symbol is letters and a `$`, as CLDR writes them in English.
+const LETTER_DOLLAR: &str = r"\b(?:US|A|CA|HK|MX|NT|NZ|R)\$";
+
 fn symbol_to_code(sym: &str) -> Option<&'static str> {
-    match sym {
-        "$" => Some("USD"),
+    match sym.to_ascii_uppercase().as_str() {
+        "$" | "US$" => Some("USD"),
+        "A$" => Some("AUD"),
+        "CA$" => Some("CAD"),
+        "HK$" => Some("HKD"),
+        "MX$" => Some("MXN"),
+        "NT$" => Some("TWD"),
+        "NZ$" => Some("NZD"),
+        "R$" => Some("BRL"),
         "€" => Some("EUR"),
         "£" => Some("GBP"),
         "¥" => Some("JPY"),
@@ -85,6 +95,7 @@ struct Patterns {
     half_of: Regex,
     percent_word: Regex,
     sym_amount: Regex,
+    letter_dollar: Regex,
     code_amount: Regex,
     amount_code: Regex,
     bare_kb: Regex,
@@ -110,7 +121,11 @@ fn patterns() -> &'static Patterns {
         cubed: Regex::new(r"(?i)(\d+(?:\.\d+)?)\s+cubed\b").unwrap(),
         half_of: Regex::new(r"(?i)\bhalf\s+of\s+(.+)$").unwrap(),
         percent_word: Regex::new(r"(?i)(\d+(?:\.\d+)?)\s+percent\b").unwrap(),
-        sym_amount: Regex::new(r"([$€£¥])\s*(\d[\d,]*(?:\.\d+)?)([kKmMbB])?\b").unwrap(),
+        sym_amount: Regex::new(&format!(
+            r"(?i)({LETTER_DOLLAR}|[$€£¥])\s*(\d[\d,]*(?:\.\d+)?)([kmb])?\b"
+        ))
+        .unwrap(),
+        letter_dollar: Regex::new(&format!("(?i){LETTER_DOLLAR}")).unwrap(),
         code_amount: Regex::new(r"(?i)\b([a-z]{3,4})(\d[\d,]*(?:\.\d+)?)([kmb])?\b").unwrap(),
         amount_code: Regex::new(r"(?i)\b(\d[\d,]*(?:\.\d+)?)([kmb])\s+([a-z]{3,4})\b").unwrap(),
         bare_kb: Regex::new(r"(?i)\b(\d[\d,]*(?:\.\d+)?)([kb])\b").unwrap(),
@@ -122,7 +137,8 @@ fn patterns() -> &'static Patterns {
 /// - strips question scaffolding ("what is …?", "how much is …", "convert …")
 /// - rewrites wordy operators ("times", "divided by", "plus", "minus",
 ///   "power", "square root of", "squared", "half of", …)
-/// - moves currency symbols/codes behind the amount (`$100` → `100 USD`)
+/// - moves currency symbols/codes behind the amount (`$100` → `100 USD`,
+///   `R$ 100` → `100 BRL`)
 /// - expands `k`/`m`/`b` amount shorthand (`10k` → `10000`, `$2.5m` →
 ///   `2500000 USD`) without touching real units like `10km`
 /// - uppercases ISO currency codes (`usd` → `USD`)
@@ -161,6 +177,15 @@ pub fn normalize(query: &str) -> String {
             let code = symbol_to_code(&c[1]).unwrap_or("USD");
             let amount = expand_suffix(&c[2], c.get(3).map(|m| m.as_str()));
             format!("{amount} {code}")
+        })
+        .into_owned();
+
+    // Without an amount behind it, as in `100 usd to R$`. Fend knows a bare
+    // `$` or `€` itself, but not these.
+    s = p
+        .letter_dollar
+        .replace_all(&s, |c: &regex::Captures| {
+            symbol_to_code(&c[0]).unwrap_or("USD").to_string()
         })
         .into_owned();
 
@@ -243,6 +268,25 @@ mod tests {
         assert_eq!(normalize("$100 in eur"), "100 USD in EUR");
         assert_eq!(normalize("€50 + $20 in gbp"), "50 EUR + 20 USD in GBP");
         assert_eq!(normalize("£9.99"), "9.99 GBP");
+    }
+
+    #[test]
+    fn reads_letter_dollar_symbols() {
+        assert_eq!(normalize("R$ 100 in usd"), "100 BRL in USD");
+        assert_eq!(normalize("r$2.5k"), "2500 BRL");
+        assert_eq!(normalize("R$ 10 + US$ 5"), "10 BRL + 5 USD");
+        assert_eq!(normalize("100 usd to R$?"), "100 USD to BRL");
+        for (symbol, code) in [
+            ("US$", "USD"),
+            ("A$", "AUD"),
+            ("CA$", "CAD"),
+            ("HK$", "HKD"),
+            ("MX$", "MXN"),
+            ("NT$", "TWD"),
+            ("NZ$", "NZD"),
+        ] {
+            assert_eq!(normalize(&format!("{symbol}20")), format!("20 {code}"));
+        }
     }
 
     #[test]

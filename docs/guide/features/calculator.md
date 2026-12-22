@@ -37,7 +37,7 @@ For currency results, exchange rates (including crypto) are fetched in the backg
 | Colors             | `#ff8800`, `#ff8800 to hsl`, `rgb(255, 136, 0)`                | `rgb(255, 136, 0)`, `hsl(32, 100%, 50%)`, `#FF8800` |
 | Ratios & timespans | `ratio of 384 to 240`, `145 min to timespan`                   | `8 : 5`, `2 h 25 min`                               |
 
-Math also understands wordy phrasing — `square root of 625`, `7 times 8`, `half of 10` — and amount shorthand like `10k`, `usd1k`, `$2.5m`. Cooking conversions cover common ingredients: water, milk, honey, flour, sugar, butter, oil, rice, salt, cocoa, oats, syrup, cream, yogurt, and peanut butter. Currency covers any ISO code plus the major cryptocurrencies (BTC, ETH, BNB, XRP, ADA, DOGE, LTC, DOT, TRX, LINK, BCH, XLM, USDT, USDC). World clocks recognize city abbreviations (`sf`, `nyc`, `ldn`), timezone abbreviations (`pst`, `cet`, `jst`, …), and full country names (`japan`, `chile`, `india`, …).
+Math also understands wordy phrasing — `square root of 625`, `7 times 8`, `half of 10` — and amount shorthand like `10k`, `usd1k`, `$2.5m`. Cooking conversions cover common ingredients: water, milk, honey, flour, sugar, butter, oil, rice, salt, cocoa, oats, syrup, cream, yogurt, and peanut butter. Currency covers any ISO code, the symbols `$`, `€`, `£` and `¥`, the dollar-style symbols `US$`, `A$`, `CA$`, `HK$`, `MX$`, `NT$`, `NZ$` and `R$`, plus the major cryptocurrencies (BTC, ETH, BNB, XRP, ADA, DOGE, LTC, DOT, TRX, LINK, BCH, XLM, USDT, USDC). World clocks recognize city abbreviations (`sf`, `nyc`, `ldn`), timezone abbreviations (`pst`, `cet`, `jst`, …), and full country names (`japan`, `chile`, `india`, …).
 
 ## Shortcuts & actions
 
@@ -53,7 +53,7 @@ The calculator result row has no action panel (⌘K) entries — its single acti
 - **Rate units convert too** — `8 dollars/hour in gbp` converts per-unit rates, not just flat amounts.
 - **Date anchor** — use the word `today` in date math, for example `today + 45 days`.
 - **Base literals** — paste a hex color like `0xFF8C00` and see its decimal, binary, and octal values side by side.
-- **Your decimal mark** — type `61,78 * 1,19` and it means what you wrote. Asyar follows your system's region setting, so a comma-decimal locale reads commas as decimals and gets its answers grouped the same way (`73,5182`, `1.234.567`).
+- **Your decimal mark** — type `61,78 * 1,19` and it means what you wrote. Asyar follows your system's region setting, so a comma-decimal locale reads commas as decimals and gets its answers grouped the same way (`73,5182`, `1.234.567`). There, a point before three digits groups thousands when a currency symbol comes first, as in `R$ 1.500`; without one, `1.500` is still read as one and a half.
 - **Currency refresh interval, preferred currency & number format** — go to Settings → Extensions → Calculator to change how often rates refresh (1–24 hours, default 6), which currency bare amounts convert to, and — if the detected region is not how you actually write numbers — the number format to read and render (Automatic, `1,234.56`, or `1.234,56`).
 - **Disabling Calculator** — If you use an alternative calculation extension or prefer a clean search bar without inline math evaluation, you can turn off Calculator in **Settings → Extensions**. Disabling removes the search-bar math interceptor and calculator commands, while the underlying calculation and currency conversion platform services remain active for Tier 2 extensions.
 
