@@ -1607,7 +1607,12 @@
         "airdrop_handoff": "AirDrop e Handoff",
         "login_items": "Itens de Início e Extensões",
         "time_machine": "Time Machine",
-        "startup_disk": "Disco de Inicialização"
+        "startup_disk": "Disco de Inicialização",
+        "taskbar": "Barra de Tarefas",
+        "sign_in_options": "Opções de Entrada",
+        "installed_apps": "Aplicativos Instalados",
+        "default_apps": "Aplicativos Padrão",
+        "startup_apps": "Aplicativos de Inicialização"
       }
     }
   },

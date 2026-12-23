@@ -6,7 +6,7 @@
   "lifecycle": {
     "disableable": true
   },
-  "description": "Search and open macOS System Settings panes (Sound, Displays, Wi-Fi…)",
+  "description": "Search and open system settings panes (Sound, Displays, Wi-Fi…)",
   "type": "extension",
   "searchable": false,
   "commands": []
