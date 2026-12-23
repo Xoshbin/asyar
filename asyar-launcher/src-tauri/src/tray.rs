@@ -112,6 +112,9 @@ pub fn open_settings_window(
         .build()
         .map_err(|e| AppError::Platform(format!("create settings window: {e}")))?;
 
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+
     #[cfg(target_os = "macos")]
     {
         let handle = app.clone();
