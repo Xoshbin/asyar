@@ -61,6 +61,8 @@ describe('useShortcutCapture', () => {
       'Space',
       '/',
       'Escape',
+      'Enter',
+      'Backspace',
     ].forEach((k) => VALID_KEYS.add(k));
   });
 
@@ -136,13 +138,13 @@ describe('useShortcutCapture', () => {
     expect(onCapture).not.toHaveBeenCalled();
   });
 
-  it('pressing Backspace marks error invalid-key', () => {
+  it('pressing Tab marks error invalid-key', () => {
     const capture = useShortcutCapture({ onCapture: async () => true });
     capture.startRecording();
     window.dispatchEvent(
       makeKeyEvent('keydown', {
-        key: 'Backspace',
-        code: 'Backspace',
+        key: 'Tab',
+        code: 'Tab',
         metaKey: true,
       }),
     );
@@ -425,5 +427,31 @@ describe('useShortcutCapture', () => {
     await vi.waitFor(() => {
       expect(capture.displayChips).toEqual(['✦', 'K']);
     });
+  });
+
+  it.each([
+    { key: 'Enter', code: 'Enter', glyph: '↵' },
+    { key: 'Backspace', code: 'Backspace', glyph: '⌫' },
+  ])('captures Control+Alt+$key and displays $glyph', async ({ key, code, glyph }) => {
+    const onCapture = vi.fn().mockResolvedValue(true);
+    const capture = useShortcutCapture({ onCapture });
+    capture.startRecording();
+    window.dispatchEvent(makeKeyEvent('keydown', { key, code, ctrlKey: true, altKey: true }));
+    await vi.waitFor(() => {
+      expect(onCapture).toHaveBeenCalledWith({ modifier: 'Control+Alt', key });
+      expect(capture.displayChips).toEqual(['⌃', '⌥', glyph]);
+    });
+  });
+
+  it.each([
+    { key: 'Enter', code: 'Enter' },
+    { key: 'Backspace', code: 'Backspace' },
+  ])('rejects bare $key with no-modifier', ({ key, code }) => {
+    const onCapture = vi.fn().mockResolvedValue(true);
+    const capture = useShortcutCapture({ onCapture });
+    capture.startRecording();
+    window.dispatchEvent(makeKeyEvent('keydown', { key, code }));
+    expect(onCapture).not.toHaveBeenCalled();
+    expect(capture.state.errorType).toBe('no-modifier');
   });
 });

@@ -445,6 +445,8 @@ pub(crate) fn get_code_from_string(key: &str) -> Result<Code, AppError> {
         "PageDown" => Ok(Code::PageDown),
         "Delete" => Ok(Code::Delete),
         "Insert" => Ok(Code::Insert),
+        "Enter" => Ok(Code::Enter),
+        "Backspace" => Ok(Code::Backspace),
         _ => Err(AppError::Shortcut(format!("Invalid key: {}", key))),
     }
 }
@@ -537,6 +539,8 @@ pub(crate) fn code_to_str(code: Code) -> &'static str {
         Code::PageDown => "PageDown",
         Code::Delete => "Delete",
         Code::Insert => "Insert",
+        Code::Enter => "Enter",
+        Code::Backspace => "Backspace",
         _ => "",
     }
 }
@@ -835,6 +839,8 @@ pub fn get_valid_shortcut_keys() -> Vec<String> {
         "PageDown",
         "Delete",
         "Insert",
+        "Enter",
+        "Backspace",
     ]
     .into_iter()
     .map(String::from)
@@ -1167,6 +1173,8 @@ mod tests {
             "PageDown",
             "Delete",
             "Insert",
+            "Enter",
+            "Backspace",
         ];
         for key in keys {
             let code = get_code_from_string(key).unwrap();
