@@ -82,6 +82,8 @@ fn expand_suffix(amount: &str, suffix: Option<&str>) -> String {
 
 struct Patterns {
     prefixes: Regex,
+    inches_from: Regex,
+    inches_to: Regex,
     sqrt: Regex,
     cbrt: Regex,
     pow_of: Regex,
@@ -109,6 +111,8 @@ fn patterns() -> &'static Patterns {
             r"(?i)^(?:what\s+is|what's|whats|how\s+much\s+is|convert|calculate|calc)\s+",
         )
         .unwrap(),
+        inches_from: Regex::new(r"(?i)(\d)\s*in\s+((?:to|in|as)\b|[-+*/])\s*").unwrap(),
+        inches_to: Regex::new(r"(?i)(\d.*\S)\s+(to|in|as)\s+in$").unwrap(),
         sqrt: Regex::new(r"(?i)\bsquare\s+root\s+of\s+(.+)$").unwrap(),
         cbrt: Regex::new(r"(?i)\bcube\s+root\s+of\s+(.+)$").unwrap(),
         pow_of: Regex::new(r"(?i)\s+to\s+the\s+power\s+of\s+").unwrap(),
@@ -135,6 +139,7 @@ fn patterns() -> &'static Patterns {
 
 /// Normalize a raw query:
 /// - strips question scaffolding ("what is …?", "how much is …", "convert …")
+/// - spells out `in` where it means inches (`10 in to cm`)
 /// - rewrites wordy operators ("times", "divided by", "plus", "minus",
 ///   "power", "square root of", "squared", "half of", …)
 /// - moves currency symbols/codes behind the amount (`$100` → `100 USD`,
@@ -155,6 +160,10 @@ pub fn normalize(query: &str) -> String {
         s = stripped;
     }
     s = s.trim_end_matches(['?', '=', ' ']).to_string();
+
+    // `10 in to cm` → `10 inches to cm`: fend reads `in` as "convert to".
+    s = p.inches_from.replace_all(&s, "$1 inches $2 ").into_owned();
+    s = p.inches_to.replace(&s, "$1 $2 inches").into_owned();
 
     // Wordy math.
     s = p.sqrt.replace(&s, "sqrt($1)").into_owned();
@@ -320,6 +329,27 @@ mod tests {
         assert_eq!(normalize("5m in feet"), "5m in feet");
         // Kelvin with a space stays put.
         assert_eq!(normalize("10 k"), "10 k");
+    }
+
+    #[test]
+    fn spells_out_inches() {
+        assert_eq!(normalize("10 in to cm"), "10 inches to cm");
+        assert_eq!(normalize("10.5in in cm"), "10.5 inches in cm");
+        assert_eq!(normalize("6 ft 2 in to cm"), "6 ft 2 inches to cm");
+        assert_eq!(normalize("3 in + 2 in to mm"), "3 inches + 2 inches to mm");
+        assert_eq!(normalize("5 ft to in"), "5 ft to inches");
+        assert_eq!(normalize("30 cm in in"), "30 cm in inches");
+        // `in` as a conversion keyword is left alone.
+        for query in [
+            "5 ft in m",
+            "255 in hex",
+            "friday in 3 weeks",
+            "in 2 weeks",
+            "15:00 in tokyo",
+            "15:00 in india",
+        ] {
+            assert_eq!(normalize(query), query);
+        }
     }
 
     #[test]
