@@ -548,6 +548,26 @@ mod tests {
     }
 
     #[test]
+    fn comma_locale_reads_prices_with_a_currency_symbol() {
+        let mut ctx = comma_ctx();
+        let mut rates = (**ctx.rates.as_ref().unwrap()).clone();
+        rates.insert("BRL".to_string(), 5.0);
+        ctx.rates = Some(Arc::new(rates));
+        for (query, value) in [
+            ("R$ 100 to usd", "20 USD"),
+            ("R$ 1.500 to usd", "300 USD"),
+            ("R$ 1.500,50 to usd", "300,1 USD"),
+            ("300 usd to R$", "1.500 BRL"),
+            ("R$ 1.500 + R$ 0,50", "1.500,5 BRL"),
+        ] {
+            let r = evaluate_query(query, &ctx);
+            assert_eq!(r.len(), 1, "{query}");
+            assert_eq!(r[0].value, value, "{query}");
+            assert_eq!(r[0].kind, CalcKind::Currency, "{query}");
+        }
+    }
+
+    #[test]
     fn comma_locale_handles_percent_phrases() {
         let res = evaluate_query("19% of 61,78", &comma_ctx());
         assert_eq!(res[0].kind, CalcKind::Percent);

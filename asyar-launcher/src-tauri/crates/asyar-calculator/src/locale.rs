@@ -105,14 +105,20 @@ fn grouped_thousands() -> &'static regex::Regex {
     })
 }
 
+fn symbol_amount_thousands() -> &'static regex::Regex {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| regex::Regex::new(r"([$€£¥]\s*[1-9]\d{0,2})\.(\d{3})\b").unwrap())
+}
+
 /// Rewrite a query written in `fmt` into the canonical `1,234.56`
 /// notation the rest of the pipeline (and fend) expects.
 ///
 /// A lone `1.234` is left alone on purpose: read as grouping it would
 /// turn `3.14 * 2` into `314 * 2`, and a decimal reading is both the
 /// safer and the far more common intent. Grouping is only honored once
-/// it is unambiguous — two or more groups (`1.234.567`) or a comma
-/// decimal behind it (`1.234,56`).
+/// it is unambiguous — two or more groups (`1.234.567`), a comma
+/// decimal behind it (`1.234,56`) or a currency symbol in front of it
+/// (`R$ 1.234`), since prices are not written with three decimals.
 pub fn canonicalize_input(query: &str, fmt: NumberFormat) -> String {
     if fmt == NumberFormat::Point || is_color_function(query) {
         return query.to_string();
@@ -121,6 +127,7 @@ pub fn canonicalize_input(query: &str, fmt: NumberFormat) -> String {
     let s = grouped_thousands().replace_all(query, |c: &regex::Captures| {
         c[0].replace('.', "").replace(',', ".")
     });
+    let s = symbol_amount_thousands().replace_all(&s, "$1$2");
 
     // Any remaining comma between two digits is a decimal mark.
     let chars: Vec<char> = s.chars().collect();
@@ -230,6 +237,20 @@ mod tests {
         assert_eq!(
             canonicalize_input("3.14 * 2", NumberFormat::Comma),
             "3.14 * 2"
+        );
+        for (typed, canonical) in [
+            ("R$ 1.500", "R$ 1500"),
+            ("€1.500 + €2.000", "€1500 + €2000"),
+            ("R$ 1.500,50", "R$ 1500.50"),
+            ("R$ 1.50", "R$ 1.50"),
+            ("$0.125", "$0.125"),
+            ("$1.500k", "$1.500k"),
+        ] {
+            assert_eq!(canonicalize_input(typed, NumberFormat::Comma), canonical);
+        }
+        assert_eq!(
+            canonicalize_input("R$ 1.500", NumberFormat::Point),
+            "R$ 1.500"
         );
         assert_eq!(
             canonicalize_input("1,234.56 + 3.14", NumberFormat::Point),
