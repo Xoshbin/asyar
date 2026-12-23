@@ -229,6 +229,7 @@ macro_rules! search_commands {
                 $crate::search_engine::commands::delete_item,
                 $crate::search_engine::commands::reset_search_index,
                 $crate::search_engine::commands::record_item_usage,
+                $crate::search_engine::commands::reset_item_ranking,
                 $crate::search_engine::commands::set_item_favorite,
                 $crate::search_engine::commands::update_command_metadata,
                 $crate::commands::query_history_list,

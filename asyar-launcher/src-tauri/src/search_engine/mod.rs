@@ -2,6 +2,7 @@ pub mod commands;
 pub mod extension_name;
 pub mod file_search_inline;
 pub mod file_search_path;
+pub mod learning;
 pub mod models;
 pub mod ranker;
 
@@ -23,6 +24,7 @@ pub struct SearchState {
     /// query like "color picker" reach the commands of `org.asyar.color-picker`.
     /// Not persisted: the frontend re-sends it on every launch.
     extension_names: RwLock<HashMap<String, String>>,
+    query_learning: RwLock<learning::SearchLearningCache>,
     pub data_store: Arc<DataStore>,
 }
 
@@ -315,12 +317,17 @@ pub fn initialize_search_state<R: tauri::Runtime>(
     // Load items into memory
     let items = load_items_from_db(&conn)?;
     let favorites = load_favorites_from_db(&conn)?;
+    let now = learning::now_seconds();
+    let _ = crate::storage::search_selections::gc_stale(&conn, now);
+    let selection_rows = crate::storage::search_selections::load_all(&conn).unwrap_or_default();
+    let query_learning = learning::SearchLearningCache::load(selection_rows);
     log::info!("Loaded {} items from database.", items.len());
 
     Ok(SearchState {
         items: RwLock::new(items),
         favorites: RwLock::new(favorites),
         extension_names: RwLock::new(HashMap::new()),
+        query_learning: RwLock::new(query_learning),
         data_store,
     })
 }
@@ -549,6 +556,7 @@ impl SearchState {
             items: RwLock::new(vec![]),
             favorites: RwLock::new(HashSet::new()),
             extension_names: RwLock::new(HashMap::new()),
+            query_learning: RwLock::new(learning::SearchLearningCache::new()),
             data_store: store,
         }
     }
@@ -1036,29 +1044,99 @@ impl SearchState {
     }
 
     pub fn record_usage(&self, object_id: &str) -> Result<(), SearchError> {
-        let now_ts = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs() as u32;
+        self.record_usage_with_query(object_id, None)
+    }
 
+    pub fn record_usage_with_query(
+        &self,
+        object_id: &str,
+        query: Option<&str>,
+    ) -> Result<(), SearchError> {
+        let now_ts = learning::now_seconds();
+        let now_u32 = now_ts as u32;
+
+        let mut found = false;
         let mut guard = self.items.write().map_err(|_| SearchError::LockError)?;
         for item in guard.iter_mut() {
             if item.id() == object_id {
                 match item {
                     SearchableItem::Application(app) => {
                         app.usage_count += 1;
-                        app.last_used_at = Some(now_ts);
+                        app.last_used_at = Some(now_u32);
                     }
                     SearchableItem::Command(cmd) => {
                         cmd.usage_count += 1;
-                        cmd.last_used_at = Some(now_ts);
+                        cmd.last_used_at = Some(now_u32);
                     }
                 }
+                found = true;
                 break;
+            }
+        }
+        drop(guard);
+
+        if found {
+            if let Some(q) = query.map(str::trim).filter(|q| !q.is_empty()) {
+                let conn = self
+                    .data_store
+                    .conn()
+                    .map_err(|e| SearchError::Other(e.to_string()))?;
+                if let Err(e) =
+                    crate::storage::search_selections::record_selection(&conn, q, object_id, now_ts)
+                {
+                    log::warn!("Failed to persist search selection for '{object_id}': {e}");
+                } else if let Ok(mut cache) = self.query_learning.write() {
+                    cache.record_selection(q, object_id, now_ts);
+                }
             }
         }
         // NOTE: No self.save() here — usage counts are flushed when launcher hides
         Ok(())
+    }
+
+    /// Clear an item's global frecency history and all per-query learned selections.
+    pub fn reset_ranking(&self, object_id: &str) -> Result<bool, SearchError> {
+        let mut found = false;
+        let mut guard = self.items.write().map_err(|_| SearchError::LockError)?;
+        for item in guard.iter_mut() {
+            if item.id() == object_id {
+                match item {
+                    SearchableItem::Application(app) => {
+                        app.usage_count = 0;
+                        app.last_used_at = None;
+                    }
+                    SearchableItem::Command(cmd) => {
+                        cmd.usage_count = 0;
+                        cmd.last_used_at = None;
+                    }
+                }
+                found = true;
+                break;
+            }
+        }
+        drop(guard);
+
+        if found {
+            self.save_items_to_db()?;
+        }
+
+        let conn = self
+            .data_store
+            .conn()
+            .map_err(|e| SearchError::Other(e.to_string()))?;
+        let deleted_rows = crate::storage::search_selections::delete_for_object(&conn, object_id)
+            .map_err(|e| {
+            SearchError::Other(format!("Failed to reset search selections: {e}"))
+        })?;
+        drop(conn);
+
+        let removed_from_cache = self
+            .query_learning
+            .write()
+            .map_err(|_| SearchError::LockError)?
+            .remove_object(object_id);
+
+        Ok(found || deleted_rows > 0 || removed_from_cache)
     }
 
     pub fn set_favorite(&self, object_id: &str, favorite: bool) -> Result<bool, SearchError> {
@@ -1229,6 +1307,12 @@ impl SearchState {
         let deleted = guard.len() < before;
         drop(guard);
         if deleted {
+            if let Ok(conn) = self.data_store.conn() {
+                let _ = crate::storage::search_selections::delete_for_object(&conn, object_id);
+            }
+            if let Ok(mut cache) = self.query_learning.write() {
+                cache.remove_object(object_id);
+            }
             self.save_items_to_db()?;
         }
         Ok(())
@@ -1242,11 +1326,18 @@ impl SearchState {
             .write()
             .map_err(|_| SearchError::LockError)?
             .clear();
-        self.data_store
+        self.query_learning
+            .write()
+            .map_err(|_| SearchError::LockError)?
+            .clear();
+        let conn = self
+            .data_store
             .conn()
-            .map_err(|e| SearchError::Other(e.to_string()))?
-            .execute("DELETE FROM search_favorites", [])
+            .map_err(|e| SearchError::Other(e.to_string()))?;
+        conn.execute("DELETE FROM search_favorites", [])
             .map_err(|e| SearchError::Other(format!("Failed to reset favorites: {e}")))?;
+        let _ = crate::storage::search_selections::clear_all(&conn);
+        drop(conn);
         self.save_items_to_db()?;
         if let Some(cache) = icon_cache_dir {
             if cache.exists() {
@@ -1535,9 +1626,14 @@ impl SearchState {
             // guard is dropped here
         };
 
-        // Build (SearchResult, RankKey) pairs for indexed results.
+        // Build (SearchResult, RankKey, query_boost) tuples for indexed results.
         // Lock is no longer held; classify is pure.
-        let mut combined: Vec<(models::SearchResult, ranker::RankKey)> =
+        let now_secs = learning::now_seconds();
+        let learning_guard = self
+            .query_learning
+            .read()
+            .map_err(|_| SearchError::LockError)?;
+        let mut combined: Vec<(models::SearchResult, ranker::RankKey, f32)> =
             Vec::with_capacity(classify_inputs.len() + external_results.len());
 
         for mut ci in classify_inputs {
@@ -1575,13 +1671,15 @@ impl SearchState {
                 }
                 _ => key,
             };
+            let query_boost = learning_guard.boost(query, &ci.result.object_id, now_secs);
             // Normalize score for display/browser-fallback compatibility.
             ci.result.score = (ci.result.score / skim_max).min(1.0);
             ci.result.tier = key.tier as u8;
-            combined.push((ci.result, key));
+            combined.push((ci.result, key, query_boost));
         }
+        drop(learning_guard);
 
-        // Build (SearchResult, RankKey) pairs for external results.
+        // Build (SearchResult, RankKey, query_boost) tuples for external results.
         for ext in external_results {
             let pinned = ext.priority == Some(models::ResultPriority::Top);
             let key = ranker::classify(
@@ -1613,13 +1711,14 @@ impl SearchState {
                 tier: key.tier as u8,
                 is_running: false,
             };
-            combined.push((result, key));
+            combined.push((result, key, 0.0));
         }
 
-        // Sort by (tier asc, frecency desc, fuzzy_score desc, name_lower asc).
+        // Sort by (tier asc, query_boost desc, frecency desc, fuzzy_score desc, name_lower asc).
         combined.sort_by(|a, b| {
             a.1.tier
                 .cmp(&b.1.tier)
+                .then_with(|| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal))
                 .then_with(|| {
                     b.1.frecency
                         .partial_cmp(&a.1.frecency)
@@ -1631,9 +1730,10 @@ impl SearchState {
 
         // Deduplicate by object_id.
         let mut seen = std::collections::HashSet::new();
-        combined.retain(|(r, _)| seen.insert(r.object_id.clone()));
+        combined.retain(|(r, _, _)| seen.insert(r.object_id.clone()));
 
-        let mut results: Vec<models::SearchResult> = combined.into_iter().map(|(r, _)| r).collect();
+        let mut results: Vec<models::SearchResult> =
+            combined.into_iter().map(|(r, _, _)| r).collect();
         // Filter before the min_results check below so a disabled app never
         // occupies a backfill slot that an enabled item could have filled.
         results.retain(|r| !is_disabled(r));
@@ -4157,5 +4257,110 @@ mod service_tests {
         // Never returns applications
         let app_results = state.search("@safari").unwrap();
         assert_eq!(app_results.len(), 0);
+    }
+
+    #[test]
+    fn merged_search_per_query_learning_promotes_selected_item_for_that_query_only() {
+        let state = SearchState::new_for_test();
+        let now = learning::now_seconds() as u32;
+        state
+            .batch_index(vec![
+                SearchableItem::Application(models::Application {
+                    id: "app_cursor".into(),
+                    name: "Cursor".into(),
+                    path: "/Applications/Cursor.app".into(),
+                    usage_count: 50,
+                    icon: None,
+                    last_used_at: Some(now),
+                    bundle_id: None,
+                    exe_name: None,
+                }),
+                SearchableItem::Application(models::Application {
+                    id: "app_code".into(),
+                    name: "Code".into(),
+                    path: "/Applications/Code.app".into(),
+                    usage_count: 1,
+                    icon: None,
+                    last_used_at: Some(now),
+                    bundle_id: None,
+                    exe_name: None,
+                }),
+            ])
+            .unwrap();
+
+        // Both match "c" in the TitlePrefix tier; Cursor wins on global frecency.
+        let before = state.merged_search("c", vec![], 0, &[]).unwrap();
+        assert_eq!(before[0].object_id, "app_cursor");
+
+        // Record picking Code for query "c".
+        state
+            .record_usage_with_query("app_code", Some("c"))
+            .unwrap();
+
+        // For query "c", Code now leads despite Cursor's higher global usage.
+        let after = state.merged_search("c", vec![], 0, &[]).unwrap();
+        assert_eq!(after[0].object_id, "app_code");
+
+        // Unrelated query "cu" is unaffected.
+        let other = state.merged_search("cu", vec![], 0, &[]).unwrap();
+        assert_eq!(other[0].object_id, "app_cursor");
+    }
+
+    #[test]
+    fn reset_ranking_clears_global_usage_and_per_query_learning() {
+        let state = SearchState::new_for_test();
+        let now = learning::now_seconds() as u32;
+        state
+            .batch_index(vec![
+                SearchableItem::Application(models::Application {
+                    id: "app_cursor".into(),
+                    name: "Cursor".into(),
+                    path: "/Applications/Cursor.app".into(),
+                    usage_count: 50,
+                    icon: None,
+                    last_used_at: Some(now),
+                    bundle_id: None,
+                    exe_name: None,
+                }),
+                SearchableItem::Application(models::Application {
+                    id: "app_code".into(),
+                    name: "Code".into(),
+                    path: "/Applications/Code.app".into(),
+                    usage_count: 1,
+                    icon: None,
+                    last_used_at: Some(now),
+                    bundle_id: None,
+                    exe_name: None,
+                }),
+            ])
+            .unwrap();
+
+        state
+            .record_usage_with_query("app_code", Some("c"))
+            .unwrap();
+        assert_eq!(
+            state.merged_search("c", vec![], 0, &[]).unwrap()[0].object_id,
+            "app_code"
+        );
+
+        assert!(state.reset_ranking("app_code").unwrap());
+
+        // Learned selection is gone so Cursor leads again.
+        assert_eq!(
+            state.merged_search("c", vec![], 0, &[]).unwrap()[0].object_id,
+            "app_cursor"
+        );
+        // Global usage was also reset.
+        let items = state.items.read().unwrap();
+        let code = items.iter().find(|i| i.id() == "app_code").unwrap();
+        assert_eq!(code.usage_count(), 0);
+        assert_eq!(code.last_used_at(), None);
+        drop(items);
+
+        // Persisted selection rows are deleted too.
+        let conn = state.data_store.conn().unwrap();
+        assert!(crate::storage::search_selections::load_all(&conn)
+            .unwrap()
+            .is_empty());
     }
 }

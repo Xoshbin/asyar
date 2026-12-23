@@ -6,6 +6,7 @@ import type {
 } from './interfaces/IApplicationsService';
 import type { SearchResult } from '../search/interfaces/SearchResult';
 import { invalidateTopItemsCache } from '../search/topItemsCache';
+import { searchStores } from '../search/stores/search.svelte';
 import { searchService } from '../search/SearchService';
 import { settingsService } from '../settings/settingsService.svelte';
 import { resetLauncherState } from '../../lib/launcher/launcherReset';
@@ -46,6 +47,7 @@ class ApplicationsService implements IApplicationsService {
 
   async open(app: SearchResult): Promise<void> {
     try {
+      const activeQuery = searchStores.query;
       searchService.saveIndex();
       void commands.hideWindow().then(resetLauncherState);
       logService.info(`APPLICATION_OPENED: Application "${app.name}" opened, path: ${app.path}`);
@@ -58,7 +60,7 @@ class ApplicationsService implements IApplicationsService {
       if (app.objectId && !app.objectId.startsWith('missing_id_')) {
         logService.debug(`Recording usage for item: ${app.name} (ID: ${app.objectId})`);
         commands
-          .recordItemUsage(app.objectId)
+          .recordItemUsage(app.objectId, activeQuery)
           .then(() => {
             logService.debug(`Usage recorded for ${app.objectId}`);
             invalidateTopItemsCache();

@@ -95,8 +95,14 @@ export async function getIndexedObjectIds(): Promise<Set<string>> {
   return new Set(arr);
 }
 
-export async function recordItemUsage(objectId: string): Promise<void> {
-  await invokeSafe('record_item_usage', { objectId });
+export async function recordItemUsage(objectId: string, query?: string): Promise<void> {
+  const trimmed = query?.trim();
+  const payload = trimmed ? { objectId, query: trimmed } : { objectId };
+  await invokeSafe('record_item_usage', payload);
+}
+
+export async function resetItemRanking(objectId: string): Promise<boolean> {
+  return invokeSafe<boolean>('reset_item_ranking', { objectId });
 }
 
 export async function setItemFavorite(objectId: string, favorite: boolean): Promise<boolean> {
