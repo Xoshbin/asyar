@@ -40,8 +40,9 @@ node setup.mjs
 1. Installs workspace dependencies with `pnpm install`
 2. Generates required code artifacts and type definitions
 3. Builds the `asyar-sdk` package
-4. Clones sample/optional extensions
-5. Runs `asyar doctor` to verify system requirements
+4. Runs `asyar doctor` to verify system requirements
+
+> First-party, default bundled, theme, and community extensions live in a separate monorepo: [`Xoshbin/asyar-extensions`](https://github.com/Xoshbin/asyar-extensions).
 
 ---
 
@@ -54,8 +55,9 @@ Asyar is organized as a pnpm monorepo:
   - `src-tauri/`: Rust backend (window management, search indexing, native OS integration, usage DB).
 - **`asyar-sdk/`**: The developer SDK and contracts used by extensions (`view`, `worker`, `contracts`, and `cli`).
 - **`asyar-ext-builder/`**: The extension packaging and build toolchain.
-- **`extensions/`**: Tier 2 sample and community extensions.
 - **`docs/`**: Full developer documentation organized under the [Diátaxis framework](https://diataxis.fr/).
+
+First-party, default bundled, theme, and community extensions are maintained in the separate [`Xoshbin/asyar-extensions`](https://github.com/Xoshbin/asyar-extensions) monorepo.
 
 ---
 
@@ -135,8 +137,8 @@ If you want to contribute but aren't sure where to start:
 1. **Translate Asyar into Your Language**:
    - Help make Asyar accessible worldwide by contributing locale catalogs for your native language in `asyar-launcher/src/locales/`.
 2. **Build or Improve an Extension**:
-   - Creating a new extension or adding features to existing extensions in `extensions/` is the fastest, safest way to contribute without modifying core launcher internals.
-   - You can test extensions locally using `asyar dev` or sideload them directly into your development build.
+   - Creating a new extension or improving an existing one in [`Xoshbin/asyar-extensions`](https://github.com/Xoshbin/asyar-extensions) (under `extensions/<name>/`) is the fastest, safest way to contribute without modifying core launcher internals.
+   - See [`asyar-extensions/CONTRIBUTING.md`](https://github.com/Xoshbin/asyar-extensions/blob/main/CONTRIBUTING.md) for the monorepo PR workflow, or test locally with `asyar link --dev` / `asyar dev --dev`.
 3. **Documentation & Polish**:
    - Clarify developer guides or tutorials in `docs/`.
    - Improve error messages or help text.

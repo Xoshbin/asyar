@@ -2,8 +2,7 @@
 /**
  * Asyar Development Workspace Setup
  *
- * Clones bundled extensions, installs workspace dependencies, builds the SDK,
- * and verifies the setup.
+ * Installs workspace dependencies, builds the SDK, and verifies the setup.
  *
  * Usage:
  *   git clone https://github.com/Xoshbin/asyar.git
@@ -60,8 +59,6 @@ if (!preflight) {
   console.error('\nMissing prerequisites. See https://github.com/Xoshbin/asyar#prerequisites');
   process.exit(1);
 }
-
-// ── Set up extensions directory ──────────────────────────────────────────────
 
 // ── Install dependencies ─────────────────────────────────────────────────────
 
