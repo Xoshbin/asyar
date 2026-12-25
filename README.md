@@ -539,7 +539,9 @@ cd asyar
 node setup.mjs
 ```
 
-`setup.mjs` installs workspace dependencies, builds the SDK, and runs `asyar doctor` to verify the setup. Tier 2 extensions live in [asyar-extensions](https://github.com/Xoshbin/asyar-extensions).
+`setup.mjs` installs workspace dependencies, builds the SDK, and runs `asyar doctor` to verify the setup.
+
+First-party, default bundled, theme, and community extensions live in the [`asyar-extensions`](https://github.com/Xoshbin/asyar-extensions) monorepo — fork it and open a Pull Request to add a new extension or modify an existing one (see [`asyar-extensions/CONTRIBUTING.md`](https://github.com/Xoshbin/asyar-extensions/blob/main/CONTRIBUTING.md)).
 
 ### Runtime downloads (bun / uv / claude)
 

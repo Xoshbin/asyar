@@ -20,4 +20,8 @@ distinct reader need.
 - **[Reference](./reference/)** — Look things up. Manifest schema, SDK services, CLI commands, permissions, design tokens, and icons.
 - **[Explanation](./explanation/)** — Understand how it works. The two-tier model, IPC bridge, extension lifecycle, and launcher internals.
 
+## Where Extensions Live
+
+All first-party, default bundled, theme, and community extensions are maintained in a separate monorepo: **[`Xoshbin/asyar-extensions`](https://github.com/Xoshbin/asyar-extensions)** (under `extensions/<name>/`). To add a new extension or modify an existing one, open a Pull Request there — see [`asyar-extensions/CONTRIBUTING.md`](https://github.com/Xoshbin/asyar-extensions/blob/main/CONTRIBUTING.md).
+
 ## For the launcher's project README, see [../README.md](../README.md).

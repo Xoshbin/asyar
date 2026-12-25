@@ -2,7 +2,17 @@
 order: 2
 ---
 
-## 13. Publishing — GitHub & the Asyar Store
+## 13. Publishing — `asyar-extensions` PR, GitHub & the Asyar Store
+
+### Choose your workflow
+
+| Workflow                                                                                                        | Best for                                                                                                                             | Who publishes?                                            |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| **PR to [`asyar-extensions`](https://github.com/Xoshbin/asyar-extensions)** _(recommended for most extensions)_ | Adding a new community extension or modifying an existing first-party, bundled, or theme extension without maintaining your own repo | Maintainers tag `<id>@v<version>` and publish after merge |
+| **Standalone GitHub repo (`asyar publish`)**                                                                    | Authors who want full ownership, their own release cadence, and direct CLI publishing                                                | You run `asyar publish`                                   |
+| **Local `.asyar` package (`asyar pack`)**                                                                       | Private extensions, beta testing, or themes installed from disk                                                                      | No Store submission                                       |
+
+See [Submitting to the community `asyar-extensions` repository](#submitting-to-the-community-asyar-extensions-repository) below for the PR checklist, or continue to [The full publish pipeline](#the-full-publish-pipeline) if you are publishing from your own repository.
 
 ### The full publish pipeline
 

@@ -1805,6 +1805,8 @@
     "unfavorite_desc": "让此项目恢复自动排序",
     "favorite": "添加到收藏",
     "favorite_desc": "搜索为空时优先显示此项目",
+    "reset_ranking": "重置排序",
+    "reset_ranking_desc": "清除此项目的已学习排序和使用记录",
     "delete_history": "从历史记录中删除",
     "delete_history_title": "从历史记录中删除？",
     "delete_history_message": "此查询将无法再通过向上箭头调出。"

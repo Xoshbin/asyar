@@ -1805,6 +1805,8 @@
     "unfavorite_desc": "讓此項目恢復自動排序",
     "favorite": "加入我的最愛",
     "favorite_desc": "搜尋為空時優先顯示此項目",
+    "reset_ranking": "重設排序",
+    "reset_ranking_desc": "清除此項目的已學習排序和使用紀錄",
     "delete_history": "從歷史紀錄中刪除",
     "delete_history_title": "從歷史紀錄中刪除？",
     "delete_history_message": "此查詢將無法再透過向上鍵叫出。"

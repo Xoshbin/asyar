@@ -1805,6 +1805,8 @@
     "unfavorite_desc": "Devolver este item à classificação automática",
     "favorite": "Adicionar aos favoritos",
     "favorite_desc": "Mostrar este item primeiro quando a busca estiver vazia",
+    "reset_ranking": "Redefinir classificação",
+    "reset_ranking_desc": "Limpar a classificação aprendida e o histórico de uso deste item",
     "delete_history": "Excluir do histórico",
     "delete_history_title": "Excluir do histórico?",
     "delete_history_message": "Esta consulta não estará mais disponível com a seta para cima."
