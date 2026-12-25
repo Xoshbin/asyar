@@ -174,7 +174,7 @@ asyar detach
 asyar detach org.asyar.coffee
 
 # Detach by path
-asyar detach ./extensions/asyar-coffee-extension
+asyar detach ./extensions/coffee
 
 # Detach all registered dev extensions
 asyar detach --all

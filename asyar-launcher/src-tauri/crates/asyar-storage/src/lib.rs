@@ -25,6 +25,7 @@ pub mod notes_fts;
 pub mod query_history;
 pub mod runs_history;
 pub mod script_directories;
+pub mod search_selections;
 pub mod searchbar_accessory;
 pub mod shell;
 pub mod shortcuts;

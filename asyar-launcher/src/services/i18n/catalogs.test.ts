@@ -76,6 +76,11 @@ describe('Translation Catalog Integrity', () => {
     it(`${name} all leaves are non-empty strings`, () => {
       checkLeaves(catalog);
     });
+
+    // DisableE2eeDialog compares the typed text with this literal.
+    it(`${name} asks for the literal DISABLE to turn off encrypted sync`, () => {
+      expect(catalog.common.type_disable_to_confirm).toContain('DISABLE');
+    });
   }
 
   const enKeys = getKeys(en.catalog);

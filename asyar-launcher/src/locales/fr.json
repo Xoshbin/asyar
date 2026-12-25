@@ -1800,6 +1800,8 @@
     "unfavorite_desc": "Rendre cet élément au classement automatique",
     "favorite": "Ajouter aux favoris",
     "favorite_desc": "Afficher cet élément en premier quand la recherche est vide",
+    "reset_ranking": "Réinitialiser le classement",
+    "reset_ranking_desc": "Effacer le classement appris et l'historique d'utilisation de cet élément",
     "delete_history": "Supprimer de l'historique",
     "delete_history_title": "Supprimer de l'historique ?",
     "delete_history_message": "Cette recherche ne sera plus accessible avec la flèche du haut."

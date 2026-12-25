@@ -85,6 +85,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "clipboard_custom_title",
         up: migration_12_clipboard_custom_title,
     },
+    Migration {
+        version: 13,
+        name: "search_selections",
+        up: migration_13_search_selections,
+    },
 ];
 
 /// Bring `conn` up to the newest ledger version. Idempotent.
@@ -344,6 +349,12 @@ fn migration_12_clipboard_custom_title(conn: &Connection) -> Result<(), AppError
         .map_err(|e| AppError::Database(format!("Failed to add custom_title column: {e}")))?;
     }
     Ok(())
+}
+
+/// Adds `search_selections` for per-query root-search learning (apps & commands).
+fn migration_13_search_selections(conn: &Connection) -> Result<(), AppError> {
+    crate::search_selections::init_table(conn)
+        .map_err(|e| AppError::Database(format!("Failed to create search_selections table: {e}")))
 }
 
 /// Extends `cloud_sync_e2ee_local` mirror with:

@@ -1800,6 +1800,8 @@
     "unfavorite_desc": "Return this item to automatic ranking",
     "favorite": "Add to favorites",
     "favorite_desc": "Show this item first when the search is empty",
+    "reset_ranking": "Reset Ranking",
+    "reset_ranking_desc": "Clear learned ranking and usage history for this item",
     "delete_history": "Delete from history",
     "delete_history_title": "Delete from history?",
     "delete_history_message": "This query will no longer be available with the up arrow."

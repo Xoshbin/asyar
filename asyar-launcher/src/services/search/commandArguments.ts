@@ -3,6 +3,7 @@ import extensionManager from '../extension/extensionManager.svelte';
 import { dispatch } from '../extension/extensionDispatcher.svelte';
 import * as commands from '../../lib/ipc/commands';
 import { searchService } from './SearchService';
+import { searchStores } from './stores/search.svelte';
 import { invalidateTopItemsCache } from './topItemsCache';
 import { resetLauncherState } from '../../lib/launcher/launcherReset';
 import { logService } from '../log/logService';
@@ -33,6 +34,7 @@ export const commandArgumentsService = new CommandArgumentsService({
       commandMode: mode,
     });
 
+    const activeQuery = searchStores.query;
     searchService.saveIndex();
     // View commands have just mounted their iframe; closing here would flash
     // it away. Only background dispatch has nothing left on screen.
@@ -41,7 +43,7 @@ export const commandArgumentsService = new CommandArgumentsService({
     }
 
     void commands
-      .recordItemUsage(commandObjectId)
+      .recordItemUsage(commandObjectId, activeQuery)
       .then(() => invalidateTopItemsCache())
       .catch((err) => logService.error(`Failed to record usage for ${commandObjectId}: ${err}`));
   },

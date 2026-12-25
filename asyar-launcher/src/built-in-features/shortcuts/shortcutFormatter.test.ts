@@ -69,6 +69,8 @@ beforeEach(() => {
     '-',
     'ArrowUp',
     'Home',
+    'Enter',
+    'Backspace',
   ].forEach((k) => VALID_KEYS.add(k));
 });
 
@@ -372,12 +374,12 @@ describe('isValidKey', () => {
     expect(isValidKey('Home')).toBe(true);
   });
 
-  it('rejects Enter', () => {
-    expect(isValidKey('Enter')).toBe(false);
+  it('accepts Enter', () => {
+    expect(isValidKey('Enter')).toBe(true);
   });
 
-  it('rejects Backspace', () => {
-    expect(isValidKey('Backspace')).toBe(false);
+  it('accepts Backspace', () => {
+    expect(isValidKey('Backspace')).toBe(true);
   });
 
   it('rejects Tab', () => {
@@ -439,9 +441,9 @@ describe('constants', () => {
     expect(CODE_TO_KEY['Minus']).toBe('-');
   });
 
-  it('VALID_KEYS does not include Enter, Backspace, or Tab', () => {
-    expect(VALID_KEYS.has('Enter')).toBe(false);
-    expect(VALID_KEYS.has('Backspace')).toBe(false);
+  it('VALID_KEYS includes Enter and Backspace, but not Tab', () => {
+    expect(VALID_KEYS.has('Enter')).toBe(true);
+    expect(VALID_KEYS.has('Backspace')).toBe(true);
     expect(VALID_KEYS.has('Tab')).toBe(false);
   });
 
@@ -453,9 +455,11 @@ describe('constants', () => {
     expect(MODIFIER_ORDER).toEqual(['Control', 'Alt', 'Shift', 'Super']);
   });
 
-  it('KEY_DISPLAY maps arrow keys to symbols', () => {
+  it('KEY_DISPLAY maps arrow keys, Enter, and Backspace to symbols', () => {
     expect(KEY_DISPLAY['ArrowUp']).toBe('↑');
     expect(KEY_DISPLAY['ArrowRight']).toBe('→');
+    expect(KEY_DISPLAY['Enter']).toBe('↵');
+    expect(KEY_DISPLAY['Backspace']).toBe('⌫');
   });
 
   it('DOM_TO_MODIFIER maps Meta to Super', () => {

@@ -155,6 +155,8 @@ export const KEY_DISPLAY: Record<string, string> = {
   ArrowDown: '↓',
   ArrowLeft: '←',
   ArrowRight: '→',
+  Enter: '↵',
+  Backspace: '⌫',
 };
 
 export function isValidKey(key: string): boolean {

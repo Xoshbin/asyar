@@ -19,6 +19,7 @@ import { actionService } from '../action/actionService.svelte';
 import { startViewShortcutSync } from '../action/viewShortcutSync.svelte';
 
 import { commandService } from './commandService.svelte';
+import { searchStores } from '../search/stores/search.svelte';
 import { performanceService } from '../performance/performanceService.svelte';
 import { viewManager } from './viewManager.svelte';
 import type { ExtensionRecord } from '../../types/ExtensionRecord';
@@ -269,6 +270,7 @@ export class ExtensionManager implements IExtensionManager {
         // Tier 1 built-in dynamic command — dispatched by the built-in
         // extension's own handler, registered at module load via
         // registerBuiltinDynamicDispatcher (see builtinDynamicDispatchers.ts).
+        const activeQuery = searchStores.query.trim();
         const result = await builtinDispatcher(dyn.dynamicId, args);
 
         searchService.saveIndex();
@@ -276,8 +278,11 @@ export class ExtensionManager implements IExtensionManager {
           void commands.hideWindow().then(resetLauncherState);
         }
 
-        void commands
-          .recordItemUsage(commandObjectId)
+        void (
+          activeQuery
+            ? commands.recordItemUsage(commandObjectId, activeQuery)
+            : commands.recordItemUsage(commandObjectId)
+        )
           .then(() => invalidateTopItemsCache())
           .catch((err) =>
             logService.error(`Failed to record usage for ${commandObjectId}: ${err}`),
@@ -289,6 +294,7 @@ export class ExtensionManager implements IExtensionManager {
     }
 
     try {
+      const activeQuery = searchStores.query.trim();
       const result = await commandService.executeCommand(commandObjectId, args);
       if (result?.type === 'no-view') {
         searchService.saveIndex();
@@ -298,8 +304,10 @@ export class ExtensionManager implements IExtensionManager {
       }
       // --- Add usage recording ---
       logService.debug(`Recording usage for command: ${commandObjectId}`);
-      commands
-        .recordItemUsage(commandObjectId)
+      (activeQuery
+        ? commands.recordItemUsage(commandObjectId, activeQuery)
+        : commands.recordItemUsage(commandObjectId)
+      )
         .then(() => {
           logService.debug(`Usage recorded for ${commandObjectId}`);
           invalidateTopItemsCache();
@@ -332,6 +340,7 @@ export class ExtensionManager implements IExtensionManager {
     args?: Record<string, any>,
   ): Promise<any> {
     try {
+      const activeQuery = searchStores.query.trim();
       await dispatch({
         extensionId: parsed.extensionId,
         kind: 'command',
@@ -343,8 +352,10 @@ export class ExtensionManager implements IExtensionManager {
       searchService.saveIndex();
       void commands.hideWindow().then(resetLauncherState);
 
-      commands
-        .recordItemUsage(commandObjectId)
+      (activeQuery
+        ? commands.recordItemUsage(commandObjectId, activeQuery)
+        : commands.recordItemUsage(commandObjectId)
+      )
         .then(() => invalidateTopItemsCache())
         .catch((err) => logService.error(`Failed to record usage for ${commandObjectId}: ${err}`));
       return { type: 'no-view' };

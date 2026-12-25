@@ -463,4 +463,33 @@ export function setupSelectionEffects(state: LauncherState) {
       actionService.unregisterAction(actionId);
     };
   });
+
+  // Effect 10c: Reset Ranking action registration for selected indexed item.
+  // Clears global frecency and per-query learned selections for the item.
+  $effect(() => {
+    const key = favoriteKey;
+    if (key === null) return;
+    const item = untrack(() => state.currentSelectedItemOriginal);
+    if (!item) return;
+    actionService.registerAction({
+      id: 'reset_ranking',
+      label: t('selection_actions.reset_ranking'),
+      icon: 'icon:rotate-ccw',
+      description: t('selection_actions.reset_ranking_desc'),
+      category: t('categories.item'),
+      context: ActionContext.CORE,
+      placement: 'manage',
+      execute: async () => {
+        const reset = await commands.resetItemRanking(item.objectId);
+        if (!reset) return;
+        invalidateTopItemsCache();
+        await searchOrchestrator.handleSearch(searchStores.query || '');
+        state.getBottomBar()?.closeActionList();
+      },
+    });
+
+    return () => {
+      actionService.unregisterAction('reset_ranking');
+    };
+  });
 }

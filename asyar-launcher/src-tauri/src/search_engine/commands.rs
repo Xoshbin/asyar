@@ -202,11 +202,12 @@ pub async fn get_indexed_object_ids(
 #[tauri::command]
 pub async fn record_item_usage(
     object_id: String,
+    query: Option<String>,
     app_handle: tauri::AppHandle,
     state: State<'_, std::sync::Arc<SearchState>>,
     usage: State<'_, std::sync::Arc<crate::usage::UsageState>>,
 ) -> Result<(), SearchError> {
-    state.record_usage(&object_id)?;
+    state.record_usage_with_query(&object_id, query.as_deref())?;
     // Best-effort local usage record; never fail the launch on a usage write.
     let _ = usage.record_launch(&object_id, &crate::usage::local_day());
     // This is the single funnel every launch passes through, which is why
@@ -215,6 +216,14 @@ pub async fn record_item_usage(
     // `on_item_launched` returns before touching a database.
     notify_walkthrough(&app_handle, &usage, &object_id);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn reset_item_ranking(
+    object_id: String,
+    state: State<'_, std::sync::Arc<SearchState>>,
+) -> Result<bool, SearchError> {
+    state.reset_ranking(&object_id)
 }
 
 #[tauri::command]

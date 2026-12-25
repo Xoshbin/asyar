@@ -1800,6 +1800,8 @@
     "unfavorite_desc": "Bu öğeyi otomatik sıralamaya geri döndür",
     "favorite": "Favorilere ekle",
     "favorite_desc": "Arama boşken bu öğeyi en başta göster",
+    "reset_ranking": "Sıralamayı Sıfırla",
+    "reset_ranking_desc": "Bu öğenin öğrenilen sıralamasını ve kullanım geçmişini temizle",
     "delete_history": "Geçmişten sil",
     "delete_history_title": "Geçmişten silinsin mi?",
     "delete_history_message": "Bu sorgu artık yukarı ok tuşuyla erişilebilir olmayacak."
