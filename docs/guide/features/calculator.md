@@ -26,7 +26,7 @@ For currency results, exchange rates (including crypto) are fetched in the backg
 | Category           | Type                                                           | Get                                                 |
 | ------------------ | -------------------------------------------------------------- | --------------------------------------------------- |
 | Math               | `sqrt(625)`, `2 power 10`, `5!`                                | `25`, `1,024`, `120`                                |
-| Percentages & tips | `20% off 80`, `15% tip on 42`, `12 is what % of 80`            | `64`, `48.30`, `15%`                                |
+| Percentages & tips | `20% off 80`, `$50 + 8%`, `12 is what % of 80`                 | `64`, `54 USD`, `15%`                               |
 | Units              | `5'10" to cm`, `100 km to miles`, `1 GiB to MB`                | `177.8 cm`, `≈ 62.14 miles`, `1,073.741824 MB`      |
 | Design sizes       | `2 inches in px at 72 ppi`                                     | `144 px`                                            |
 | Cooking            | `1 tablespoon of honey in grams`, `2.5 cups of flour to grams` | `21 g`, `312.5 g`                                   |

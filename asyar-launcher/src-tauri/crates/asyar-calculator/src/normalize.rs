@@ -35,7 +35,7 @@ pub(crate) fn is_iso_currency(token: &str) -> bool {
     token.len() == 3 && CURRENCY_CODES.iter().any(|c| c.eq_ignore_ascii_case(token))
 }
 
-fn is_currency_code(token: &str) -> bool {
+pub(crate) fn is_currency_code(token: &str) -> bool {
     is_iso_currency(token) || CRYPTO_CODES.iter().any(|c| c.eq_ignore_ascii_case(token))
 }
 
