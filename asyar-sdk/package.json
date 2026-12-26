@@ -73,7 +73,7 @@
     "jsdom": "^29.0.1",
     "typescript": "~5.6.2",
     "vite": "^6.4.5",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "files": [
     "dist",
@@ -88,7 +88,7 @@
     "keytar": "^7.9.0",
     "marked": "^17.0.6",
     "ora": "^8.2.0",
-    "semver": "^7.7.4"
+    "semver": "^7.8.6"
   },
   "peerDependencies": {
     "vite": "^6.0.0"
