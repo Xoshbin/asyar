@@ -204,7 +204,7 @@ function quoteToken(token: string, isWindows: boolean): string {
     return token;
   }
   if (isWindows) {
-    return `"${token.replace(/"/g, '\\"')}"`;
+    return `"${token.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
   }
   return `'${token.replace(/'/g, `'\\''`)}'`;
 }

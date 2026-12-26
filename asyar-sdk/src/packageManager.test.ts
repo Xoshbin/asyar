@@ -191,6 +191,9 @@ describe('packageManager spec', () => {
           true,
         ),
       ).toBe('"C:\\Program Files\\bun.exe" x asyar publish');
+      expect(
+        formatShellCommand({ program: 'C:\\Program Files\\dir\\', args: ['a\\"b'] }, true),
+      ).toBe('"C:\\Program Files\\dir\\\\" "a\\\\\\"b"');
     });
   });
 });
