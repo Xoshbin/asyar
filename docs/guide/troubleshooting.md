@@ -32,9 +32,11 @@ If pressing your global hotkey does nothing:
 
 5. **Check macOS Accessibility permission (macOS only).** Although Accessibility is mainly needed for text expansion, Asyar also needs it for reliable global hotkey registration on some macOS versions. Go to **System Settings → Privacy & Security → Accessibility**, find Asyar in the list, and make sure the toggle is on. Relaunch Asyar after granting access.
 
-6. **Restart Asyar.** Search for "Quit Asyar" inside the launcher (if you can open it another way), or quit via the menu bar / system tray icon and reopen Asyar.
+6. **Windows reserved hotkeys (`Win + S`, `Win + V`, bare `Win` key).** Windows blocks regular apps from taking over built-in shortcuts like `Win + S` or `Win + V`, and Asyar intentionally avoids low-level keyboard hooks. See [Hyper Key and OS-Reserved Hotkeys](./keyboard-shortcuts.md#hyper-key-and-os-reserved-hotkeys) for safe workarounds using PowerToys, Kanata, or AutoHotkey.
 
-7. **Restart your computer.** Occasionally a fresh login is needed after granting system permissions for the first time.
+7. **Restart Asyar.** Search for "Quit Asyar" inside the launcher (if you can open it another way), or quit via the menu bar / system tray icon and reopen Asyar.
+
+8. **Restart your computer.** Occasionally a fresh login is needed after granting system permissions for the first time.
 
 ## Asyar can't see my apps / accessibility
 

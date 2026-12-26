@@ -33,6 +33,32 @@ With an empty search field and the first result selected, press `↑` to recall 
 
 **Linux on Wayland:** Because Wayland protocol security blocks background hotkey grabs, assign your shortcut inside your desktop compositor settings to run `asyar-summon` (for example, `bind = $mainMod, SPACE, exec, asyar-summon` in `~/.config/hypr/hyprland.conf`, `hl.unbind("SUPER + SPACE")` + `o.bind("SUPER + SPACE", "Asyar", "asyar-summon")` in `~/.config/hypr/bindings.lua` on Omarchy v4+, or `unbind = SUPER, SPACE` + `bindd = SUPER, SPACE, Asyar, exec, asyar-summon` in `~/.config/hypr/bindings.conf` on Omarchy v3). Executing `asyar-summon` while the daemon is running acts as an instant D-Bus toggle.
 
+## Hyper Key and OS-Reserved Hotkeys
+
+Asyar uses each operating system's standard global shortcut API instead of low-level keyboard hooks. This keeps Asyar fast and avoids antivirus warnings, game anti-cheat conflicts, typing lag, and Wayland security restrictions.
+
+Because of this, Asyar does not intercept raw `Caps Lock` presses or override shortcuts reserved by the OS (such as `Win + S`, `Win + V`, or the bare `Win` key on Windows). You can still get these workflows safely using dedicated remapping tools:
+
+### Windows: using `Win + S`, `Win + V`, or the `Win` key
+
+Windows reserves combos like `Win + S` (Windows Search) and `Win + V` (Windows Clipboard) for itself, so regular apps cannot register them directly.
+
+- **Microsoft PowerToys (recommended):** Open **PowerToys → Keyboard Manager → Remap a shortcut** and map `Win + S` to the shortcut you chose in Asyar (for example `Alt + Space` or a spare function key `F13–F24`). You can do the same for `Win + V` to trigger Asyar's Clipboard History.
+- **Kanata or AutoHotkey (advanced):** Power users who want tap-vs-hold rules (such as tapping `Win` or holding `Caps Lock`) can configure those in [Kanata](https://github.com/jtroo/kanata) or [AutoHotkey](https://www.autohotkey.com/) and send a standard chord that Asyar listens for.
+- **Disabling built-in Windows hotkeys (advanced):** Windows supports a `DisabledHotkeys` Registry value under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced` to turn off specific built-in `Win + <key>` shortcuts (after signing out and back in). Back up your Registry before making any changes. Note that `DisabledHotkeys` does not cover the bare `Win` key or `Win + L`, and for most users PowerToys is safer and easier to undo.
+
+### Using Caps Lock as a Hyper Key (`✦`)
+
+If you want `Caps Lock` to act as a Hyper modifier (`Ctrl + Alt + Shift + Cmd/Super`) when held and toggle Caps Lock when tapped, configure the remapping in a dedicated system tool:
+
+| OS      | Recommended tool                                                                                               |
+| ------- | -------------------------------------------------------------------------------------------------------------- |
+| macOS   | [Karabiner-Elements](https://karabiner-elements.pqrs.org/) or [Hyperkey](https://hyperkey.app/)                |
+| Windows | [Kanata](https://github.com/jtroo/kanata) or [PowerToys](https://learn.microsoft.com/en-us/windows/powertoys/) |
+| Linux   | [Kanata](https://github.com/jtroo/kanata), [keyd](https://github.com/rvaiya/keyd), or your compositor config   |
+
+Once remapped, bind your shortcuts inside Asyar as usual—Asyar automatically detects the four-modifier chord and renders it with the `✦` glyph (for example `✦B` or `✦Space`).
+
 ## In a view
 
 These shortcuts apply when you have drilled into a result that opens a full view (for example, Clipboard History, Snippets, Window Switcher, or an AI agent conversation).
