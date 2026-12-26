@@ -476,6 +476,7 @@ mod tests {
         "script_directories",
         "search_favorites",
         "search_items",
+        "search_selections",
         "searchbar_accessory_state",
         "shell_trusted_binaries",
         "shortcuts",
