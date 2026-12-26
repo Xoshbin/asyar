@@ -24,7 +24,7 @@ fn patterns() -> &'static Patterns {
     // `normalize` has already turned `$50` and `50 usd` into `50 USD`.
     const CODE: &str = r"(?:\s+(?-i:([A-Z]{3,4})))?";
     P.get_or_init(|| Patterns {
-        of: Regex::new(&format!(r"(?i)^{NUM}\s*%\s*of\s+{NUM}$")).unwrap(),
+        of: Regex::new(&format!(r"(?i)^{NUM}\s*%\s*of\s+{NUM}{CODE}$")).unwrap(),
         off: Regex::new(&format!(r"(?i)^{NUM}\s*%\s*off\s+(?:of\s+)?{NUM}{CODE}$")).unwrap(),
         tip: Regex::new(&format!(r"(?i)^{NUM}\s*%\s*tip\s+on\s+{NUM}{CODE}$")).unwrap(),
         plus_minus: Regex::new(&format!(r"^{NUM}{CODE}\s*([+\-])\s*{NUM}\s*%$")).unwrap(),
@@ -62,6 +62,29 @@ fn currency_suffix(code: Option<regex::Match>) -> Option<String> {
     }
 }
 
+/// Format an amount without rounding tiny non-zero fractions (e.g. BTC) to `0`.
+fn format_amount(n: f64) -> String {
+    if n != 0.0 && n.abs() < 1e-6 {
+        let formatted = format!("{n:.12}");
+        let (int_part, frac_part) = formatted.split_once('.').unwrap_or((&formatted, ""));
+        let frac = frac_part.trim_end_matches('0');
+        if frac.is_empty() {
+            return "0".to_string();
+        }
+        return format!("{int_part}.{frac}");
+    }
+    format_number(n)
+}
+
+/// Format a tip or tipped total: 2 decimals for normal amounts (`48.30`),
+/// while preserving tiny non-zero fractions (`0.00115`).
+fn format_tip(n: f64) -> String {
+    if n != 0.0 && n.abs() < 0.01 {
+        return format_amount(n);
+    }
+    format_money(n)
+}
+
 /// Percentage with up to 2 decimals, explicit sign: `+20%`, `-16.67%`.
 fn format_signed_pct(p: f64) -> String {
     let rounded = (p * 100.0).round() / 100.0;
@@ -83,10 +106,11 @@ pub fn evaluate_percent(query: &str) -> Option<CalcResult> {
 
     if let Some(c) = p.of.captures(q) {
         let (pct, base) = (num(&c[1])?, num(&c[2])?);
+        let cur = currency_suffix(c.get(3))?;
         let v = base * pct / 100.0;
         return Some(CalcResult::new(
-            format_number(v),
-            format!("{}% of {}", format_number(pct), format_number(base)),
+            format!("{}{cur}", format_amount(v)),
+            format!("{}% of {}{cur}", format_number(pct), format_amount(base)),
             CalcKind::Percent,
         ));
     }
@@ -96,8 +120,8 @@ pub fn evaluate_percent(query: &str) -> Option<CalcResult> {
         let cur = currency_suffix(c.get(3))?;
         let saved = base * pct / 100.0;
         return Some(CalcResult::new(
-            format!("{}{cur}", format_number(base - saved)),
-            format!("You save {}{cur}", format_number(saved)),
+            format!("{}{cur}", format_amount(base - saved)),
+            format!("You save {}{cur}", format_amount(saved)),
             CalcKind::Percent,
         ));
     }
@@ -107,8 +131,8 @@ pub fn evaluate_percent(query: &str) -> Option<CalcResult> {
         let cur = currency_suffix(c.get(3))?;
         let tip = base * pct / 100.0;
         return Some(CalcResult::new(
-            format!("{}{cur}", format_money(base + tip)),
-            format!("Tip: {}{cur}", format_money(tip)),
+            format!("{}{cur}", format_tip(base + tip)),
+            format!("Tip: {}{cur}", format_tip(tip)),
             CalcKind::Percent,
         ));
     }
@@ -123,12 +147,12 @@ pub fn evaluate_percent(query: &str) -> Option<CalcResult> {
             base - delta
         };
         return Some(CalcResult::new(
-            format!("{}{cur}", format_number(v)),
+            format!("{}{cur}", format_amount(v)),
             format!(
                 "{}% of {}{cur} = {}{cur}",
                 format_number(pct),
-                format_number(base),
-                format_number(delta)
+                format_amount(base),
+                format_amount(delta)
             ),
             CalcKind::Percent,
         ));
@@ -169,11 +193,11 @@ pub fn evaluate_percent(query: &str) -> Option<CalcResult> {
             base - delta
         };
         return Some(CalcResult::new(
-            format!("{}{cur}", format_number(v)),
+            format!("{}{cur}", format_amount(v)),
             format!(
                 "{} {}{cur} by {}%",
                 &c[1],
-                format_number(base),
+                format_amount(base),
                 format_number(pct)
             ),
             CalcKind::Percent,
@@ -232,6 +256,8 @@ mod tests {
     #[test]
     fn keeps_the_currency_of_the_amount() {
         for (query, value, detail) in [
+            ("20% of $80", "16 USD", "20% of 80 USD"),
+            ("15% of 200 eur", "30 EUR", "15% of 200 EUR"),
             ("$50 + 8%", "54 USD", "8% of 50 USD = 4 USD"),
             ("200 eur - 10%", "180 EUR", "10% of 200 EUR = 20 EUR"),
             ("20% off $80", "64 USD", "You save 16 USD"),
@@ -245,6 +271,28 @@ mod tests {
         }
         // Only currencies: units stay with fend.
         assert!(evaluate_percent("50 GHZ + 8%").is_none());
+        assert!(evaluate_percent("20% of 50 GHZ").is_none());
+    }
+
+    #[test]
+    fn preserves_tiny_crypto_fractions() {
+        for (query, value, detail) in [
+            ("15% tip on 0.001 btc", "0.00115 BTC", "Tip: 0.00015 BTC"),
+            (
+                "50% off 0.0000001 btc",
+                "0.00000005 BTC",
+                "You save 0.00000005 BTC",
+            ),
+            (
+                "50% of 0.0000001 btc",
+                "0.00000005 BTC",
+                "50% of 0.0000001 BTC",
+            ),
+        ] {
+            let r = evaluate_percent(&crate::normalize::normalize(query)).expect(query);
+            assert_eq!(r.value, value, "{query}");
+            assert_eq!(r.detail, detail, "{query}");
+        }
     }
 
     #[test]
