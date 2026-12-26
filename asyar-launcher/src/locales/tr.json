@@ -1607,7 +1607,12 @@
         "airdrop_handoff": "AirDrop ve Handoff",
         "login_items": "Giriş Öğeleri ve Eklentiler",
         "time_machine": "Time Machine",
-        "startup_disk": "Başlangıç Diski"
+        "startup_disk": "Başlangıç Diski",
+        "taskbar": "Görev Çubuğu",
+        "sign_in_options": "Oturum Açma Seçenekleri",
+        "installed_apps": "Yüklü Uygulamalar",
+        "default_apps": "Varsayılan Uygulamalar",
+        "startup_apps": "Başlangıç Uygulamaları"
       }
     }
   },

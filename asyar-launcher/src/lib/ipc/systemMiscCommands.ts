@@ -128,11 +128,11 @@ export async function checkAccessibilityPermission(): Promise<boolean> {
   return invokeSafe<boolean>('check_accessibility_permission');
 }
 
-/** Deep-opens an OS settings pane from Rust (allowlisted bundle ids only).
+/** Deep-opens an OS settings pane from Rust (allowlisted targets only).
  * Resolves `false` when the pane is not allowed, unsupported on this
  * platform, or the OS opener fails. */
-export async function openSettingsPane(bundleId: string): Promise<boolean> {
-  return invokeSafe<boolean>('open_settings_pane', { bundleId });
+export async function openSettingsPane(target: string): Promise<boolean> {
+  return invokeSafe<boolean>('open_settings_pane', { target });
 }
 
 export type CalendarAccessKind = 'calendar' | 'reminders';

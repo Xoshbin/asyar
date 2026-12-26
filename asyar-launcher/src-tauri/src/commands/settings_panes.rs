@@ -4,14 +4,14 @@
 //! Host-only surface, like `system_action_run`: not mapped in the
 //! `asyar:api:*` permission table, so extension workers cannot reach it.
 //! Opening from Rust keeps the webview opener ACL web-only (see
-//! `opener_scope.rs`); the pane id is checked against a fixed allowlist
-//! before anything is spawned.
+//! `opener_scope.rs`); the pane target is checked against a fixed
+//! allowlist before anything is opened.
 
 use crate::error::AppError;
 
 /// macOS System Settings pane bundle ids (ExtensionKit extensions under
 /// `/System/Library/ExtensionKit/Extensions`). Must stay in sync with
-/// `SETTINGS_PANES` in `src/built-in-features/system-settings/panes.ts`;
+/// `MACOS_SETTINGS_PANES` in `src/built-in-features/system-settings/panes.ts`;
 /// a test below enforces that.
 pub const MACOS_SETTINGS_PANE_IDS: &[&str] = &[
     "com.apple.wifi-settings-extension",
@@ -52,20 +52,65 @@ pub const MACOS_SETTINGS_PANE_IDS: &[&str] = &[
     "com.apple.Startup-Disk-Settings.extension",
 ];
 
-pub fn is_allowed_pane(bundle_id: &str) -> bool {
-    MACOS_SETTINGS_PANE_IDS.contains(&bundle_id)
+/// Windows Settings `ms-settings:` URIs. Must stay in sync with
+/// `WINDOWS_SETTINGS_PANES` in the same `panes.ts`.
+pub const WINDOWS_SETTINGS_PANE_URIS: &[&str] = &[
+    "ms-settings:network-wifi",
+    "ms-settings:bluetooth",
+    "ms-settings:network-status",
+    "ms-settings:notifications",
+    "ms-settings:sound",
+    "ms-settings:quiethours",
+    "ms-settings:about",
+    "ms-settings:windowsupdate",
+    "ms-settings:storagesense",
+    "ms-settings:personalization",
+    "ms-settings:easeofaccess-display",
+    "ms-settings:privacy",
+    "ms-settings:taskbar",
+    "ms-settings:display",
+    "ms-settings:personalization-background",
+    "ms-settings:powersleep",
+    "ms-settings:lockscreen",
+    "ms-settings:signinoptions",
+    "ms-settings:otherusers",
+    "ms-settings:emailandaccounts",
+    "ms-settings:typing",
+    "ms-settings:devices-touchpad",
+    "ms-settings:mousetouchpad",
+    "ms-settings:printers",
+    "ms-settings:dateandtime",
+    "ms-settings:regionlanguage",
+    "ms-settings:appsfeatures",
+    "ms-settings:defaultapps",
+    "ms-settings:startupapps",
+];
+
+/// The allowlist of the platform this build runs on.
+fn platform_allowlist() -> &'static [&'static str] {
+    if cfg!(target_os = "macos") {
+        MACOS_SETTINGS_PANE_IDS
+    } else if cfg!(target_os = "windows") {
+        WINDOWS_SETTINGS_PANE_URIS
+    } else {
+        &[]
+    }
 }
 
-/// Opens the settings pane identified by `bundle_id`. Returns `false` when
-/// the id is not allowlisted, the platform has no pane support yet, or the
+fn is_allowed_pane(allowlist: &[&str], target: &str) -> bool {
+    allowlist.contains(&target)
+}
+
+/// Opens the settings pane identified by `target`. Returns `false` when
+/// the target is not allowlisted, the platform has no pane support yet, or the
 /// OS opener fails — the caller restores the launcher in that case.
 #[tauri::command]
-pub async fn open_settings_pane(bundle_id: String) -> Result<bool, AppError> {
-    if !is_allowed_pane(&bundle_id) {
-        log::warn!("[system-settings] rejected unknown settings pane: {bundle_id}");
+pub async fn open_settings_pane(target: String) -> Result<bool, AppError> {
+    if !is_allowed_pane(platform_allowlist(), &target) {
+        log::warn!("[system-settings] rejected unknown settings pane: {target}");
         return Ok(false);
     }
-    tauri::async_runtime::spawn_blocking(move || open_pane(&bundle_id))
+    tauri::async_runtime::spawn_blocking(move || open_pane(&target))
         .await
         .map_err(|e| AppError::Other(format!("settings pane task failed: {e}")))
 }
@@ -79,8 +124,29 @@ fn open_pane(bundle_id: &str) -> bool {
         .unwrap_or(false)
 }
 
-#[cfg(not(target_os = "macos"))]
-fn open_pane(_bundle_id: &str) -> bool {
+/// Uses `ShellExecuteW` rather than spawning `explorer.exe`, whose exit code
+/// does not say whether the page opened. Values above 32 mean success.
+#[cfg(target_os = "windows")]
+fn open_pane(uri: &str) -> bool {
+    use windows::core::{w, HSTRING, PCWSTR};
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let result = unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            &HSTRING::from(uri),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    result.0 as isize > 32
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn open_pane(_target: &str) -> bool {
     false
 }
 
@@ -88,47 +154,79 @@ fn open_pane(_bundle_id: &str) -> bool {
 mod tests {
     use super::*;
 
+    const ALLOWLISTS: [&[&str]; 2] = [MACOS_SETTINGS_PANE_IDS, WINDOWS_SETTINGS_PANE_URIS];
+
     #[test]
     fn allowlist_accepts_known_panes() {
-        assert!(is_allowed_pane("com.apple.Sound-Settings.extension"));
-        assert!(is_allowed_pane("com.apple.wifi-settings-extension"));
+        for id in [
+            "com.apple.Sound-Settings.extension",
+            "com.apple.wifi-settings-extension",
+        ] {
+            assert!(is_allowed_pane(MACOS_SETTINGS_PANE_IDS, id));
+        }
+        for uri in ["ms-settings:sound", "ms-settings:network-wifi"] {
+            assert!(is_allowed_pane(WINDOWS_SETTINGS_PANE_URIS, uri));
+        }
     }
 
     #[test]
-    fn allowlist_rejects_unknown_and_crafted_ids() {
-        for id in [
+    fn allowlist_rejects_unknown_and_crafted_targets() {
+        for target in [
             "",
             "com.apple.Unknown-Settings.extension",
             "com.apple.Sound-Settings.extension?Privacy",
             "com.apple.Sound-Settings.extension ",
             "com.apple.sound-settings.extension",
+            "ms-settings:",
+            "ms-settings:unknown",
+            "ms-settings:sound?x=1",
+            "ms-settings:sound ",
+            "MS-SETTINGS:sound",
             "https://example.com",
             "-a Calculator",
+            "calc.exe",
         ] {
-            assert!(!is_allowed_pane(id), "{id:?} must be rejected");
+            for allowlist in ALLOWLISTS {
+                assert!(
+                    !is_allowed_pane(allowlist, target),
+                    "{target:?} must be rejected"
+                );
+            }
         }
     }
 
     #[test]
-    fn allowlist_has_no_duplicates() {
-        let mut ids = MACOS_SETTINGS_PANE_IDS.to_vec();
-        ids.sort_unstable();
-        ids.dedup();
-        assert_eq!(ids.len(), MACOS_SETTINGS_PANE_IDS.len());
+    fn platforms_do_not_accept_each_others_panes() {
+        for id in MACOS_SETTINGS_PANE_IDS {
+            assert!(!is_allowed_pane(WINDOWS_SETTINGS_PANE_URIS, id));
+        }
+        assert!(WINDOWS_SETTINGS_PANE_URIS
+            .iter()
+            .all(|uri| uri.starts_with("ms-settings:")));
     }
 
-    /// The frontend pane table and this allowlist must list the same ids,
-    /// otherwise a pane shows in search but refuses to open.
     #[test]
-    fn allowlist_matches_frontend_pane_table() {
+    fn allowlists_have_no_duplicates() {
+        for allowlist in ALLOWLISTS {
+            let mut targets = allowlist.to_vec();
+            targets.sort_unstable();
+            targets.dedup();
+            assert_eq!(targets.len(), allowlist.len());
+        }
+    }
+
+    /// The frontend pane tables and these allowlists must list the same
+    /// targets, otherwise a pane shows in search but refuses to open.
+    #[test]
+    fn allowlists_match_frontend_pane_tables() {
         let panes_ts = include_str!("../../../src/built-in-features/system-settings/panes.ts");
         let mut frontend: Vec<&str> = panes_ts
-            .split("bundleId: '")
+            .split("target: '")
             .skip(1)
             .filter_map(|rest| rest.split('\'').next())
             .collect();
         frontend.sort_unstable();
-        let mut allowlist = MACOS_SETTINGS_PANE_IDS.to_vec();
+        let mut allowlist = ALLOWLISTS.concat();
         allowlist.sort_unstable();
         assert_eq!(frontend, allowlist);
     }

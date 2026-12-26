@@ -1607,7 +1607,12 @@
         "airdrop_handoff": "AirDrop 與接力",
         "login_items": "登入項目與延伸功能",
         "time_machine": "時光機",
-        "startup_disk": "啟動磁碟"
+        "startup_disk": "啟動磁碟",
+        "taskbar": "工作列",
+        "sign_in_options": "登入選項",
+        "installed_apps": "已安裝的應用程式",
+        "default_apps": "預設應用程式",
+        "startup_apps": "啟動應用程式"
       }
     }
   },

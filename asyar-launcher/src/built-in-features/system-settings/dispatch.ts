@@ -20,7 +20,7 @@ export async function dispatchSettingsPaneCommand(
   await hideWindow();
   let opened = false;
   try {
-    opened = await openSettingsPane(pane.bundleId);
+    opened = await openSettingsPane(pane.target);
   } finally {
     if (!opened) await showWindow();
   }

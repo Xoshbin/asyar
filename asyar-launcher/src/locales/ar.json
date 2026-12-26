@@ -1607,7 +1607,12 @@
         "airdrop_handoff": "AirDrop و Handoff",
         "login_items": "عناصر تسجيل الدخول والإضافات",
         "time_machine": "Time Machine",
-        "startup_disk": "قرص بدء التشغيل"
+        "startup_disk": "قرص بدء التشغيل",
+        "taskbar": "شريط المهام",
+        "sign_in_options": "خيارات تسجيل الدخول",
+        "installed_apps": "التطبيقات المثبتة",
+        "default_apps": "التطبيقات الافتراضية",
+        "startup_apps": "تطبيقات بدء التشغيل"
       }
     }
   },

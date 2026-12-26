@@ -1607,7 +1607,12 @@
         "airdrop_handoff": "AirDrop et Handoff",
         "login_items": "Ouverture et extensions",
         "time_machine": "Time Machine",
-        "startup_disk": "Disque de démarrage"
+        "startup_disk": "Disque de démarrage",
+        "taskbar": "Barre des tâches",
+        "sign_in_options": "Options de connexion",
+        "installed_apps": "Applications installées",
+        "default_apps": "Applications par défaut",
+        "startup_apps": "Applications de démarrage"
       }
     }
   },

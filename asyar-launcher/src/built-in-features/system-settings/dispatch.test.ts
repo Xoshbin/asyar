@@ -25,7 +25,7 @@ describe('dispatchSettingsPaneCommand', () => {
     vi.mocked(platform).mockReturnValue('macos');
   });
 
-  it('hides the launcher then opens the pane by bundle id', async () => {
+  it('hides the launcher then opens the pane by its target', async () => {
     const result = await dispatchSettingsPaneCommand('sound');
 
     expect(result).toBeUndefined();
@@ -61,8 +61,25 @@ describe('dispatchSettingsPaneCommand', () => {
     expect(logService.warn).toHaveBeenCalled();
   });
 
-  it('does nothing off macOS, where no pane table exists yet', async () => {
+  it('opens the matching ms-settings page on Windows', async () => {
     vi.mocked(platform).mockReturnValue('windows');
+
+    await dispatchSettingsPaneCommand('sound');
+
+    expect(commands.openSettingsPane).toHaveBeenCalledWith('ms-settings:sound');
+  });
+
+  it('does nothing for a pane that only exists on another platform', async () => {
+    vi.mocked(platform).mockReturnValue('windows');
+
+    await dispatchSettingsPaneCommand('time_machine');
+
+    expect(commands.hideWindow).not.toHaveBeenCalled();
+    expect(commands.openSettingsPane).not.toHaveBeenCalled();
+  });
+
+  it('does nothing on Linux, where no pane table exists yet', async () => {
+    vi.mocked(platform).mockReturnValue('linux');
 
     await dispatchSettingsPaneCommand('sound');
 

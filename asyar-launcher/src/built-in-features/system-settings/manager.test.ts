@@ -24,18 +24,24 @@ describe('system settings pane registration', () => {
     vi.mocked(platform).mockReturnValue('macos');
   });
 
-  it('registers one dynamic command per pane on macOS', async () => {
+  it.each([
+    ['macos', 'startup_disk', 'Startup Disk'],
+    ['windows', 'startup_apps', 'Startup Apps'],
+  ] as const)('registers one dynamic command per pane on %s', async (os, ownId, ownName) => {
+    vi.mocked(platform).mockReturnValue(os);
+
     await registerSettingsPaneCommands();
 
     const [extId, regs] = vi.mocked(commands.replaceDynamicCommandsBuiltin).mock.calls[0];
     expect(extId).toBe('system-settings');
-    expect(regs.map((r) => r.id)).toEqual(settingsPanesFor('macos').map((p) => p.id));
+    expect(regs.map((r) => r.id)).toEqual(settingsPanesFor(os).map((p) => p.id));
     expect(regs.find((r) => r.id === 'sound')?.name).toBe('Sound');
+    expect(regs.find((r) => r.id === ownId)?.name).toBe(ownName);
     expect(regs.every((r) => r.name.length > 0 && r.icon?.startsWith('icon:'))).toBe(true);
   });
 
-  it('registers nothing off macOS', async () => {
-    vi.mocked(platform).mockReturnValue('windows');
+  it('registers nothing on Linux', async () => {
+    vi.mocked(platform).mockReturnValue('linux');
 
     await registerSettingsPaneCommands();
 
@@ -57,14 +63,13 @@ describe('system settings pane registration', () => {
 });
 
 describe('settings pane table', () => {
-  it('has unique ids valid as dynamic command ids', () => {
-    const ids = settingsPanesFor('macos').map((p) => p.id);
+  it.each(['macos', 'windows'] as const)('has unique ids valid on %s', (os) => {
+    const ids = settingsPanesFor(os).map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.every((id) => /^[a-zA-Z0-9_-]+$/.test(id))).toBe(true);
   });
 
   it('has no panes on platforms without a table yet', () => {
-    expect(settingsPanesFor('windows')).toEqual([]);
     expect(settingsPanesFor('linux')).toEqual([]);
   });
 });

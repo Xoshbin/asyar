@@ -1607,7 +1607,12 @@
         "airdrop_handoff": "隔空投送与接力",
         "login_items": "登录项与扩展",
         "time_machine": "时间机器",
-        "startup_disk": "启动磁盘"
+        "startup_disk": "启动磁盘",
+        "taskbar": "任务栏",
+        "sign_in_options": "登录选项",
+        "installed_apps": "已安装的应用",
+        "default_apps": "默认应用",
+        "startup_apps": "启动应用"
       }
     }
   },
