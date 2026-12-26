@@ -199,12 +199,34 @@ export function buildViteCommand(
   return { program: runtime.execPath, args: [viteEntryPath, ...viteArgs] };
 }
 
+function escapeWindowsToken(token: string): string {
+  let result = '';
+  let backslashes = 0;
+
+  for (let i = 0; i < token.length; i += 1) {
+    const ch = token[i];
+    if (ch === '\\') {
+      backslashes += 1;
+      continue;
+    }
+    if (ch === '"') {
+      result += '\\'.repeat(backslashes * 2 + 1) + '"';
+    } else {
+      result += '\\'.repeat(backslashes) + ch;
+    }
+    backslashes = 0;
+  }
+
+  // Double trailing backslashes so they do not escape the closing quote.
+  return result + '\\'.repeat(backslashes * 2);
+}
+
 function quoteToken(token: string, isWindows: boolean): string {
   if (/^[A-Za-z0-9_./:=+-\\]+$/.test(token) && !token.includes(' ')) {
     return token;
   }
   if (isWindows) {
-    return `"${token.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`;
+    return `"${escapeWindowsToken(token)}"`;
   }
   return `'${token.replace(/'/g, `'\\''`)}'`;
 }

@@ -194,6 +194,11 @@ describe('packageManager spec', () => {
       expect(
         formatShellCommand({ program: 'C:\\Program Files\\dir\\', args: ['a\\"b'] }, true),
       ).toBe('"C:\\Program Files\\dir\\\\" "a\\\\\\"b"');
+      // Guard against polynomial backtracking on long backslash runs.
+      const manyBackslashes = ' ' + '\\'.repeat(32_000) + 'x';
+      expect(formatShellCommand({ program: manyBackslashes, args: [] }, true)).toBe(
+        `"${manyBackslashes}"`,
+      );
     });
   });
 });
