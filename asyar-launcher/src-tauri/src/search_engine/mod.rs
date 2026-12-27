@@ -910,19 +910,34 @@ impl SearchState {
                 });
             }
         } else {
+            let trimmed_lower = trimmed.to_lowercase();
             let mut matcher = asyar_search::fuzzy_matcher();
-            let mut scored: Vec<(i64, f32, &SearchableItem)> = guard
+            let mut scored: Vec<(u8, i64, f32, &SearchableItem)> = guard
                 .iter()
                 .filter_map(|item| {
                     // Score every name the item answers to and keep the best
                     // hit, so a localized macOS app stays reachable under the
                     // name it carries on disk. See `SearchableItem::search_names`.
+                    // Also prioritize exact (0) and prefix (1) matches before
+                    // applying `limit` so score ties cannot evict exact apps.
                     item.search_names()
                         .iter()
-                        .filter_map(|name| matcher.fuzzy_match(name, trimmed))
-                        .max()
-                        .map(|score| {
+                        .filter_map(|name| {
+                            let score = matcher.fuzzy_match(name, trimmed)?;
+                            let name_lower = name.to_lowercase();
+                            let match_rank = if name_lower == trimmed_lower {
+                                0
+                            } else if name_lower.starts_with(&trimmed_lower) {
+                                1
+                            } else {
+                                2
+                            };
+                            Some((match_rank, score))
+                        })
+                        .min_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)))
+                        .map(|(match_rank, score)| {
                             (
+                                match_rank,
                                 score,
                                 frecency_score(item.usage_count(), item.last_used_at()),
                                 item,
@@ -931,12 +946,13 @@ impl SearchState {
                 })
                 .collect();
             scored.sort_unstable_by(|a, b| {
-                b.0.cmp(&a.0)
-                    .then_with(|| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal))
+                a.0.cmp(&b.0)
+                    .then_with(|| b.1.cmp(&a.1))
+                    .then_with(|| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal))
             });
 
             let mut seen = HashSet::new();
-            for (score, _, item) in scored.into_iter().take(limit) {
+            for (_, score, _, item) in scored.into_iter().take(limit) {
                 if seen.insert(item.id().to_string()) {
                     results.push(SearchResult {
                         object_id: item.id().to_string(),
@@ -1634,10 +1650,12 @@ impl SearchState {
             .map_err(|_| SearchError::LockError)?;
         let mut combined: Vec<(models::SearchResult, ranker::RankKey, f32)> =
             Vec::with_capacity(classify_inputs.len() + external_results.len());
+        let mut classify_matcher = asyar_search::fuzzy_matcher();
 
         for mut ci in classify_inputs {
             let keywords_refs: Vec<&str> = ci.keywords.iter().map(String::as_str).collect();
-            let key = ranker::classify(
+            let key = ranker::classify_with_matcher(
+                &mut classify_matcher,
                 query,
                 &ci.result.name,
                 ci.subtitle.as_deref(),
@@ -1653,7 +1671,8 @@ impl SearchState {
                         .as_deref()
                         .is_some_and(|id| split.extension_ids.contains(id)) =>
                 {
-                    let by_words = ranker::classify(
+                    let by_words = ranker::classify_with_matcher(
+                        &mut classify_matcher,
                         &split.command_query,
                         &ci.result.name,
                         ci.subtitle.as_deref(),
@@ -1681,7 +1700,8 @@ impl SearchState {
         // Build (SearchResult, RankKey, query_boost) tuples for external results.
         for ext in external_results {
             let pinned = ext.priority == Some(models::ResultPriority::Top);
-            let key = ranker::classify(
+            let key = ranker::classify_with_matcher(
+                &mut classify_matcher,
                 query,
                 &ext.name,
                 ext.description.as_deref(),
@@ -2070,6 +2090,24 @@ mod service_tests {
                 .collect();
             assert_eq!(ids, vec!["app_cafe"], "query {query}");
         }
+    }
+
+    #[test]
+    fn exact_title_is_not_evicted_by_higher_frecency_fuzzy_matches() {
+        let state = make_state();
+        state.index_one(app("app_safari", "Safari", 0)).unwrap();
+        for i in 0..21 {
+            state
+                .index_one(cmd(&format!("cmd_test_{i}"), &format!("{i} Safari"), 1))
+                .unwrap();
+        }
+        let ids: Vec<_> = state
+            .search("safari")
+            .unwrap()
+            .into_iter()
+            .map(|r| r.object_id)
+            .collect();
+        assert_eq!(ids.first().map(String::as_str), Some("app_safari"));
     }
 
     #[test]

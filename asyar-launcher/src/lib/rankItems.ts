@@ -17,19 +17,29 @@ export enum MatchTier {
   SubtitleOrKeyword = 4,
 }
 
+const COMBINING_MARKS = /[\u0300-\u036f]/g;
+
+/** Match nucleo-matcher's `Normalization::Smart`: strip combining marks only when the query has none. */
+function foldForFuzzy(value: string, stripAccents: boolean): string {
+  const lower = value.toLowerCase();
+  if (!stripAccents) return lower;
+  return lower.normalize('NFD').replace(COMBINING_MARKS, '');
+}
+
 /**
  * Fast, allocation-efficient subsequence fuzzy match.
  * Returns a numerical score if `query` is a subsequence of `target`, or null if not.
  * Higher scores indicate better matches.
  */
 export function fuzzyMatchScore(target: string, query: string): number | null {
-  const tLen = target.length;
-  const qLen = query.length;
-  if (qLen === 0) return 0;
-  if (qLen > tLen) return null;
+  if (query.length === 0) return 0;
 
-  const tLower = target.toLowerCase();
-  const qLower = query.toLowerCase();
+  const stripAccents = !/[\u0300-\u036f]/.test(query.normalize('NFD'));
+  const tLower = foldForFuzzy(target, stripAccents);
+  const qLower = foldForFuzzy(query, stripAccents);
+  const tLen = tLower.length;
+  const qLen = qLower.length;
+  if (qLen > tLen) return null;
 
   let qIdx = 0;
   let score = 0;

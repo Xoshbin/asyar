@@ -47,8 +47,15 @@ impl FuzzyMatcher {
                 &self.cached_needle.insert((needle.to_owned(), atom)).1
             }
         };
-        self.hay_buf.clear();
-        let hay_u = Utf32Str::new(haystack, &mut self.hay_buf);
+        let hay_u = if haystack.is_ascii() {
+            Utf32Str::Ascii(haystack.as_bytes())
+        } else {
+            // Preserve every Unicode scalar value rather than Utf32Str::new's
+            // grapheme-first truncation (e.g. keep 'ष' inside "क्ष").
+            self.hay_buf.clear();
+            self.hay_buf.extend(haystack.chars());
+            Utf32Str::Unicode(&self.hay_buf)
+        };
         atom.score(hay_u, &mut self.inner).map(i64::from)
     }
 }
@@ -89,9 +96,22 @@ pub fn classify(
     frecency: f32,
     pinned: bool,
 ) -> RankKey {
-    let mut matcher = fuzzy_matcher();
-    classify_with_matcher(
-        &mut matcher,
+    classify_inner(None, query, title, subtitle, keywords, frecency, pinned)
+}
+
+/// Same as [`classify`], but reuses a caller-owned [`FuzzyMatcher`] to avoid
+/// allocating scratch buffers per item in batch ranking.
+pub fn classify_with_matcher(
+    matcher: &mut FuzzyMatcher,
+    query: &str,
+    title: &str,
+    subtitle: Option<&str>,
+    keywords: &[&str],
+    frecency: f32,
+    pinned: bool,
+) -> RankKey {
+    classify_inner(
+        Some(matcher),
         query,
         title,
         subtitle,
@@ -101,10 +121,8 @@ pub fn classify(
     )
 }
 
-/// Same as [`classify`], but reuses a caller-owned [`FuzzyMatcher`] to avoid
-/// allocating scratch buffers per item in batch ranking.
-pub fn classify_with_matcher(
-    matcher: &mut FuzzyMatcher,
+fn classify_inner(
+    matcher: Option<&mut FuzzyMatcher>,
     query: &str,
     title: &str,
     subtitle: Option<&str>,
@@ -151,6 +169,15 @@ pub fn classify_with_matcher(
             name_lower,
         };
     }
+
+    let mut owned_matcher;
+    let matcher = match matcher {
+        Some(m) => m,
+        None => {
+            owned_matcher = fuzzy_matcher();
+            &mut owned_matcher
+        }
+    };
 
     if let Some(score) = matcher.fuzzy_match(title, query) {
         return RankKey {
@@ -362,6 +389,11 @@ mod tests {
         );
         assert_eq!(
             classify("é", "Über Éditor", None, &[], 0.0, false).tier,
+            Tier::TitleFuzzy
+        );
+        // Non-first code point inside a multi-code-point grapheme cluster.
+        assert_eq!(
+            classify("ष", "क्ष Tool", None, &[], 0.0, false).tier,
             Tier::TitleFuzzy
         );
     }
