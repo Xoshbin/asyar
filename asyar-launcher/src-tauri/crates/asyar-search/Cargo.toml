@@ -7,7 +7,7 @@ license = "GPL-3.0-only"
 edition = "2021"
 
 [dependencies]
-fuzzy-matcher = "0.3.7"
+nucleo-matcher = "0.3"
 serde = { version = "1", features = ["derive"] }
 specta = { version = "2.0.0-rc.23", features = ["derive"] }
 

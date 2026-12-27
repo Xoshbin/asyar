@@ -8,7 +8,6 @@ pub mod ranker;
 
 // Import necessary items
 use crate::storage::DataStore;
-use fuzzy_matcher::FuzzyMatcher;
 use models::{Command, SearchResult, SearchableItem};
 use rusqlite::params;
 use std::collections::{HashMap, HashSet};
@@ -687,7 +686,7 @@ impl SearchState {
                     SearchableItem::Application(_) => false,
                 });
 
-            let matcher = asyar_search::fuzzy_matcher();
+            let mut matcher = asyar_search::fuzzy_matcher();
 
             if has_extension_match && !subquery.is_empty() {
                 let matching_items: Vec<&SearchableItem> = guard
@@ -911,7 +910,7 @@ impl SearchState {
                 });
             }
         } else {
-            let matcher = asyar_search::fuzzy_matcher();
+            let mut matcher = asyar_search::fuzzy_matcher();
             let mut scored: Vec<(i64, f32, &SearchableItem)> = guard
                 .iter()
                 .filter_map(|item| {
@@ -2042,6 +2041,49 @@ mod service_tests {
                 .collect();
             ids.sort();
             assert_eq!(ids, vec!["app_safari", "cmd_test_safe"], "query {query}");
+        }
+    }
+
+    #[test]
+    fn main_search_matches_unicode_case_insensitively() {
+        let state = make_state();
+        state.index_one(app("app_tolk", "Толк", 0)).unwrap();
+        state.index_one(app("app_safari", "Safari", 0)).unwrap();
+        state.index_one(app("app_cafe", "Café", 0)).unwrap();
+
+        for query in ["толк", "Толк", "ТОЛК", "тлк"] {
+            let ids: Vec<_> = state
+                .search(query)
+                .unwrap()
+                .into_iter()
+                .map(|r| r.object_id)
+                .collect();
+            assert_eq!(ids, vec!["app_tolk"], "query {query}");
+        }
+
+        for query in ["cafe", "café", "CAFÉ"] {
+            let ids: Vec<_> = state
+                .search(query)
+                .unwrap()
+                .into_iter()
+                .map(|r| r.object_id)
+                .collect();
+            assert_eq!(ids, vec!["app_cafe"], "query {query}");
+        }
+    }
+
+    #[test]
+    fn scoped_search_matches_unicode_case_insensitively() {
+        let state = make_state();
+        state.index_one(cmd("cmd_test_tolk", "Толк", 0)).unwrap();
+        for query in ["@test толк", "@test Толк", "@test ТОЛК"] {
+            let ids: Vec<_> = state
+                .search(query)
+                .unwrap()
+                .into_iter()
+                .map(|r| r.object_id)
+                .collect();
+            assert_eq!(ids, vec!["cmd_test_tolk"], "query {query}");
         }
     }
 
