@@ -665,4 +665,52 @@ describe('AiServiceProxy', () => {
       ).rejects.toThrow('Invalid provider ID');
     });
   });
+
+  describe('postMessage structured-clone safety', () => {
+    it('strips AbortSignal and unwraps Proxy model refs in complete() so structuredClone succeeds', async () => {
+      mockInvoke.mockResolvedValueOnce('Done');
+      const controller = new AbortController();
+      const proxiedModel = new Proxy({ providerId: 'openai', modelId: 'gpt-4o-mini' }, {});
+
+      await proxy.complete('Fix this', {
+        systemPrompt: 'Be concise',
+        temperature: 0.1,
+        model: proxiedModel,
+        signal: controller.signal,
+      });
+
+      const payload = mockInvoke.mock.calls[0][1] as Record<string, any>;
+      expect('signal' in payload.options).toBe(false);
+      expect(payload.options.model).toEqual({ providerId: 'openai', modelId: 'gpt-4o-mini' });
+      expect(() => structuredClone(payload)).not.toThrow();
+    });
+
+    it('strips AbortSignal and unwraps Proxy model refs in stream() so structuredClone succeeds', async () => {
+      mockInvoke.mockImplementationOnce(async (_cmd: string, payload: any) => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { type: 'asyar:stream', streamId: payload.streamId, phase: 'done' },
+          }),
+        );
+        return 'Done';
+      });
+      const controller = new AbortController();
+      const proxiedModel = new Proxy({ providerId: 'anthropic', modelId: 'claude-sonnet-4-6' }, {});
+
+      await proxy.stream('Fix this', vi.fn(), {
+        systemPrompt: 'Be concise',
+        temperature: 0.1,
+        model: proxiedModel,
+        signal: controller.signal,
+      });
+
+      const payload = mockInvoke.mock.calls[0][1] as Record<string, any>;
+      expect('signal' in payload.options).toBe(false);
+      expect(payload.options.model).toEqual({
+        providerId: 'anthropic',
+        modelId: 'claude-sonnet-4-6',
+      });
+      expect(() => structuredClone(payload)).not.toThrow();
+    });
+  });
 });

@@ -27,6 +27,23 @@ import type {
 } from '../contracts/aiProvider';
 
 /**
+ * Builds a structured-clone-safe payload for `postMessage` IPC.
+ * Strips non-cloneable fields like `AbortSignal` (which is handled locally in
+ * the extension realm) and unwraps reactive proxies on nested `model` refs.
+ */
+function serializeAiOptions(
+  options?: AiCompletionOptions | AiStreamOptions,
+): Omit<AiCompletionOptions, 'signal'> | undefined {
+  if (!options) return undefined;
+  const { signal: _signal, model, ...rest } = options;
+  const wire: Omit<AiCompletionOptions, 'signal'> = { ...rest };
+  if (model !== undefined) {
+    wire.model = model && typeof model === 'object' && !Array.isArray(model) ? { ...model } : model;
+  }
+  return wire;
+}
+
+/**
  * SDK proxy for the AI prompting service.
  * Allows Tier 2 extensions to prompt the host's configured AI model
  * for one-shot completions or streamed responses without direct provider configuration.
@@ -39,7 +56,7 @@ export class AiServiceProxy extends BaseServiceProxy implements IAiService {
 
     const invokePromise = this.broker.invoke<string>('ai:complete', {
       prompt,
-      options,
+      options: serializeAiOptions(options),
     });
 
     if (!options?.signal) {
@@ -145,7 +162,7 @@ export class AiServiceProxy extends BaseServiceProxy implements IAiService {
         .invoke<string>('ai:streamChat', {
           prompt,
           streamId,
-          options,
+          options: serializeAiOptions(options),
         })
         .then((fullText) => {
           settle(undefined, fullText ?? accumulated);
