@@ -99,11 +99,11 @@ describe('AiService', () => {
   });
 
   describe('complete', () => {
-    it('runs agentsRunSilent with defaultAgentId and returns completed text', async () => {
+    it('runs agentsRunSilent with empty agentId and defaultAgentId in config', async () => {
       const result = await aiService.complete('ext-1', 'What is 2+2?', { temperature: 0.2 });
 
       expect(agentsRunSilent).toHaveBeenCalledWith(
-        'agent-123',
+        '',
         'What is 2+2?',
         expect.objectContaining({
           defaultAgentId: 'agent-123',
@@ -121,7 +121,7 @@ describe('AiService', () => {
       await aiService.complete('ext-1', 'Hello', { systemPrompt: 'Be concise' });
 
       expect(agentsRunSilent).toHaveBeenCalledWith(
-        'agent-123',
+        '',
         'System instructions: Be concise\n\nHello',
         expect.anything(),
         expect.anything(),
@@ -133,7 +133,7 @@ describe('AiService', () => {
       await aiService.complete('Direct prompt', { maxTokens: 500 });
 
       expect(agentsRunSilent).toHaveBeenCalledWith(
-        'agent-123',
+        '',
         'Direct prompt',
         expect.objectContaining({ maxTokens: 500 }),
         expect.anything(),
@@ -147,7 +147,7 @@ describe('AiService', () => {
       });
 
       expect(agentsRunSilent).toHaveBeenCalledWith(
-        'agent-123',
+        '',
         'Summarize',
         expect.objectContaining({
           providerOverrideId: 'ollama',
@@ -258,7 +258,7 @@ describe('AiService', () => {
       );
 
       expect(agentsRunSilent).toHaveBeenCalledWith(
-        'agent-123',
+        '',
         'Stream prompt',
         expect.objectContaining({
           providerOverrideId: 'mock-provider',

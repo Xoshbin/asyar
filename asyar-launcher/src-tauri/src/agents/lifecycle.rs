@@ -370,16 +370,17 @@ pub fn resolve_thread_agent(
     )
 }
 
-/// Resolves the agent for a silent run (`agents_run_silent`), applying an
-/// explicit per-request `(provider_id, model_id)` override when supplied.
+/// Resolves the agent for a silent run (`agents_run_silent`).
 ///
-/// Unlike [`resolve_thread_agent`], an explicit silent-run override never falls
-/// back silently to a different provider: partial, empty, disabled, missing, or
-/// unconfigured overrides return an explicit [`AppError::Validation`] error.
-/// When `agent_id` is empty or missing while an explicit override is supplied,
-/// an in-memory silent agent is constructed so extensions can still prompt the
-/// chosen model without a configured default agent. Stored agent rows in SQLite
-/// are never mutated or healed when an override is active.
+/// - Stored silent agents (non-empty `agent_id`, no override) delegate to
+///   [`resolve_runnable_agent`], preserving their prompt, tools, cache, and
+///   self-healing behavior.
+/// - Extension AI calls — either with an explicit `(provider_id, model_id)`
+///   override or with an empty `agent_id` (using `default_agent_id`'s model) —
+///   always run against a clean in-memory `silent: true` [`AgentRow`] with no
+///   system prompt, no tools, and no response cache, and never load or mutate
+///   stored agent rows. Partial, empty, missing, disabled, or unconfigured
+///   targets return an explicit [`AppError::Validation`] error.
 pub fn resolve_silent_run_agent(
     conn: &Connection,
     master_key: &[u8; 32],
@@ -389,50 +390,57 @@ pub fn resolve_silent_run_agent(
     providers: &[crate::agents::editor::AgentProviderDescriptor],
     configs: &std::collections::HashMap<String, crate::ai::types::ProviderConfig>,
 ) -> Result<(AgentRow, bool), AppError> {
-    match model_override {
-        (None, None) => resolve_runnable_agent(
-            conn,
-            master_key,
-            agent_id,
-            default_agent_id,
-            providers,
-            configs,
-        ),
-        (Some(_), None) | (None, Some(_)) => Err(AppError::Validation(
-            "Both providerId and modelId must be specified when overriding the AI model"
-                .to_string(),
-        )),
-        (Some(provider_id), Some(model_id)) => {
-            validate_provider_model(provider_id, model_id)?;
-            let provider_id = provider_id.trim();
-            let model_id = model_id.trim();
-            crate::agents::runner::resolve_provider_config(provider_id, configs, conn, master_key)?;
-            let agent = match get_agent(conn, agent_id)? {
-                Some(mut existing) => {
-                    existing.provider_id = provider_id.to_string();
-                    existing.model_id = model_id.to_string();
-                    existing
-                }
-                None => AgentRow {
-                    id: "extension-ai-override".to_string(),
-                    name: "Extension AI Override".to_string(),
-                    description: None,
-                    system_prompt: String::new(),
-                    provider_id: provider_id.to_string(),
-                    model_id: model_id.to_string(),
-                    tool_selection: vec![],
-                    silent: true,
-                    input_source: SilentInputSource::Argument,
-                    output_action: SilentOutputAction::Paste,
-                    cache_responses: false,
-                    shortcode_trigger: ":".to_string(),
-                    created_at: None,
-                    updated_at: None,
-                },
-            };
-            Ok((agent, false))
+    let (provider_id, model_id) = match model_override {
+        (None, None) if !agent_id.trim().is_empty() => {
+            return resolve_runnable_agent(
+                conn,
+                master_key,
+                agent_id,
+                default_agent_id,
+                providers,
+                configs,
+            );
         }
-    }
+        (None, None) => {
+            let default_agent = resolve_default_agent(conn, default_agent_id)?.ok_or_else(|| {
+                AppError::Validation(
+                    "No default AI model is configured. Set up a default agent in Settings → AI or pass options.model."
+                        .to_string(),
+                )
+            })?;
+            (default_agent.provider_id, default_agent.model_id)
+        }
+        (Some(_), None) | (None, Some(_)) => {
+            return Err(AppError::Validation(
+                "Both providerId and modelId must be specified when overriding the AI model"
+                    .to_string(),
+            ));
+        }
+        (Some(provider_id), Some(model_id)) => (provider_id.to_string(), model_id.to_string()),
+    };
+
+    validate_provider_model(&provider_id, &model_id)?;
+    let provider_id = provider_id.trim();
+    let model_id = model_id.trim();
+    crate::agents::runner::resolve_provider_config(provider_id, configs, conn, master_key)?;
+
+    let agent = AgentRow {
+        id: "extension-ai".to_string(),
+        name: "Extension AI".to_string(),
+        description: None,
+        system_prompt: String::new(),
+        provider_id: provider_id.to_string(),
+        model_id: model_id.to_string(),
+        tool_selection: vec![],
+        silent: true,
+        input_source: SilentInputSource::Argument,
+        output_action: SilentOutputAction::Paste,
+        cache_responses: false,
+        shortcode_trigger: ":".to_string(),
+        created_at: None,
+        updated_at: None,
+    };
+    Ok((agent, false))
 }
 
 pub fn derive_thread_title(user_text: &str) -> String {
@@ -1463,7 +1471,11 @@ mod tests {
         .expect("override against usable provider must succeed");
 
         assert!(!healed);
-        assert_eq!(resolved.id, agent.id);
+        assert_eq!(resolved.id, "extension-ai");
+        assert!(resolved.silent);
+        assert!(resolved.system_prompt.is_empty());
+        assert!(resolved.tool_selection.is_empty());
+        assert!(!resolved.cache_responses);
         assert_eq!(resolved.provider_id, "ollama");
         assert_eq!(resolved.model_id, "llama3.2:latest");
 
@@ -1484,10 +1496,104 @@ mod tests {
         )
         .expect("override without default agent must succeed");
         assert!(!ephemeral_healed);
+        assert_eq!(ephemeral.id, "extension-ai");
         assert!(ephemeral.silent);
+        assert!(ephemeral.system_prompt.is_empty());
+        assert!(ephemeral.tool_selection.is_empty());
         assert!(!ephemeral.cache_responses);
         assert_eq!(ephemeral.provider_id, "ollama");
         assert_eq!(ephemeral.model_id, "llama3.2:latest");
+    }
+
+    #[test]
+    fn resolve_silent_run_agent_with_empty_agent_id_uses_default_agent_model_in_clean_ephemeral_row(
+    ) {
+        let conn = conn();
+        let master_key = crate::crypto::test_master_key();
+        let mut agent = existing_agent("default-agent", "Default Agent");
+        agent.cache_responses = true;
+        insert_agent(&conn, &agent).unwrap();
+
+        let providers = vec![provider("openai", true, false)];
+        let configs = HashMap::from([("openai".to_string(), provider_config(true, None))]);
+        crate::storage::ai_credentials::set(&conn, "provider:openai", "sk-openai", &master_key)
+            .unwrap();
+
+        // Empty agent_id + no override uses defaultAgent's model in a clean silent row
+        let (resolved, healed) = resolve_silent_run_agent(
+            &conn,
+            &master_key,
+            "",
+            Some(&agent.id),
+            (None, None),
+            &providers,
+            &configs,
+        )
+        .expect("empty agent_id with configured default agent must succeed");
+
+        assert!(!healed);
+        assert_eq!(resolved.id, "extension-ai");
+        assert!(resolved.silent);
+        assert!(resolved.system_prompt.is_empty());
+        assert!(resolved.tool_selection.is_empty());
+        assert!(!resolved.cache_responses);
+        assert_eq!(resolved.provider_id, "openai");
+        assert_eq!(resolved.model_id, "gpt-old");
+
+        // Missing or unset default_agent_id fails explicitly
+        for missing_default in [None, Some("missing")] {
+            match resolve_silent_run_agent(
+                &conn,
+                &master_key,
+                "",
+                missing_default,
+                (None, None),
+                &providers,
+                &configs,
+            ) {
+                Err(crate::error::AppError::Validation(msg)) => {
+                    assert!(
+                        msg.contains("No default AI model is configured"),
+                        "unexpected message: {msg}"
+                    );
+                }
+                other => panic!("expected missing default validation error, got {other:?}"),
+            }
+        }
+
+        // Unusable provider on the default agent fails explicitly
+        let disabled_configs =
+            HashMap::from([("openai".to_string(), provider_config(false, None))]);
+        assert!(matches!(
+            resolve_silent_run_agent(
+                &conn,
+                &master_key,
+                "",
+                Some(&agent.id),
+                (None, None),
+                &providers,
+                &disabled_configs,
+            ),
+            Err(crate::error::AppError::Validation(_))
+        ));
+
+        // Non-empty agent_id with no override still delegates to resolve_runnable_agent
+        let (stored, stored_healed) = resolve_silent_run_agent(
+            &conn,
+            &master_key,
+            &agent.id,
+            Some(&agent.id),
+            (None, None),
+            &providers,
+            &configs,
+        )
+        .expect("non-empty agent_id must return stored agent");
+        assert!(!stored_healed);
+        assert_eq!(stored.id, agent.id);
+        assert_eq!(stored.silent, agent.silent);
+        assert_eq!(stored.system_prompt, agent.system_prompt);
+        assert_eq!(stored.tool_selection, agent.tool_selection);
+        assert_eq!(stored.cache_responses, agent.cache_responses);
     }
 
     #[test]

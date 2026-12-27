@@ -128,17 +128,11 @@ export class AiService {
     const streamId = `ai-complete-${crypto.randomUUID()}`;
     const stream = createAgentStreamChannel({
       streamId,
-      agentId: defaultAgentId,
+      agentId: '',
     });
 
     try {
-      const result = await agentsRunSilent(
-        defaultAgentId,
-        userText,
-        runConfig,
-        streamId,
-        stream.channel,
-      );
+      const result = await agentsRunSilent('', userText, runConfig, streamId, stream.channel);
       return result;
     } finally {
       stream.dispose();
@@ -207,7 +201,7 @@ export class AiService {
 
     const stream = createAgentStreamChannel({
       streamId,
-      agentId: defaultAgentId,
+      agentId: '',
       onEvent: (event) => {
         if (event.type === 'text_delta') {
           streamHandle?.sendChunk({ delta: event.delta, accumulated: event.accumulated });
@@ -221,13 +215,7 @@ export class AiService {
     });
 
     try {
-      const result = await agentsRunSilent(
-        defaultAgentId,
-        userText,
-        runConfig,
-        streamId,
-        stream.channel,
-      );
+      const result = await agentsRunSilent('', userText, runConfig, streamId, stream.channel);
       streamHandle?.sendDone();
       return result;
     } catch (cause) {
