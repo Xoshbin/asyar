@@ -22,7 +22,10 @@ impl CompiledNeedle {
         // normalization if any query scalar would change under normalization),
         // while preserving every Unicode scalar value instead of truncating
         // multi-scalar graphemes like Devanagari "कि".
-        let normalize = needle.chars().all(|c| chars::normalize(c) == c);
+        let normalize = needle.chars().all(|c| {
+            let lower = chars::to_lower_case(c);
+            chars::normalize(c) == c && chars::normalize(lower) == lower
+        });
         let folded_unicode: Vec<char> = needle
             .chars()
             .map(|c| {
@@ -448,6 +451,11 @@ mod tests {
         assert_eq!(
             classify("иога", "йога", None, &[], 0.0, false).tier,
             Tier::FrecencyOnly
+        );
+        // Normalization stability must also hold after case folding (Š -> š).
+        assert_eq!(
+            classify("Š", "My škola", None, &[], 0.0, false).tier,
+            Tier::TitleFuzzy
         );
     }
 

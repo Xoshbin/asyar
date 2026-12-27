@@ -262,6 +262,20 @@
       "expectedTiers": {
         "ko": 3
       }
+    },
+    {
+      "name": "greek final sigma",
+      "query": "\u03bf\u03c2",
+      "items": [
+        {
+          "id": "sigma",
+          "title": "My \u039f\u03a3"
+        }
+      ],
+      "expectedMatchingIds": ["sigma"],
+      "expectedTiers": {
+        "sigma": 3
+      }
     }
   ]
 }

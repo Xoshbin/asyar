@@ -27,7 +27,9 @@ const LATIN_CHAR = /\p{Script=Latin}/u;
  * letters so scripts like Cyrillic (`й` ≠ `и`) and Hangul stay intact.
  */
 function foldChar(ch: string, stripLatinAccents: boolean): string {
+  if (ch.charCodeAt(0) < 128) return ch.toLowerCase();
   const lower = ch.toLowerCase();
+  if (lower === 'ς') return 'σ';
   if (!stripLatinAccents || !LATIN_CHAR.test(lower)) return lower;
   return lower.normalize('NFD').replace(COMBINING_MARKS, '');
 }
