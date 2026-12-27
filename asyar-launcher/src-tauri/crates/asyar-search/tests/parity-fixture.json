@@ -236,6 +236,32 @@
         "exact": 1,
         "fuzzy": 3
       }
+    },
+    {
+      "name": "cyrillic breve distinction",
+      "query": "\u0438\u043e\u0433\u0430",
+      "items": [
+        {
+          "id": "breve",
+          "title": "\u0439\u043e\u0433\u0430"
+        }
+      ],
+      "expectedMatchingIds": [],
+      "expectedTiers": {}
+    },
+    {
+      "name": "korean substring match",
+      "query": "\uad6d\uc5b4",
+      "items": [
+        {
+          "id": "ko",
+          "title": "\ud55c\uad6d\uc5b4"
+        }
+      ],
+      "expectedMatchingIds": ["ko"],
+      "expectedTiers": {
+        "ko": 3
+      }
     }
   ]
 }

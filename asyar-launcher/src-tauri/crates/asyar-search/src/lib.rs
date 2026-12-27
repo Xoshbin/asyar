@@ -1,19 +1,63 @@
-use nucleo_matcher::pattern::{Atom, AtomKind, CaseMatching, Normalization};
+use nucleo_matcher::chars;
 use nucleo_matcher::{Config, Matcher as NucleoMatcher, Utf32Str};
+
+struct CompiledNeedle {
+    raw: String,
+    folded_ascii: Option<String>,
+    folded_unicode: Vec<char>,
+    normalize: bool,
+}
+
+impl CompiledNeedle {
+    fn new(needle: &str) -> Self {
+        if needle.is_ascii() {
+            return Self {
+                raw: needle.to_owned(),
+                folded_ascii: Some(needle.to_ascii_lowercase()),
+                folded_unicode: Vec::new(),
+                normalize: true,
+            };
+        }
+        // Smart normalization: mirror Atom::new's rule (disable Latin accent
+        // normalization if any query scalar would change under normalization),
+        // while preserving every Unicode scalar value instead of truncating
+        // multi-scalar graphemes like Devanagari "कि".
+        let normalize = needle.chars().all(|c| chars::normalize(c) == c);
+        let folded_unicode: Vec<char> = needle
+            .chars()
+            .map(|c| {
+                let c = if normalize { chars::normalize(c) } else { c };
+                chars::to_lower_case(c)
+            })
+            .collect();
+        Self {
+            raw: needle.to_owned(),
+            folded_ascii: None,
+            folded_unicode,
+            normalize,
+        }
+    }
+
+    fn as_utf32(&self) -> Utf32Str<'_> {
+        match &self.folded_ascii {
+            Some(ascii) => Utf32Str::Ascii(ascii.as_bytes()),
+            None => Utf32Str::Unicode(&self.folded_unicode),
+        }
+    }
+}
 
 /// Reusable, Unicode case-insensitive fuzzy matcher backed by `nucleo-matcher`.
 ///
 /// Unlike `fuzzy-matcher` (whose `ignore_case()` is ASCII-only), `nucleo-matcher`
-/// enables Unicode case-folding and normalization by default while preserving
+/// enables Unicode case-folding and smart Latin normalization while preserving
 /// original character classes for camelCase and word-boundary bonuses.
-/// Needles are compiled through [`Atom`] with [`CaseMatching::Ignore`] and
-/// [`Normalization::Smart`] so uppercase/accented queries match properly
-/// without relying on callers to pre-lowercase them.
+/// Both needles and haystacks preserve every Unicode scalar value so
+/// multi-scalar graphemes (e.g. Devanagari "कि" and "क्ष") match accurately.
 /// Reuse one instance across a batch to retain its scratch buffers and cached needle.
 pub struct FuzzyMatcher {
     inner: NucleoMatcher,
     hay_buf: Vec<char>,
-    cached_needle: Option<(String, Atom)>,
+    cached_needle: Option<CompiledNeedle>,
 }
 
 impl Default for FuzzyMatcher {
@@ -34,19 +78,12 @@ impl FuzzyMatcher {
     /// Score `haystack` against `needle`. Returns `Some(score)` if matched,
     /// `None` if no match. Higher is better.
     pub fn fuzzy_match(&mut self, haystack: &str, needle: &str) -> Option<i64> {
-        let atom = match &self.cached_needle {
-            Some((cached, atom)) if cached == needle => atom,
-            _ => {
-                let atom = Atom::new(
-                    needle,
-                    CaseMatching::Ignore,
-                    Normalization::Smart,
-                    AtomKind::Fuzzy,
-                    false,
-                );
-                &self.cached_needle.insert((needle.to_owned(), atom)).1
-            }
+        let compiled = match &self.cached_needle {
+            Some(cached) if cached.raw == needle => cached,
+            _ => self.cached_needle.insert(CompiledNeedle::new(needle)),
         };
+        self.inner.config.ignore_case = true;
+        self.inner.config.normalize = compiled.normalize;
         let hay_u = if haystack.is_ascii() {
             Utf32Str::Ascii(haystack.as_bytes())
         } else {
@@ -56,7 +93,9 @@ impl FuzzyMatcher {
             self.hay_buf.extend(haystack.chars());
             Utf32Str::Unicode(&self.hay_buf)
         };
-        atom.score(hay_u, &mut self.inner).map(i64::from)
+        self.inner
+            .fuzzy_match(hay_u, compiled.as_utf32())
+            .map(i64::from)
     }
 }
 
@@ -395,6 +434,20 @@ mod tests {
         assert_eq!(
             classify("ष", "क्ष Tool", None, &[], 0.0, false).tier,
             Tier::TitleFuzzy
+        );
+        // Multi-scalar query grapheme must preserve combining/spacing marks.
+        assert_eq!(
+            classify("कि", "क Tool", None, &[], 0.0, false).tier,
+            Tier::FrecencyOnly
+        );
+        assert_eq!(
+            classify("कि", "कि Tool", None, &[], 0.0, false).tier,
+            Tier::TitlePrefix
+        );
+        // Cyrillic й must stay distinct from и.
+        assert_eq!(
+            classify("иога", "йога", None, &[], 0.0, false).tier,
+            Tier::FrecencyOnly
         );
     }
 

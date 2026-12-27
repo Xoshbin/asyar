@@ -18,11 +18,17 @@ export enum MatchTier {
 }
 
 const COMBINING_MARKS = /[\u0300-\u036f]/g;
+const HAS_COMBINING_MARK = /[\u0300-\u036f]/;
+const LATIN_CHAR = /\p{Script=Latin}/u;
 
-/** Match nucleo-matcher's `Normalization::Smart`: strip combining marks only when the query has none. */
-function foldForFuzzy(value: string, stripAccents: boolean): string {
-  const lower = value.toLowerCase();
-  if (!stripAccents) return lower;
+/**
+ * Match nucleo-matcher's `Normalization::Smart` per code point:
+ * lowercase every character, and strip combining diacritics only from Latin
+ * letters so scripts like Cyrillic (`й` ≠ `и`) and Hangul stay intact.
+ */
+function foldChar(ch: string, stripLatinAccents: boolean): string {
+  const lower = ch.toLowerCase();
+  if (!stripLatinAccents || !LATIN_CHAR.test(lower)) return lower;
   return lower.normalize('NFD').replace(COMBINING_MARKS, '');
 }
 
@@ -34,12 +40,17 @@ function foldForFuzzy(value: string, stripAccents: boolean): string {
 export function fuzzyMatchScore(target: string, query: string): number | null {
   if (query.length === 0) return 0;
 
-  const stripAccents = !/[\u0300-\u036f]/.test(query.normalize('NFD'));
-  const tLower = foldForFuzzy(target, stripAccents);
-  const qLower = foldForFuzzy(query, stripAccents);
-  const tLen = tLower.length;
-  const qLen = qLower.length;
+  const targetChars = Array.from(target);
+  const queryChars = Array.from(query);
+  const tLen = targetChars.length;
+  const qLen = queryChars.length;
   if (qLen > tLen) return null;
+
+  const stripLatinAccents = !queryChars.some(
+    (ch) => LATIN_CHAR.test(ch) && HAS_COMBINING_MARK.test(ch.normalize('NFD')),
+  );
+  const tFolded = targetChars.map((ch) => foldChar(ch, stripLatinAccents));
+  const qFolded = queryChars.map((ch) => foldChar(ch, stripLatinAccents));
 
   let qIdx = 0;
   let score = 0;
@@ -47,7 +58,7 @@ export function fuzzyMatchScore(target: string, query: string): number | null {
   let prevMatchIdx = -1;
 
   for (let tIdx = 0; tIdx < tLen; tIdx++) {
-    if (tLower[tIdx] === qLower[qIdx]) {
+    if (tFolded[tIdx] === qFolded[qIdx]) {
       let matchScore = 10;
 
       // Bonus for consecutive matching characters
@@ -62,7 +73,8 @@ export function fuzzyMatchScore(target: string, query: string): number | null {
       if (tIdx === 0) {
         matchScore += 18;
       } else {
-        const prevChar = target[tIdx - 1];
+        const prevChar = targetChars[tIdx - 1];
+        const currChar = targetChars[tIdx];
         if (
           prevChar === ' ' ||
           prevChar === '_' ||
@@ -71,10 +83,7 @@ export function fuzzyMatchScore(target: string, query: string): number | null {
           prevChar === '.'
         ) {
           matchScore += 14;
-        } else if (
-          target[tIdx] !== target[tIdx].toLowerCase() &&
-          prevChar === prevChar.toLowerCase()
-        ) {
+        } else if (currChar !== currChar.toLowerCase() && prevChar === prevChar.toLowerCase()) {
           // CamelCase boundary bonus
           matchScore += 10;
         }
