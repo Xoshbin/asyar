@@ -5,6 +5,9 @@ pub struct AppUpdaterState {
     /// Held in memory so `app_updater_get_pending` can restore badge state
     /// after the webview loads without re-checking the sentinel file.
     pub pending: Arc<Mutex<Option<PendingUpdate>>>,
+    /// Serializes `check_and_maybe_download` calls so overlapping manual and
+    /// scheduled runs cannot clear each other's pending state or sentinel.
+    pub check_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -17,6 +20,7 @@ impl AppUpdaterState {
     pub fn new() -> Self {
         Self {
             pending: Arc::new(Mutex::new(None)),
+            check_lock: Arc::new(tokio::sync::Mutex::new(())),
         }
     }
 }

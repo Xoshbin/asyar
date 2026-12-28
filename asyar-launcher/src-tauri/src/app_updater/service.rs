@@ -25,6 +25,16 @@ pub async fn check_and_maybe_download(
         return Ok(None);
     }
 
+    // Serialize concurrent manual + scheduled update attempts so a failing
+    // attempt can never delete another attempt's sentinel or clear its pending state.
+    let check_lock = app
+        .try_state::<crate::app_updater::AppUpdaterState>()
+        .map(|s| std::sync::Arc::clone(&s.check_lock));
+    let _check_guard = match check_lock.as_ref() {
+        Some(lock) => Some(lock.lock().await),
+        None => None,
+    };
+
     // 1. Emit checking
     crate::event_bridge::bridge_emit(app, "asyar:app-update:checking", ());
 

@@ -501,6 +501,40 @@ jobs:
         with:
           path: artifacts
 
+      - name: Verify release artifacts before publishing
+        run: |
+          set -euo pipefail
+          missing=0
+          for desc_and_cmd in \
+            "macOS arm64 .app.tar.gz|artifacts/macos-arm64-artifacts|*.app.tar.gz" \
+            "macOS arm64 .app.tar.gz.sig|artifacts/macos-arm64-artifacts|*.app.tar.gz.sig" \
+            "macOS arm64 .dmg|artifacts/macos-arm64-artifacts|*.dmg" \
+            "macOS x64 .app.tar.gz|artifacts/macos-x64-artifacts|*.app.tar.gz" \
+            "macOS x64 .app.tar.gz.sig|artifacts/macos-x64-artifacts|*.app.tar.gz.sig" \
+            "macOS x64 .dmg|artifacts/macos-x64-artifacts|*.dmg" \
+            "Windows x64 .msi|artifacts/windows-artifacts|*.msi" \
+            "Windows x64 .msi.sig|artifacts/windows-artifacts|*.msi.sig" \
+            "Windows x64 NSIS -setup.exe|artifacts/windows-artifacts|*-setup.exe" \
+            "Windows x64 NSIS -setup.exe.sig|artifacts/windows-artifacts|*-setup.exe.sig" \
+            "Windows arm64 .msi|artifacts/windows-arm64-artifacts|*.msi" \
+            "Windows arm64 .msi.sig|artifacts/windows-arm64-artifacts|*.msi.sig" \
+            "Windows arm64 NSIS -setup.exe|artifacts/windows-arm64-artifacts|*-setup.exe" \
+            "Windows arm64 NSIS -setup.exe.sig|artifacts/windows-arm64-artifacts|*-setup.exe.sig" \
+            "Linux amd64 .AppImage|artifacts/linux-amd64-artifacts|*.AppImage" \
+            "Linux amd64 .AppImage.sig|artifacts/linux-amd64-artifacts|*.AppImage.sig" \
+            "Linux arm64 .AppImage|artifacts/linux-arm64-artifacts|*.AppImage" \
+            "Linux arm64 .AppImage.sig|artifacts/linux-arm64-artifacts|*.AppImage.sig"; do
+            IFS='|' read -r label dir pattern <<< "$desc_and_cmd"
+            if [[ -z "$(find "$dir" -name "$pattern" | head -n 1)" ]]; then
+              echo "Error: Missing required artifact: $label ($dir/$pattern)"
+              missing=1
+            fi
+          done
+          if [[ "$missing" -ne 0 ]]; then
+            ls -R artifacts
+            exit 1
+          fi
+
       - name: Clean up stale draft releases
         env:
           GH_TOKEN: ${{ github.token }}
