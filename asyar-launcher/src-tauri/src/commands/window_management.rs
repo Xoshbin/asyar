@@ -219,10 +219,12 @@ pub fn window_management_apply_preset(
         }
     };
 
-    let monitor_bounds: Vec<WindowBounds> = app
+    let monitors = app
         .available_monitors()
-        .map_err(|e| AppError::Platform(format!("available_monitors: {e}")))?
-        .into_iter()
+        .map_err(|e| AppError::Platform(format!("available_monitors: {e}")))?;
+
+    let monitor_bounds: Vec<WindowBounds> = monitors
+        .iter()
         .map(|m| {
             let scale = m.scale_factor();
             let size = m.size().to_logical::<f64>(scale);
@@ -236,10 +238,27 @@ pub fn window_management_apply_preset(
         })
         .collect();
 
-    let action = crate::window_management::layout::calculate_preset_action(
+    let work_area_bounds: Vec<WindowBounds> = monitors
+        .iter()
+        .map(|m| {
+            let scale = m.scale_factor();
+            let work = m.work_area();
+            let size = work.size.to_logical::<f64>(scale);
+            let pos = work.position.to_logical::<f64>(scale);
+            WindowBounds {
+                x: pos.x,
+                y: pos.y,
+                width: size.width,
+                height: size.height,
+            }
+        })
+        .collect();
+
+    let action = crate::window_management::layout::calculate_preset_action_with_work_areas(
         &preset_id,
         &current_bounds,
         &monitor_bounds,
+        &work_area_bounds,
     )?;
 
     match action {
