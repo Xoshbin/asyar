@@ -235,6 +235,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
 
           Copy-Item "$releaseDir/asyar.exe" -Destination "$portableDir/"
+          New-Item -ItemType File -Force -Path "$portableDir/portable.marker" | Out-Null
 
           if (Test-Path "src-tauri/built-in-features") {
             Copy-Item -Recurse "src-tauri/built-in-features" -Destination "$portableDir/"
@@ -254,6 +255,8 @@ jobs:
           path: |
             asyar-launcher/src-tauri/target/${{ matrix.rust-target }}/release/bundle/msi/*.msi
             asyar-launcher/src-tauri/target/${{ matrix.rust-target }}/release/bundle/msi/*.msi.sig
+            asyar-launcher/src-tauri/target/${{ matrix.rust-target }}/release/bundle/nsis/*.exe
+            asyar-launcher/src-tauri/target/${{ matrix.rust-target }}/release/bundle/nsis/*.exe.sig
             asyar-launcher/src-tauri/target/${{ matrix.rust-target }}/release/*.zip
 
   build-linux:
@@ -531,6 +534,8 @@ jobs:
             artifacts/**/*.app.tar.gz*
             artifacts/**/*.msi
             artifacts/**/*.msi.sig
+            artifacts/**/*-setup.exe
+            artifacts/**/*-setup.exe.sig
             artifacts/**/*.AppImage
             artifacts/**/*.AppImage.sig
             artifacts/**/*.zsync
@@ -573,6 +578,10 @@ jobs:
           MAC_X64_DMG_PATH=$(find artifacts/macos-x64-artifacts -name "*.dmg" | head -n 1)
           WIN_X64_FILE_PATH=$(find artifacts/windows-artifacts -name "*.msi" | head -n 1)
           WIN_ARM64_FILE_PATH=$(find artifacts/windows-arm64-artifacts -name "*.msi" | head -n 1)
+          WIN_X64_NSIS_PATH=$(find artifacts/windows-artifacts -name "*-setup.exe" | head -n 1)
+          WIN_ARM64_NSIS_PATH=$(find artifacts/windows-arm64-artifacts -name "*-setup.exe" | head -n 1)
+          WIN_X64_PORTABLE_PATH=$(find artifacts/windows-artifacts -name "*_portable.zip" | head -n 1)
+          WIN_ARM64_PORTABLE_PATH=$(find artifacts/windows-arm64-artifacts -name "*_portable.zip" | head -n 1)
           LINUX_FILE_PATH=$(find artifacts/linux-amd64-artifacts -name "*.AppImage" | head -n 1)
           LINUX_ARM64_FILE_PATH=$(find artifacts/linux-arm64-artifacts -name "*.AppImage" | head -n 1)
 
@@ -580,16 +589,18 @@ jobs:
           MAC_X64_SIG_PATH=$(find artifacts/macos-x64-artifacts -name "*.app.tar.gz.sig" | head -n 1)
           WIN_X64_SIG_PATH=$(find artifacts/windows-artifacts -name "*.msi.sig" | head -n 1)
           WIN_ARM64_SIG_PATH=$(find artifacts/windows-arm64-artifacts -name "*.msi.sig" | head -n 1)
+          WIN_X64_NSIS_SIG_PATH=$(find artifacts/windows-artifacts -name "*-setup.exe.sig" | head -n 1)
+          WIN_ARM64_NSIS_SIG_PATH=$(find artifacts/windows-arm64-artifacts -name "*-setup.exe.sig" | head -n 1)
           LINUX_SIG_PATH=$(find artifacts/linux-amd64-artifacts -name "*.AppImage.sig" | head -n 1)
           LINUX_ARM64_SIG_PATH=$(find artifacts/linux-arm64-artifacts -name "*.AppImage.sig" | head -n 1)
 
-          if [[ -z "$MAC_AARCH64_FILE_PATH" || -z "$MAC_X64_FILE_PATH" || -z "$MAC_AARCH64_DMG_PATH" || -z "$MAC_X64_DMG_PATH" || -z "$WIN_X64_FILE_PATH" || -z "$WIN_ARM64_FILE_PATH" || -z "$LINUX_FILE_PATH" || -z "$LINUX_ARM64_FILE_PATH" ]]; then
-            echo "Error: Binaries missing in artifacts. Note: macOS requires per-arch .app.tar.gz + .dmg (arm64 + x64)"
+          if [[ -z "$MAC_AARCH64_FILE_PATH" || -z "$MAC_X64_FILE_PATH" || -z "$MAC_AARCH64_DMG_PATH" || -z "$MAC_X64_DMG_PATH" || -z "$WIN_X64_FILE_PATH" || -z "$WIN_ARM64_FILE_PATH" || -z "$WIN_X64_NSIS_PATH" || -z "$WIN_ARM64_NSIS_PATH" || -z "$LINUX_FILE_PATH" || -z "$LINUX_ARM64_FILE_PATH" ]]; then
+            echo "Error: Binaries missing in artifacts. Note: macOS requires per-arch .app.tar.gz + .dmg (arm64 + x64); Windows requires .msi + NSIS -setup.exe (arm64 + x64)"
             ls -R artifacts
             exit 1
           fi
 
-          if [[ -z "$MAC_AARCH64_SIG_PATH" || -z "$MAC_X64_SIG_PATH" || -z "$WIN_X64_SIG_PATH" || -z "$WIN_ARM64_SIG_PATH" || -z "$LINUX_SIG_PATH" || -z "$LINUX_ARM64_SIG_PATH" ]]; then
+          if [[ -z "$MAC_AARCH64_SIG_PATH" || -z "$MAC_X64_SIG_PATH" || -z "$WIN_X64_SIG_PATH" || -z "$WIN_ARM64_SIG_PATH" || -z "$WIN_X64_NSIS_SIG_PATH" || -z "$WIN_ARM64_NSIS_SIG_PATH" || -z "$LINUX_SIG_PATH" || -z "$LINUX_ARM64_SIG_PATH" ]]; then
             echo "Error: Signatures (.sig files) missing in artifacts. Check tauri.conf.json bundle configuration."
             ls -R artifacts
             exit 1
@@ -599,6 +610,8 @@ jobs:
           MAC_X64_SIG=$(cat "$MAC_X64_SIG_PATH")
           WIN_X64_SIG=$(cat "$WIN_X64_SIG_PATH")
           WIN_ARM64_SIG=$(cat "$WIN_ARM64_SIG_PATH")
+          WIN_X64_NSIS_SIG=$(cat "$WIN_X64_NSIS_SIG_PATH")
+          WIN_ARM64_NSIS_SIG=$(cat "$WIN_ARM64_NSIS_SIG_PATH")
           LINUX_SIG=$(cat "$LINUX_SIG_PATH")
           LINUX_ARM64_SIG=$(cat "$LINUX_ARM64_SIG_PATH")
 
@@ -608,6 +621,10 @@ jobs:
           MAC_X64_DMG=$(basename "$MAC_X64_DMG_PATH")
           WIN_X64_FILE=$(basename "$WIN_X64_FILE_PATH")
           WIN_ARM64_FILE=$(basename "$WIN_ARM64_FILE_PATH")
+          WIN_X64_NSIS_FILE=$(basename "$WIN_X64_NSIS_PATH")
+          WIN_ARM64_NSIS_FILE=$(basename "$WIN_ARM64_NSIS_PATH")
+          WIN_X64_PORTABLE_FILE=$(basename "${WIN_X64_PORTABLE_PATH:-}")
+          WIN_ARM64_PORTABLE_FILE=$(basename "${WIN_ARM64_PORTABLE_PATH:-}")
           LINUX_FILE=$(basename "$LINUX_FILE_PATH")
           LINUX_ARM64_FILE=$(basename "$LINUX_ARM64_FILE_PATH")
 
@@ -632,8 +649,14 @@ jobs:
             --arg mac_x64_sig "$MAC_X64_SIG" \
             --arg win_x64_url "$BASE_URL/$WIN_X64_FILE" \
             --arg win_x64_sig "$WIN_X64_SIG" \
+            --arg win_x64_nsis_url "$BASE_URL/$WIN_X64_NSIS_FILE" \
+            --arg win_x64_nsis_sig "$WIN_X64_NSIS_SIG" \
+            --arg win_x64_portable_url "${WIN_X64_PORTABLE_FILE:+$BASE_URL/$WIN_X64_PORTABLE_FILE}" \
             --arg win_arm_url "$BASE_URL/$WIN_ARM64_FILE" \
             --arg win_arm_sig "$WIN_ARM64_SIG" \
+            --arg win_arm_nsis_url "$BASE_URL/$WIN_ARM64_NSIS_FILE" \
+            --arg win_arm_nsis_sig "$WIN_ARM64_NSIS_SIG" \
+            --arg win_arm_portable_url "${WIN_ARM64_PORTABLE_FILE:+$BASE_URL/$WIN_ARM64_PORTABLE_FILE}" \
             --arg lin_x64_url "$BASE_URL/$LINUX_FILE" \
             --arg lin_x64_sig "$LINUX_SIG" \
             --arg lin_arm_url "$BASE_URL/$LINUX_ARM64_FILE" \
@@ -645,8 +668,8 @@ jobs:
               platforms: {
                 "darwin-aarch64": { url: $mac_arm_url, download_url: $mac_arm_dmg, signature: $mac_arm_sig },
                 "darwin-x86_64": { url: $mac_x64_url, download_url: $mac_x64_dmg, signature: $mac_x64_sig },
-                "windows-x86_64": { url: $win_x64_url, signature: $win_x64_sig },
-                "windows-aarch64": { url: $win_arm_url, signature: $win_arm_sig },
+                "windows-x86_64": ({ url: $win_x64_url, signature: $win_x64_sig, nsis_url: $win_x64_nsis_url, nsis_signature: $win_x64_nsis_sig } + (if $win_x64_portable_url != "" then { portable_url: $win_x64_portable_url } else {} end)),
+                "windows-aarch64": ({ url: $win_arm_url, signature: $win_arm_sig, nsis_url: $win_arm_nsis_url, nsis_signature: $win_arm_nsis_sig } + (if $win_arm_portable_url != "" then { portable_url: $win_arm_portable_url } else {} end)),
                 "linux-x86_64": { url: $lin_x64_url, signature: $lin_x64_sig },
                 "linux-aarch64": { url: $lin_arm_url, signature: $lin_arm_sig }
               }

@@ -28,7 +28,7 @@ pub async fn check_and_maybe_download(
     // 1. Emit checking
     crate::event_bridge::bridge_emit(app, "asyar:app-update:checking", ());
 
-    // 2. Build updater with channel and stateless daily-check headers
+    // 2. Build updater with channel, install scope (Windows), and stateless daily-check headers
     let today = crate::app_updater::daily_check::today_local_date();
     let check_flags = crate::app_updater::daily_check::flags_for_today(app, &today);
     let os_version = tauri_plugin_os::version().to_string();
@@ -43,6 +43,15 @@ pub async fn check_and_maybe_download(
             &os_version,
         )
         .map_err(|e| e.to_string())?;
+
+    if let Some(scope) = crate::app_updater::install_scope::current_install_scope() {
+        builder = builder
+            .header(
+                crate::app_updater::install_scope::INSTALL_TYPE_HEADER,
+                scope.as_header_value(),
+            )
+            .map_err(|e| e.to_string())?;
+    }
 
     if check_flags.first_check_today {
         builder = builder
@@ -131,8 +140,23 @@ pub async fn check_and_maybe_download(
             let install_result = u.download_and_install(|_chunk, _total| {}, || {}).await;
 
             if let Err(e) = install_result {
-                error!("app_updater: download_and_install failed: {}", e);
-                // Don't return error — sentinel is written; next start will retry.
+                let message = e.to_string();
+                error!("app_updater: download_and_install failed: {}", message);
+                // Clear pending state and sentinel so we never claim the update is ready
+                // or loop endlessly on a failed install (e.g., UAC denied on an MSI).
+                crate::app_updater::sentinel::delete_sentinel(app);
+                if let Some(updater_state) = app.try_state::<crate::app_updater::AppUpdaterState>()
+                {
+                    if let Ok(mut pending) = updater_state.pending.lock() {
+                        *pending = None;
+                    }
+                }
+                crate::event_bridge::bridge_emit(
+                    app,
+                    "asyar:app-update:error",
+                    serde_json::json!({ "message": message }),
+                );
+                return Err(message);
             }
 
             // Emit ready
@@ -165,17 +189,36 @@ pub async fn apply_on_start(app: &AppHandle) {
     // Delete sentinel first so a crash here doesn't loop forever.
     crate::app_updater::sentinel::delete_sentinel(app);
 
-    // Read channel from settings, default to stable
-    let channel = {
+    // Read channel and autoCheck from settings, default to stable / true.
+    let (auto_check, channel) = {
         use tauri_plugin_store::StoreExt;
-        app.store("settings.dat")
+        let updates = app
+            .store("settings.dat")
             .ok()
             .and_then(|s| s.get("settings"))
-            .and_then(|v| v.get("updates").cloned())
-            .and_then(|u| u.get("channel").cloned())
+            .and_then(|v| v.get("updates").cloned());
+        let auto_check = updates
+            .as_ref()
+            .and_then(|u| u.get("autoCheck"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(crate::app_updater::scheduler::DEFAULT_AUTO_CHECK);
+        let channel = updates
+            .as_ref()
+            .and_then(|u| u.get("channel"))
             .and_then(|c| c.as_str().map(|s| s.to_owned()))
-            .unwrap_or_else(|| "stable".to_string())
+            .unwrap_or_else(|| crate::app_updater::scheduler::DEFAULT_CHANNEL.to_string());
+        (auto_check, channel)
     };
+
+    if !auto_check {
+        info!("app_updater: auto-check is disabled, skipping apply_on_start");
+        if let Some(updater_state) = app.try_state::<crate::app_updater::AppUpdaterState>() {
+            if let Ok(mut pending) = updater_state.pending.lock() {
+                *pending = None;
+            }
+        }
+        return;
+    }
 
     if let Err(e) = check_and_maybe_download(app, &channel).await {
         error!("app_updater: apply_on_start failed: {}", e);
