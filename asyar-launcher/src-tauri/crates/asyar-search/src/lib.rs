@@ -1,12 +1,111 @@
-use fuzzy_matcher::skim::SkimMatcherV2;
-use fuzzy_matcher::FuzzyMatcher;
+use nucleo_matcher::chars;
+use nucleo_matcher::{Config, Matcher as NucleoMatcher, Utf32Str};
 
-/// Construct the launcher's deliberately case-insensitive fuzzy matcher.
-/// Smart case (the library default) makes uppercase queries lose results,
-/// contradicting the exact and prefix tiers' lowercase comparisons.
-/// Reuse one instance across a batch to retain its thread-local scratch buffers.
-pub fn fuzzy_matcher() -> SkimMatcherV2 {
-    SkimMatcherV2::default().ignore_case()
+struct CompiledNeedle {
+    raw: String,
+    folded_ascii: Option<String>,
+    folded_unicode: Vec<char>,
+    normalize: bool,
+}
+
+impl CompiledNeedle {
+    fn new(needle: &str) -> Self {
+        if needle.is_ascii() {
+            return Self {
+                raw: needle.to_owned(),
+                folded_ascii: Some(needle.to_ascii_lowercase()),
+                folded_unicode: Vec::new(),
+                normalize: true,
+            };
+        }
+        // Smart normalization: mirror Atom::new's rule (disable Latin accent
+        // normalization if any query scalar would change under normalization),
+        // while preserving every Unicode scalar value instead of truncating
+        // multi-scalar graphemes like Devanagari "कि".
+        let normalize = needle.chars().all(|c| {
+            let lower = chars::to_lower_case(c);
+            chars::normalize(c) == c && chars::normalize(lower) == lower
+        });
+        let folded_unicode: Vec<char> = needle
+            .chars()
+            .map(|c| {
+                let c = if normalize { chars::normalize(c) } else { c };
+                chars::to_lower_case(c)
+            })
+            .collect();
+        Self {
+            raw: needle.to_owned(),
+            folded_ascii: None,
+            folded_unicode,
+            normalize,
+        }
+    }
+
+    fn as_utf32(&self) -> Utf32Str<'_> {
+        match &self.folded_ascii {
+            Some(ascii) => Utf32Str::Ascii(ascii.as_bytes()),
+            None => Utf32Str::Unicode(&self.folded_unicode),
+        }
+    }
+}
+
+/// Reusable, Unicode case-insensitive fuzzy matcher backed by `nucleo-matcher`.
+///
+/// Unlike `fuzzy-matcher` (whose `ignore_case()` is ASCII-only), `nucleo-matcher`
+/// enables Unicode case-folding and smart Latin normalization while preserving
+/// original character classes for camelCase and word-boundary bonuses.
+/// Both needles and haystacks preserve every Unicode scalar value so
+/// multi-scalar graphemes (e.g. Devanagari "कि" and "क्ष") match accurately.
+/// Reuse one instance across a batch to retain its scratch buffers and cached needle.
+pub struct FuzzyMatcher {
+    inner: NucleoMatcher,
+    hay_buf: Vec<char>,
+    cached_needle: Option<CompiledNeedle>,
+}
+
+impl Default for FuzzyMatcher {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FuzzyMatcher {
+    pub fn new() -> Self {
+        Self {
+            inner: NucleoMatcher::new(Config::DEFAULT),
+            hay_buf: Vec::with_capacity(256),
+            cached_needle: None,
+        }
+    }
+
+    /// Score `haystack` against `needle`. Returns `Some(score)` if matched,
+    /// `None` if no match. Higher is better.
+    pub fn fuzzy_match(&mut self, haystack: &str, needle: &str) -> Option<i64> {
+        let compiled = match &self.cached_needle {
+            Some(cached) if cached.raw == needle => cached,
+            _ => self.cached_needle.insert(CompiledNeedle::new(needle)),
+        };
+        self.inner.config.ignore_case = true;
+        self.inner.config.normalize = compiled.normalize;
+        let hay_u = if haystack.is_ascii() {
+            Utf32Str::Ascii(haystack.as_bytes())
+        } else {
+            // Preserve every Unicode scalar value rather than Utf32Str::new's
+            // grapheme-first truncation (e.g. keep 'ष' inside "क्ष").
+            self.hay_buf.clear();
+            self.hay_buf.extend(haystack.chars());
+            Utf32Str::Unicode(&self.hay_buf)
+        };
+        self.inner
+            .fuzzy_match(hay_u, compiled.as_utf32())
+            .map(i64::from)
+    }
+}
+
+/// Construct the launcher's Unicode case-insensitive fuzzy matcher.
+/// Reuse one instance across a batch to retain its scratch buffers.
+pub fn fuzzy_matcher() -> FuzzyMatcher {
+    FuzzyMatcher::new()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -32,6 +131,40 @@ pub struct RankKey {
 /// `pinned`: result has declared itself a synthetic answer (priority: "top").
 /// `frecency`: precomputed frecency score (used as within-tier tiebreaker).
 pub fn classify(
+    query: &str,
+    title: &str,
+    subtitle: Option<&str>,
+    keywords: &[&str],
+    frecency: f32,
+    pinned: bool,
+) -> RankKey {
+    classify_inner(None, query, title, subtitle, keywords, frecency, pinned)
+}
+
+/// Same as [`classify`], but reuses a caller-owned [`FuzzyMatcher`] to avoid
+/// allocating scratch buffers per item in batch ranking.
+pub fn classify_with_matcher(
+    matcher: &mut FuzzyMatcher,
+    query: &str,
+    title: &str,
+    subtitle: Option<&str>,
+    keywords: &[&str],
+    frecency: f32,
+    pinned: bool,
+) -> RankKey {
+    classify_inner(
+        Some(matcher),
+        query,
+        title,
+        subtitle,
+        keywords,
+        frecency,
+        pinned,
+    )
+}
+
+fn classify_inner(
+    matcher: Option<&mut FuzzyMatcher>,
     query: &str,
     title: &str,
     subtitle: Option<&str>,
@@ -79,7 +212,15 @@ pub fn classify(
         };
     }
 
-    let matcher = fuzzy_matcher();
+    let mut owned_matcher;
+    let matcher = match matcher {
+        Some(m) => m,
+        None => {
+            owned_matcher = fuzzy_matcher();
+            &mut owned_matcher
+        }
+    };
+
     if let Some(score) = matcher.fuzzy_match(title, query) {
         return RankKey {
             tier: Tier::TitleFuzzy,
@@ -142,11 +283,13 @@ pub fn rank_ids(query: &str, items: &[RankInput]) -> Vec<String> {
         return items.iter().map(|i| i.id.clone()).collect();
     }
 
+    let mut matcher = fuzzy_matcher();
     let mut ranked: Vec<(RankKey, &RankInput)> = items
         .iter()
         .map(|item| {
             let keyword_refs: Vec<&str> = item.keywords.iter().map(|k| k.as_str()).collect();
-            let key = classify(
+            let key = classify_with_matcher(
+                &mut matcher,
                 query,
                 &item.title,
                 item.subtitle.as_deref(),
@@ -188,11 +331,13 @@ pub struct TierResult {
 /// caller needs a tier value per item to interleave against data tiered
 /// elsewhere (e.g. Run rows interleaved with already-tiered search results).
 pub fn classify_many(query: &str, items: &[RankInput]) -> Vec<TierResult> {
+    let mut matcher = fuzzy_matcher();
     items
         .iter()
         .map(|item| {
             let keyword_refs: Vec<&str> = item.keywords.iter().map(|k| k.as_str()).collect();
-            let key = classify(
+            let key = classify_with_matcher(
+                &mut matcher,
                 query,
                 &item.title,
                 item.subtitle.as_deref(),
@@ -238,6 +383,80 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn unicode_case_policy_is_consistent_across_tiers() {
+        // Cyrillic exact, prefix, fuzzy, subtitle, and keyword matches.
+        for query in ["толк", "Толк", "ТОЛК"] {
+            assert_eq!(
+                classify(query, "Толк", None, &[], 0.0, false).tier,
+                Tier::ExactTitle,
+                "query {query}"
+            );
+            assert_eq!(
+                classify(query, "Толк Мессенджер", None, &[], 0.0, false).tier,
+                Tier::TitlePrefix,
+                "query {query}"
+            );
+            assert_eq!(
+                classify(query, "Яндекс Толк", None, &[], 0.0, false).tier,
+                Tier::TitleFuzzy,
+                "query {query}"
+            );
+            assert_eq!(
+                classify(query, "App", Some("Толк"), &[], 0.0, false).tier,
+                Tier::SubtitleOrKeyword,
+                "query {query}"
+            );
+            assert_eq!(
+                classify(query, "App", None, &["Толк"], 0.0, false).tier,
+                Tier::SubtitleOrKeyword,
+                "query {query}"
+            );
+        }
+        // Non-contiguous Cyrillic fuzzy match.
+        assert_eq!(
+            classify("тлк", "Толк", None, &[], 0.0, false).tier,
+            Tier::TitleFuzzy
+        );
+        // Greek and accented Latin (including normalization).
+        assert_eq!(
+            classify("άλφα", "Άλφα", None, &[], 0.0, false).tier,
+            Tier::ExactTitle
+        );
+        assert_eq!(
+            classify("cafe", "My Café", None, &[], 0.0, false).tier,
+            Tier::TitleFuzzy
+        );
+        assert_eq!(
+            classify("é", "Über Éditor", None, &[], 0.0, false).tier,
+            Tier::TitleFuzzy
+        );
+        // Non-first code point inside a multi-code-point grapheme cluster.
+        assert_eq!(
+            classify("ष", "क्ष Tool", None, &[], 0.0, false).tier,
+            Tier::TitleFuzzy
+        );
+        // Multi-scalar query grapheme must preserve combining/spacing marks.
+        assert_eq!(
+            classify("कि", "क Tool", None, &[], 0.0, false).tier,
+            Tier::FrecencyOnly
+        );
+        assert_eq!(
+            classify("कि", "कि Tool", None, &[], 0.0, false).tier,
+            Tier::TitlePrefix
+        );
+        // Cyrillic й must stay distinct from и.
+        assert_eq!(
+            classify("иога", "йога", None, &[], 0.0, false).tier,
+            Tier::FrecencyOnly
+        );
+        // Normalization stability must also hold after case folding (Š -> š).
+        assert_eq!(
+            classify("Š", "My škola", None, &[], 0.0, false).tier,
+            Tier::TitleFuzzy
+        );
     }
 
     #[test]

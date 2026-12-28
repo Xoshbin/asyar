@@ -203,6 +203,79 @@
         "exact": 1,
         "prefix": 2
       }
+    },
+    {
+      "name": "smart accent normalization",
+      "query": "cafe",
+      "items": [
+        {
+          "id": "accented",
+          "title": "My Caf\u00e9"
+        }
+      ],
+      "expectedMatchingIds": ["accented"],
+      "expectedTiers": {
+        "accented": 3
+      }
+    },
+    {
+      "name": "cyrillic case insensitive",
+      "query": "\u0442\u043e\u043b\u043a",
+      "items": [
+        {
+          "id": "exact",
+          "title": "\u0422\u043e\u043b\u043a"
+        },
+        {
+          "id": "fuzzy",
+          "title": "\u042f\u043d\u0434\u0435\u043a\u0441 \u0422\u043e\u043b\u043a"
+        }
+      ],
+      "expectedMatchingIds": ["exact", "fuzzy"],
+      "expectedTiers": {
+        "exact": 1,
+        "fuzzy": 3
+      }
+    },
+    {
+      "name": "cyrillic breve distinction",
+      "query": "\u0438\u043e\u0433\u0430",
+      "items": [
+        {
+          "id": "breve",
+          "title": "\u0439\u043e\u0433\u0430"
+        }
+      ],
+      "expectedMatchingIds": [],
+      "expectedTiers": {}
+    },
+    {
+      "name": "korean substring match",
+      "query": "\uad6d\uc5b4",
+      "items": [
+        {
+          "id": "ko",
+          "title": "\ud55c\uad6d\uc5b4"
+        }
+      ],
+      "expectedMatchingIds": ["ko"],
+      "expectedTiers": {
+        "ko": 3
+      }
+    },
+    {
+      "name": "greek final sigma",
+      "query": "\u03bf\u03c2",
+      "items": [
+        {
+          "id": "sigma",
+          "title": "My \u039f\u03a3"
+        }
+      ],
+      "expectedMatchingIds": ["sigma"],
+      "expectedTiers": {
+        "sigma": 3
+      }
     }
   ]
 }

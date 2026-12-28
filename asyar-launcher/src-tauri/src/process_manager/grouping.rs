@@ -2,7 +2,6 @@
 
 use crate::process_manager::protected::{classify, Os};
 use crate::process_manager::types::{AppGroup, ProcessInfo, RawProcess, SortBy};
-use fuzzy_matcher::FuzzyMatcher;
 
 /// Friendly app name for grouping. macOS → the `.app` bundle display name;
 /// elsewhere → the process name (executables of the same app share a name).
@@ -61,7 +60,7 @@ pub fn filter_groups(groups: Vec<AppGroup>, query: &str) -> Vec<AppGroup> {
     if q.is_empty() {
         return groups;
     }
-    let matcher = asyar_search::fuzzy_matcher();
+    let mut matcher = asyar_search::fuzzy_matcher();
     groups
         .into_iter()
         .filter(|g| matcher.fuzzy_match(&g.app_name, q).is_some())
@@ -104,6 +103,18 @@ mod tests {
             assert_eq!(
                 out.iter().map(|g| g.app_name.as_str()).collect::<Vec<_>>(),
                 vec!["Google Chrome"],
+                "query {query}"
+            );
+        }
+    }
+
+    #[test]
+    fn filter_groups_matches_unicode_case_insensitively() {
+        for query in ["толк", "Толк", "ТОЛК", "тлк"] {
+            let out = filter_groups(vec![mk("Толк"), mk("Spotify")], query);
+            assert_eq!(
+                out.iter().map(|g| g.app_name.as_str()).collect::<Vec<_>>(),
+                vec!["Толк"],
                 "query {query}"
             );
         }

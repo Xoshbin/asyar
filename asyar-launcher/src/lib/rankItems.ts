@@ -17,19 +17,42 @@ export enum MatchTier {
   SubtitleOrKeyword = 4,
 }
 
+const COMBINING_MARKS = /[\u0300-\u036f]/g;
+const HAS_COMBINING_MARK = /[\u0300-\u036f]/;
+const LATIN_CHAR = /\p{Script=Latin}/u;
+
+/**
+ * Match nucleo-matcher's `Normalization::Smart` per code point:
+ * lowercase every character, and strip combining diacritics only from Latin
+ * letters so scripts like Cyrillic (`й` ≠ `и`) and Hangul stay intact.
+ */
+function foldChar(ch: string, stripLatinAccents: boolean): string {
+  if (ch.charCodeAt(0) < 128) return ch.toLowerCase();
+  const lower = ch.toLowerCase();
+  if (lower === 'ς') return 'σ';
+  if (!stripLatinAccents || !LATIN_CHAR.test(lower)) return lower;
+  return lower.normalize('NFD').replace(COMBINING_MARKS, '');
+}
+
 /**
  * Fast, allocation-efficient subsequence fuzzy match.
  * Returns a numerical score if `query` is a subsequence of `target`, or null if not.
  * Higher scores indicate better matches.
  */
 export function fuzzyMatchScore(target: string, query: string): number | null {
-  const tLen = target.length;
-  const qLen = query.length;
-  if (qLen === 0) return 0;
+  if (query.length === 0) return 0;
+
+  const targetChars = Array.from(target);
+  const queryChars = Array.from(query);
+  const tLen = targetChars.length;
+  const qLen = queryChars.length;
   if (qLen > tLen) return null;
 
-  const tLower = target.toLowerCase();
-  const qLower = query.toLowerCase();
+  const stripLatinAccents = !queryChars.some(
+    (ch) => LATIN_CHAR.test(ch) && HAS_COMBINING_MARK.test(ch.normalize('NFD')),
+  );
+  const tFolded = targetChars.map((ch) => foldChar(ch, stripLatinAccents));
+  const qFolded = queryChars.map((ch) => foldChar(ch, stripLatinAccents));
 
   let qIdx = 0;
   let score = 0;
@@ -37,7 +60,7 @@ export function fuzzyMatchScore(target: string, query: string): number | null {
   let prevMatchIdx = -1;
 
   for (let tIdx = 0; tIdx < tLen; tIdx++) {
-    if (tLower[tIdx] === qLower[qIdx]) {
+    if (tFolded[tIdx] === qFolded[qIdx]) {
       let matchScore = 10;
 
       // Bonus for consecutive matching characters
@@ -52,7 +75,8 @@ export function fuzzyMatchScore(target: string, query: string): number | null {
       if (tIdx === 0) {
         matchScore += 18;
       } else {
-        const prevChar = target[tIdx - 1];
+        const prevChar = targetChars[tIdx - 1];
+        const currChar = targetChars[tIdx];
         if (
           prevChar === ' ' ||
           prevChar === '_' ||
@@ -61,10 +85,7 @@ export function fuzzyMatchScore(target: string, query: string): number | null {
           prevChar === '.'
         ) {
           matchScore += 14;
-        } else if (
-          target[tIdx] !== target[tIdx].toLowerCase() &&
-          prevChar === prevChar.toLowerCase()
-        ) {
+        } else if (currChar !== currChar.toLowerCase() && prevChar === prevChar.toLowerCase()) {
           // CamelCase boundary bonus
           matchScore += 10;
         }
