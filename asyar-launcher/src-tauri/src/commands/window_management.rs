@@ -180,6 +180,40 @@ pub fn window_management_get_monitors(
     Ok(result)
 }
 
+/// Converts a Tauri monitor or work-area rectangle into the coordinate space
+/// expected by the platform window-management backend: logical points on macOS
+/// (Accessibility API) and physical pixels on Windows (`GetWindowRect` /
+/// `MoveWindow`) and Linux X11 (`xdotool`).
+fn rect_to_window_bounds(
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    scale: f64,
+    use_logical: bool,
+) -> WindowBounds {
+    if use_logical {
+        let factor = if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            1.0
+        };
+        WindowBounds {
+            x: f64::from(x) / factor,
+            y: f64::from(y) / factor,
+            width: f64::from(width) / factor,
+            height: f64::from(height) / factor,
+        }
+    } else {
+        WindowBounds {
+            x: f64::from(x),
+            y: f64::from(y),
+            width: f64::from(width),
+            height: f64::from(height),
+        }
+    }
+}
+
 /// Applies a preset layout to the frontmost OS application window relative to the monitor it is on.
 /// Requires 'window:manage' permission.
 #[tauri::command]
@@ -223,34 +257,36 @@ pub fn window_management_apply_preset(
         .available_monitors()
         .map_err(|e| AppError::Platform(format!("available_monitors: {e}")))?;
 
+    let use_logical = cfg!(target_os = "macos");
+
     let monitor_bounds: Vec<WindowBounds> = monitors
         .iter()
         .map(|m| {
-            let scale = m.scale_factor();
-            let size = m.size().to_logical::<f64>(scale);
-            let pos = m.position().to_logical::<f64>(scale);
-            WindowBounds {
-                x: pos.x,
-                y: pos.y,
-                width: size.width,
-                height: size.height,
-            }
+            let pos = m.position();
+            let size = m.size();
+            rect_to_window_bounds(
+                pos.x,
+                pos.y,
+                size.width,
+                size.height,
+                m.scale_factor(),
+                use_logical,
+            )
         })
         .collect();
 
     let work_area_bounds: Vec<WindowBounds> = monitors
         .iter()
         .map(|m| {
-            let scale = m.scale_factor();
             let work = m.work_area();
-            let size = work.size.to_logical::<f64>(scale);
-            let pos = work.position.to_logical::<f64>(scale);
-            WindowBounds {
-                x: pos.x,
-                y: pos.y,
-                width: size.width,
-                height: size.height,
-            }
+            rect_to_window_bounds(
+                work.position.x,
+                work.position.y,
+                work.size.width,
+                work.size.height,
+                m.scale_factor(),
+                use_logical,
+            )
         })
         .collect();
 
@@ -456,5 +492,33 @@ mod tests {
             height: None,
         };
         assert!(validate_bounds_update(&update).is_err());
+    }
+
+    #[test]
+    fn rect_to_window_bounds_preserves_physical_pixels_when_not_logical() {
+        let b = rect_to_window_bounds(1920, 40, 3840, 2080, 2.0, false);
+        assert_eq!(
+            b,
+            WindowBounds {
+                x: 1920.0,
+                y: 40.0,
+                width: 3840.0,
+                height: 2080.0,
+            }
+        );
+    }
+
+    #[test]
+    fn rect_to_window_bounds_scales_to_logical_points_on_macos() {
+        let b = rect_to_window_bounds(0, 50, 3024, 1890, 2.0, true);
+        assert_eq!(
+            b,
+            WindowBounds {
+                x: 0.0,
+                y: 25.0,
+                width: 1512.0,
+                height: 945.0,
+            }
+        );
     }
 }
