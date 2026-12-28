@@ -131,8 +131,40 @@ pub fn calculate_preset_action(
     current_bounds: &WindowBounds,
     monitors: &[WindowBounds],
 ) -> Result<PresetAction, AppError> {
+    calculate_preset_action_with_work_areas(preset_id, current_bounds, monitors, monitors)
+}
+
+/// Computes the action to take for a layout preset ID, using `work_areas`
+/// (in the same order as `monitors`) for presets that should respect OS chrome
+/// such as the menu bar, dock, or taskbar.
+pub fn calculate_preset_action_with_work_areas(
+    preset_id: &str,
+    current_bounds: &WindowBounds,
+    monitors: &[WindowBounds],
+    work_areas: &[WindowBounds],
+) -> Result<PresetAction, AppError> {
     if preset_id == "maximize" {
         return Ok(PresetAction::Fullscreen(true));
+    }
+
+    if preset_id == "fill-screen" {
+        let target = if !monitors.is_empty() {
+            let idx = find_current_monitor_index(current_bounds, monitors);
+            work_areas.get(idx).unwrap_or(&monitors[idx])
+        } else {
+            return Ok(PresetAction::Bounds(WindowBoundsUpdate {
+                x: Some(0.0),
+                y: Some(0.0),
+                width: Some(1920.0),
+                height: Some(1080.0),
+            }));
+        };
+        return Ok(PresetAction::Bounds(WindowBoundsUpdate {
+            x: Some(target.x),
+            y: Some(target.y),
+            width: Some(target.width),
+            height: Some(target.height),
+        }));
     }
 
     if preset_id == "next-display" || preset_id == "previous-display" {
@@ -484,6 +516,128 @@ mod tests {
                 x: Some(1440.0),
                 y: Some(0.0),
                 width: Some(480.0),
+                height: Some(1080.0),
+            })
+        );
+    }
+
+    #[test]
+    fn fill_screen_uses_work_area_and_keeps_monitor_order() {
+        let monitors = vec![
+            WindowBounds {
+                x: 1920.0,
+                y: 0.0,
+                width: 2560.0,
+                height: 1440.0,
+            },
+            WindowBounds {
+                x: 0.0,
+                y: 0.0,
+                width: 1920.0,
+                height: 1080.0,
+            },
+        ];
+        // Work areas in the same order as `monitors` (simulating menu bar + dock insets)
+        let work_areas = vec![
+            WindowBounds {
+                x: 1920.0,
+                y: 25.0,
+                width: 2560.0,
+                height: 1415.0,
+            },
+            WindowBounds {
+                x: 0.0,
+                y: 25.0,
+                width: 1920.0,
+                height: 985.0,
+            },
+        ];
+
+        let win_on_primary = WindowBounds {
+            x: 100.0,
+            y: 100.0,
+            width: 800.0,
+            height: 600.0,
+        };
+        assert_eq!(
+            calculate_preset_action_with_work_areas(
+                "fill-screen",
+                &win_on_primary,
+                &monitors,
+                &work_areas
+            )
+            .unwrap(),
+            PresetAction::Bounds(WindowBoundsUpdate {
+                x: Some(0.0),
+                y: Some(25.0),
+                width: Some(1920.0),
+                height: Some(985.0),
+            })
+        );
+
+        let win_on_secondary = WindowBounds {
+            x: 2100.0,
+            y: 100.0,
+            width: 800.0,
+            height: 600.0,
+        };
+        assert_eq!(
+            calculate_preset_action_with_work_areas(
+                "fill-screen",
+                &win_on_secondary,
+                &monitors,
+                &work_areas
+            )
+            .unwrap(),
+            PresetAction::Bounds(WindowBoundsUpdate {
+                x: Some(1920.0),
+                y: Some(25.0),
+                width: Some(2560.0),
+                height: Some(1415.0),
+            })
+        );
+    }
+
+    #[test]
+    fn fill_screen_falls_back_when_work_area_missing_or_empty() {
+        let monitors = sample_monitors_two();
+        let win = WindowBounds {
+            x: 2000.0,
+            y: 100.0,
+            width: 800.0,
+            height: 600.0,
+        };
+
+        // Missing entry for monitor index 1 falls back to monitor bounds
+        let partial_work_areas = vec![WindowBounds {
+            x: 0.0,
+            y: 25.0,
+            width: 1920.0,
+            height: 1000.0,
+        }];
+        assert_eq!(
+            calculate_preset_action_with_work_areas(
+                "fill-screen",
+                &win,
+                &monitors,
+                &partial_work_areas
+            )
+            .unwrap(),
+            PresetAction::Bounds(WindowBoundsUpdate {
+                x: Some(1920.0),
+                y: Some(0.0),
+                width: Some(1920.0),
+                height: Some(1080.0),
+            })
+        );
+
+        // Empty monitors falls back to default 1920x1080
+        assert_eq!(
+            calculate_preset_action_with_work_areas("fill-screen", &win, &[], &[]).unwrap(),
+            PresetAction::Bounds(WindowBoundsUpdate {
+                x: Some(0.0),
+                y: Some(0.0),
+                width: Some(1920.0),
                 height: Some(1080.0),
             })
         );
