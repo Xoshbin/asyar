@@ -221,6 +221,27 @@ pub fn init_deeplinks(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Er
             Ok(None) => {}
             Err(err) => log::warn!("[Deeplink] get_current failed: {err}"),
         }
+
+        // Portable Windows ZIP builds have no installer to write HKCU protocol keys,
+        // so register the scheme at runtime if nothing else already owns it.
+        #[cfg(target_os = "windows")]
+        {
+            let scope = crate::app_updater::install_scope::current_install_scope();
+            let already_registered = app.deep_link().is_registered(scheme).unwrap_or(true);
+            if crate::deeplink::should_register_portable_deeplink(
+                true,
+                cfg!(debug_assertions),
+                scope,
+                already_registered,
+            ) {
+                match app.deep_link().register(scheme) {
+                    Ok(()) => log::info!("[Deeplink] Registered {scheme}:// for portable build"),
+                    Err(err) => {
+                        log::warn!("[Deeplink] Portable registration failed for {scheme}://: {err}")
+                    }
+                }
+            }
+        }
     }
 
     #[cfg(target_os = "macos")]
