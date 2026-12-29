@@ -142,6 +142,22 @@ impl PendingDeeplinks {
     }
 }
 
+/// Whether a running build should register its custom URL scheme at runtime.
+/// Only portable Windows release builds do this, and only when no handler is
+/// registered yet — MSI/NSIS installers handle registration during setup, and
+/// skipping when already registered prevents hijacking an installed copy.
+pub fn should_register_portable_deeplink(
+    is_windows: bool,
+    is_debug: bool,
+    install_scope: Option<crate::app_updater::install_scope::InstallScope>,
+    already_registered: bool,
+) -> bool {
+    is_windows
+        && !is_debug
+        && install_scope == Some(crate::app_updater::install_scope::InstallScope::Portable)
+        && !already_registered
+}
+
 /// Route a single incoming deep-link URL to the correct frontend event.
 /// Shared by the warm path (`on_open_url`) and the cold-start flush.
 pub fn dispatch_url(app: &AppHandle, scheme: &str, raw: &str) {
@@ -343,5 +359,47 @@ mod tests {
             ]
         );
         assert!(pending.take().is_empty(), "second take must be empty");
+    }
+
+    #[test]
+    fn registers_deeplink_only_for_unregistered_windows_portable_release() {
+        use crate::app_updater::install_scope::InstallScope;
+
+        assert!(should_register_portable_deeplink(
+            true,
+            false,
+            Some(InstallScope::Portable),
+            false
+        ));
+        assert!(!should_register_portable_deeplink(
+            true,
+            false,
+            Some(InstallScope::Portable),
+            true
+        ));
+        assert!(!should_register_portable_deeplink(
+            true,
+            true,
+            Some(InstallScope::Portable),
+            false
+        ));
+        assert!(!should_register_portable_deeplink(
+            true,
+            false,
+            Some(InstallScope::Nsis),
+            false
+        ));
+        assert!(!should_register_portable_deeplink(
+            true,
+            false,
+            Some(InstallScope::Msi),
+            false
+        ));
+        assert!(!should_register_portable_deeplink(
+            false,
+            false,
+            Some(InstallScope::Portable),
+            false
+        ));
     }
 }

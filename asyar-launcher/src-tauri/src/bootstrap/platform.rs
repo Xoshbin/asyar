@@ -221,12 +221,64 @@ pub fn init_deeplinks(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Er
             Ok(None) => {}
             Err(err) => log::warn!("[Deeplink] get_current failed: {err}"),
         }
+
+        // Portable Windows ZIP builds have no installer to write HKCU protocol keys,
+        // so register the scheme at runtime only if no handler exists anywhere in
+        // the merged HKCR association (HKCU + HKLM). Note: `tauri-plugin-deep-link`'s
+        // `is_registered` checks whether *this exact exe* owns the command, which
+        // would return false and hijack an existing MSI/NSIS install.
+        #[cfg(target_os = "windows")]
+        {
+            let scope = crate::app_updater::install_scope::current_install_scope();
+            let already_registered = has_any_deeplink_handler(scheme).unwrap_or_else(|err| {
+                log::warn!(
+                    "[Deeplink] Skipping portable registration check failure for {scheme}://: {err}"
+                );
+                true
+            });
+            if crate::deeplink::should_register_portable_deeplink(
+                true,
+                cfg!(debug_assertions),
+                scope,
+                already_registered,
+            ) {
+                match app.deep_link().register(scheme) {
+                    Ok(()) => log::info!("[Deeplink] Registered {scheme}:// for portable build"),
+                    Err(err) => {
+                        log::warn!("[Deeplink] Portable registration failed for {scheme}://: {err}")
+                    }
+                }
+            }
+        }
     }
 
     #[cfg(target_os = "macos")]
     crate::platform::macos::sync_activation_policy(app.app_handle());
 
     Ok(())
+}
+
+/// Checks whether *any* handler command is registered for `scheme` in the merged
+/// Windows `HKEY_CLASSES_ROOT` view (`HKCU\Software\Classes` + `HKLM\Software\Classes`),
+/// regardless of executable path.
+#[cfg(target_os = "windows")]
+fn has_any_deeplink_handler(scheme: &str) -> std::io::Result<bool> {
+    use winreg::enums::HKEY_CLASSES_ROOT;
+    use winreg::RegKey;
+
+    let hkcr = RegKey::predef(HKEY_CLASSES_ROOT);
+    let subkey = format!("{scheme}\\shell\\open\\command");
+    let cmd_key = match hkcr.open_subkey(subkey) {
+        Ok(key) => key,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(err) => return Err(err),
+    };
+
+    match cmd_key.get_value::<String, _>("") {
+        Ok(cmd) => Ok(!cmd.trim().is_empty()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(err) => Err(err),
+    }
 }
 
 pub fn init_autostart(app: &tauri::AppHandle) {
