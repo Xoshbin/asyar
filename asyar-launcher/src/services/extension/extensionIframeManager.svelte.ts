@@ -17,6 +17,10 @@ const pendingSearchRequests = new Map<
   }
 >();
 
+// The reveal is reported by more than one window event; a second report
+// inside this window is the same reveal.
+const VIEW_SHOWN_COALESCE_MS = 250;
+
 // Generate unique IDs
 let searchMessageCounter = 0;
 function generateSearchMessageId(): string {
@@ -26,6 +30,7 @@ function generateSearchMessageId(): string {
 export class ExtensionIframeManager {
   hasInputFocus = $state(false);
   private viewManagerInstance: ActiveViewProvider | null = null;
+  private lastViewShown: { view: string; at: number } | null = null;
 
   public init(viewManagerInstance: ActiveViewProvider) {
     this.viewManagerInstance = viewManagerInstance;
@@ -57,6 +62,30 @@ export class ExtensionIframeManager {
         getExtensionFrameOrigin(extensionId),
       );
     }
+  }
+
+  /**
+   * Tell the active view's iframe that the launcher is in front of the user
+   * again. A view stays mounted while the launcher is hidden, so this is its
+   * only cue to refresh what it loaded when it mounted.
+   */
+  notifyActiveViewShown(): void {
+    if (!this.viewManagerInstance) return;
+    const currentView = this.viewManagerInstance.getActiveView();
+    if (!currentView) return;
+    const extensionId = currentView.split('/')[0];
+    const iframe = pickExtensionIframe(extensionId, 'view');
+    if (!iframe?.contentWindow) return;
+
+    const now = Date.now();
+    const last = this.lastViewShown;
+    if (last && last.view === currentView && now - last.at < VIEW_SHOWN_COALESCE_MS) return;
+    this.lastViewShown = { view: currentView, at: now };
+
+    iframe.contentWindow.postMessage(
+      { type: 'asyar:view:shown' },
+      getExtensionFrameOrigin(extensionId),
+    );
   }
 
   /**

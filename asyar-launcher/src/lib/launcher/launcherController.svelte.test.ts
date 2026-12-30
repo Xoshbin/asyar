@@ -61,6 +61,10 @@ vi.mock('../../built-in-features/shortcuts/shortcutStore.svelte', () => ({
   shortcutStore: { shortcuts: [] },
 }));
 
+vi.mock('../../services/extension/extensionIframeManager.svelte', () => ({
+  extensionIframeManager: { notifyActiveViewShown: vi.fn() },
+}));
+
 vi.mock('../../services/extension/preferencesPromptStore.svelte', () => ({
   preferencesPromptStore: { active: null },
 }));
@@ -104,6 +108,7 @@ import { LauncherController } from './launcherController.svelte';
 import { searchStores } from '../../services/search/stores/search.svelte';
 import { searchOrchestrator } from '../../services/search/searchOrchestrator.svelte';
 import { viewManager } from '../../services/extension/viewManager.svelte';
+import { extensionIframeManager } from '../../services/extension/extensionIframeManager.svelte';
 import { contextModeService } from '../../services/context/contextModeService.svelte';
 import { preferencesPromptStore } from '../../services/extension/preferencesPromptStore.svelte';
 import { feedbackService } from '../../services/feedback/feedbackService.svelte';
@@ -419,13 +424,22 @@ describe('LauncherController.refreshOnReveal', () => {
     expect(searchOrchestrator.handleSearch).toHaveBeenCalledWith('rust', { silent: true });
   });
 
-  it('does nothing when an extension view or preferences prompt is active', () => {
+  it('tells the active view it is shown instead of refreshing root search', () => {
     viewManager.activeView = 'ext/View';
     const viewController = new LauncherController();
     viewController.refreshOnReveal();
     expect(searchOrchestrator.handleSearch).not.toHaveBeenCalled();
+    expect(extensionIframeManager.notifyActiveViewShown).toHaveBeenCalledTimes(1);
+  });
 
-    viewManager.activeView = null;
+  it('does not notify a view when at root search', () => {
+    const controller = new LauncherController();
+    controller.refreshOnReveal();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when a preferences prompt is active', () => {
+    viewManager.activeView = 'ext/View';
     preferencesPromptStore.active = {
       extensionId: 'ext',
       commandId: 'cmd',
@@ -435,5 +449,6 @@ describe('LauncherController.refreshOnReveal', () => {
     const promptController = new LauncherController();
     promptController.refreshOnReveal();
     expect(searchOrchestrator.handleSearch).not.toHaveBeenCalled();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
   });
 });

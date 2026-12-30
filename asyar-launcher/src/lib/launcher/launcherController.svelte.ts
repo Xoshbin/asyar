@@ -4,6 +4,7 @@ import { logService } from '../../services/log/logService';
 import { searchOrchestrator } from '../../services/search/searchOrchestrator.svelte';
 import { appInitializer } from '../../services/appInitializer';
 import { viewManager } from '../../services/extension/viewManager.svelte';
+import { extensionIframeManager } from '../../services/extension/extensionIframeManager.svelte';
 import { preferencesPromptStore } from '../../services/extension/preferencesPromptStore.svelte';
 import { LauncherState } from './launcherState.svelte';
 import { setupSearchEffects, createSearchHandlers } from './searchController.svelte';
@@ -156,7 +157,11 @@ export class LauncherController {
   }
 
   refreshOnReveal(): void {
-    if (this.state.activeViewVal || preferencesPromptStore.active) return;
+    if (preferencesPromptStore.active) return;
+    if (this.state.activeViewVal) {
+      extensionIframeManager.notifyActiveViewShown();
+      return;
+    }
     const query = this.state.activeContext
       ? this.state.contextQuery || this.state.activeContext.provider.display.name
       : this.state.localSearchValue;
