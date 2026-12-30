@@ -679,6 +679,28 @@ mod tests {
     }
 
     #[test]
+    fn bare_quantity_is_not_a_calculation() {
+        // An app search that happens to parse as "number + unit" must not put
+        // a card above the results: "1p" (1Password) is not "1 poise".
+        for q in [
+            "1p", "1 p", "1pa", "3d", "1m", "1h", "24h", "5km", "5ft", "1gb", "2fa", "90 min",
+            "8 bit", "1 kwh", "0C",
+        ] {
+            assert!(evaluate_query(q, &test_ctx()).is_empty(), "{q}");
+        }
+    }
+
+    #[test]
+    fn quantity_that_changes_value_is_still_answered() {
+        let ctx = test_ctx();
+        assert_eq!(evaluate_query("3 dozen", &ctx)[0].value, "36");
+        assert_eq!(evaluate_query("2 million", &ctx)[0].value, "2,000,000");
+        assert_eq!(evaluate_query("1c", &ctx)[0].value, "299,792,458 m/s");
+        assert_eq!(evaluate_query("5km to m", &ctx)[0].value, "5,000 m");
+        assert_eq!(evaluate_query("1h + 30 min", &ctx)[0].kind, CalcKind::Unit);
+    }
+
+    #[test]
     fn pipeline_empty_query_returns_nothing() {
         assert!(evaluate_query("", &test_ctx()).is_empty());
         assert!(evaluate_query("safari", &test_ctx()).is_empty());

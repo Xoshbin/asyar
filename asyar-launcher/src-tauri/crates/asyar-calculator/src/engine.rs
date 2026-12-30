@@ -108,6 +108,34 @@ fn infer_kind(output: &str, rates: &Option<Arc<HashMap<String, f64>>>) -> CalcKi
     CalcKind::Math
 }
 
+/// True when fend merely handed the input back: verbatim, or as the same
+/// number with its unit respelled ("1p" → "1 P", "90 min" → "90 mins").
+///
+/// A bare quantity is far more often an app search ("1p" for 1Password,
+/// "3d", "2fa") than a question, and it has no answer to show anyway. A
+/// quantity whose value changes ("3 dozen" → "36") is a real answer.
+fn is_restatement(expr: &str, raw: &str) -> bool {
+    if raw == expr {
+        return true;
+    }
+    let is_number_char = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',' | '-');
+    let split = expr.find(|c| !is_number_char(c)).unwrap_or(expr.len());
+    let (number, unit) = expr.split_at(split);
+    let unit = unit.trim_start();
+    if unit.is_empty() || !unit.chars().all(char::is_alphabetic) {
+        return false;
+    }
+    let Ok(input) = number.replace(',', "").parse::<f64>() else {
+        return false;
+    };
+    let output = raw.strip_prefix("approx. ").unwrap_or(raw);
+    output
+        .split_whitespace()
+        .next()
+        .and_then(|n| n.parse::<f64>().ok())
+        .is_some_and(|output| output == input)
+}
+
 /// Evaluate an expression with fend. Returns `None` for errors, empty
 /// results, and budget overruns.
 pub fn evaluate_fend(
@@ -116,9 +144,9 @@ pub fn evaluate_fend(
     allow_echo: bool,
 ) -> Option<CalcResult> {
     let raw = evaluate_fend_raw(expr, rates.clone())?;
-    // A result identical to the input ("100" → "100") is a non-answer
-    // unless the caller stripped trailing operators first.
-    if !allow_echo && raw == expr.trim() {
+    // A result that only restates the input ("100" → "100", "1p" → "1 P")
+    // is a non-answer unless the caller stripped trailing operators first.
+    if !allow_echo && is_restatement(expr.trim(), &raw) {
         return None;
     }
     let kind = infer_kind(&raw, &rates);
@@ -264,6 +292,23 @@ mod tests {
     fn echoed_results_are_suppressed_unless_allowed() {
         assert!(evaluate_fend("100", None, false).is_none());
         assert_eq!(evaluate_fend("100", None, true).unwrap().value, "100");
+    }
+
+    #[test]
+    fn restated_quantities_are_suppressed_unless_allowed() {
+        for expr in ["1p", "1 p", "5km", "90 min", "1.5h", "1 kwh"] {
+            assert!(evaluate_fend(expr, None, false).is_none(), "{expr}");
+        }
+        assert_eq!(evaluate_fend("5km", None, true).unwrap().value, "5 km");
+    }
+
+    #[test]
+    fn quantities_that_change_value_are_answers() {
+        assert_eq!(evaluate_fend("3 dozen", None, false).unwrap().value, "36");
+        assert_eq!(
+            evaluate_fend("5km to m", None, false).unwrap().value,
+            "5,000 m"
+        );
     }
 
     #[test]
