@@ -6,7 +6,10 @@
   import type { ShortcutBackendInfo } from '../../../lib/ipc/commands';
   import { completeStep } from '../stepLogic';
   import { settingsService } from '../../../services/settings/settingsService.svelte';
-  import { toDisplayKeys } from '../../../built-in-features/shortcuts/shortcutFormatter';
+  import {
+    formatActionShortcutText,
+    toDisplayKeys,
+  } from '../../../built-in-features/shortcuts/shortcutFormatter';
   import {
     fetchShortcutBackendInfo,
     getWaylandBindingGuide,
@@ -38,7 +41,7 @@
 
   const rows = $derived([
     { keys: 'Tab', label: t('onboarding.shortcut_ai') },
-    { keys: '⌘K', label: t('onboarding.shortcut_action_panel') },
+    { keys: formatActionShortcutText('Mod+K'), label: t('onboarding.shortcut_action_panel') },
     { keys: 'Space', label: t('onboarding.cheatsheet_quick_look') },
   ]);
 

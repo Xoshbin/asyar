@@ -1,5 +1,6 @@
 <script lang="ts">
   import { openerService } from '../../services/opener/openerService';
+  import { formatActionShortcutText } from '../shortcuts/shortcutFormatter';
   import { externalSearchUrl } from '../../components/ai/googleSearchSuggestions';
   import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { agentService } from './agentService.svelte';
@@ -154,7 +155,9 @@
     const providers = settingsService.currentSettings.ai.providers;
     const plugins = providerRegistry.list();
     const subtitle = sending
-      ? `${agent.name} · ${t('features.agents.streaming_cancel')}`
+      ? `${agent.name} · ${t('features.agents.streaming_cancel', {
+          shortcut: formatActionShortcutText('Mod+K'),
+        })}`
       : chatSubtitle(
           {
             ...agent,

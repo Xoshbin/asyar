@@ -6,6 +6,7 @@
   import type { DiagnosticKind } from '../../services/diagnostics/kinds';
   import FeedbackDetailsDialog from '../feedback/FeedbackDetailsDialog.svelte';
   import { FeedbackMessage, KeyboardHint, StatusDot } from '../index';
+  import { toDisplayKeys } from '../../built-in-features/shortcuts/shortcutFormatter';
 
   let current = $derived(feedbackService.current);
   let detailsOpen = $state(false);
@@ -62,7 +63,7 @@
     {/if}
     {#if current.retryable && current.retryActionId}
       <button type="button" class="feedback-action" onclick={onRetry}>
-        <KeyboardHint keys={['⌘', 'R']} action={t('common.retry')} />
+        <KeyboardHint keys={toDisplayKeys('Mod+R')} action={t('common.retry')} />
       </button>
     {/if}
     {#if current.severity === 'error'}

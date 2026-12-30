@@ -1,8 +1,16 @@
 <script lang="ts">
+  import { getHostPlatform } from '../../lib/keyboard/hostPlatform';
+  import { t } from '../../services/i18n';
+
   // HelpPanel — replaces the deferred "Open Worker DevTools" button.
   // Tauri's webview.open_devtools() opens DevTools for the whole launcher
   // webview, not a specific iframe. The user picks the target frame from
   // DevTools' own frame dropdown.
+  const isMac = getHostPlatform() === 'macos';
+  const shortcutKeys = isMac ? ['Cmd', 'Option', 'I'] : ['Ctrl', 'Shift', 'I'];
+  const instructionParts = $derived(
+    t('dev.devtools_shortcut_instruction', { shortcut: '__SHORTCUT__' }).split('__SHORTCUT__'),
+  );
 </script>
 
 <div class="help-panel">
@@ -10,7 +18,8 @@
   <p>Tauri cannot open DevTools scoped to a single iframe.</p>
   <ol>
     <li>
-      Press <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>I</kbd> on the launcher window to open DevTools.
+      {instructionParts[0] ?? ''}{#each shortcutKeys as key, i}{#if i > 0}+{/if}<kbd>{key}</kbd
+        >{/each}{instructionParts[1] ?? ''}
     </li>
     <li>
       In the DevTools top bar, find the frame dropdown (chain icon next to the console filter).

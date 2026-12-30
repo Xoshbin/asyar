@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import {
   toDisplayString,
   toDisplayKeys,
+  formatActionShortcutText,
   fromKeyboardEvent,
   parseShortcut,
   isValid,
@@ -146,6 +147,23 @@ describe('toDisplayKeys', () => {
     expect(toDisplayKeys('Enter')).toEqual(['↵']);
     expect(toDisplayKeys('Tab')).toEqual(['⇥']);
     expect(toDisplayKeys('ArrowUp')).toEqual(['↑']);
+  });
+});
+
+// ── formatActionShortcutText ──────────────────────────────────────────────────
+
+describe('formatActionShortcutText', () => {
+  it('formats Mod chords with glyphs and no separator on macOS', () => {
+    expect(formatActionShortcutText('Mod+K', 'macos')).toBe('⌘K');
+    expect(formatActionShortcutText('Mod+,', 'macos')).toBe('⌘,');
+    expect(formatActionShortcutText('Mod+Shift+D', 'macos')).toBe('⌘⇧D');
+  });
+
+  it('formats Mod chords with plain labels and + separator on Windows and Linux', () => {
+    expect(formatActionShortcutText('Mod+K', 'windows')).toBe('Ctrl+K');
+    expect(formatActionShortcutText('Mod+,', 'windows')).toBe('Ctrl+,');
+    expect(formatActionShortcutText('Mod+Shift+D', 'windows')).toBe('Ctrl+Shift+D');
+    expect(formatActionShortcutText('Mod+K', 'other')).toBe('Ctrl+K');
   });
 });
 

@@ -1,5 +1,8 @@
 <script lang="ts">
   import { Icon, LauncherListRow } from '../../../../components';
+  import { formatActionShortcutText } from '../../../../built-in-features/shortcuts/shortcutFormatter';
+
+  const actionsShortcut = formatActionShortcutText('Mod+K');
 
   export interface MiniRow {
     icon: string;
@@ -40,7 +43,7 @@
       <span class="mini-launcher__footer-actions">
         <span class="mini-launcher__hint"><span>{actionLabel}</span><kbd>↵</kbd></span>
         <span class="mini-launcher__divider"></span>
-        <span class="mini-launcher__hint"><span>Actions</span><kbd>⌘K</kbd></span>
+        <span class="mini-launcher__hint"><span>Actions</span><kbd>{actionsShortcut}</kbd></span>
       </span>
     </div>
   {/if}

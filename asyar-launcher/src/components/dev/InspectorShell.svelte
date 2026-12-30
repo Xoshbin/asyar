@@ -11,6 +11,12 @@
   import PanelIpc from './PanelIpc.svelte';
   import { inspectorStore } from '../../services/dev/inspectorStore.svelte';
   import { logService } from '../../services/log/logService';
+  import { formatActionShortcutText } from '../../built-in-features/shortcuts/shortcutFormatter';
+  import { getHostPlatform } from '../../lib/keyboard/hostPlatform';
+  import { t } from '../../services/i18n';
+
+  const isMac = getHostPlatform() === 'macos';
+  const closeShortcut = formatActionShortcutText('Mod+Shift+D');
 
   // Dev-only side panel. Rendering of this component is gated in the route
   // by `{#if import.meta.env.DEV}` + dynamic import, so the module never
@@ -38,7 +44,8 @@
 
   function handleKeydown(event: KeyboardEvent) {
     const isDKey = event.key === 'D' || event.key === 'd' || event.code === 'KeyD';
-    if (isDKey && event.metaKey && event.shiftKey && !event.ctrlKey && !event.altKey) {
+    const hasPrimaryMod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+    if (isDKey && hasPrimaryMod && event.shiftKey && !event.altKey) {
       event.preventDefault();
       event.stopPropagation();
       inspectorStore.toggle();
@@ -89,7 +96,7 @@
         type="button"
         class="close-btn"
         onclick={() => (inspectorStore.isOpen = false)}
-        title="Close (⌘⇧D)"
+        title="{t('common.close')} ({closeShortcut})"
       >
         ✕
       </button>

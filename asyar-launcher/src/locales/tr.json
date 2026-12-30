@@ -1035,7 +1035,8 @@
     "no_ipc": "Henüz IPC trafiği yok.",
     "no_rpc": "RPC etkinliği yok. Geliştirici bayrağının etkin olduğundan emin olun (eklentiyi yeniden yükleyin).",
     "no_state_rows": "Bu eklenti için durum satırı yok.",
-    "no_subscriptions": "Etkin abonelik yok."
+    "no_subscriptions": "Etkin abonelik yok.",
+    "devtools_shortcut_instruction": "DevTools'u açmak için başlatıcı penceresinde {shortcut} tuşlarına basın."
   },
   "features": {
     "aliases": {
@@ -1133,7 +1134,7 @@
     "shortcuts": {
       "title": "Kısayollar",
       "no_shortcuts": "Henüz yapılandırılmış kısayol yok",
-      "no_shortcuts_description": "Herhangi bir arama sonucunda ⌘K tuşlarına basın ve eklemek için \"Kısayol Ata\" seçeneğini seçin.",
+      "no_shortcuts_description": "Herhangi bir arama sonucunda {shortcut} tuşlarına basın ve eklemek için \"Kısayol Ata\" seçeneğini seçin.",
       "no_matching_shortcuts": "Eşleşen kısayol yok",
       "action_change": "Değiştir",
       "action_remove": "Kaldır",
@@ -1259,10 +1260,10 @@
       "start_chatting_description": "Başlamak için bir mesaj yazın.",
       "no_cached_responses": "Henüz önbelleğe alınmış yanıt yok",
       "no_agents": "Henüz ajan yok",
-      "no_agents_description": "Bir tane oluşturmak için Eylemler'i (⌘K) açın ve “Yeni Ajan”ı seçin.",
+      "no_agents_description": "Bir tane oluşturmak için Eylemler'i ({shortcut}) açın ve “Yeni Ajan”ı seçin.",
       "no_threads": "Konu yok",
       "no_threads_description": "İlk konuyu başlatmak için bir mesaj yazın.",
-      "streaming_cancel": "Akış sürüyor… İptal için ⌘K",
+      "streaming_cancel": "Akış sürüyor… İptal için {shortcut}",
       "tools_unavailable_cli": "{engine} (CLI) şu araçları kullanamaz: {tools}. Kullanmak için bu sağlayıcıyı Ayarlar → AI üzerinden bir API anahtarına geçirin.",
       "tools_unavailable_agy": "Antigravity (CLI) araçları kullanamaz; bu nedenle sohbet şunlar olmadan çalışır: {tools}. Araçları kullanmak için bu sağlayıcıyı Ayarlar → AI üzerinden bir API anahtarına geçirin.",
       "you": "Siz",
@@ -1368,7 +1369,7 @@
       },
       "ui": {
         "ai_thread": "AI Sohbet Konusu",
-        "ai_thread_desc": "Bu çalıştırma bir AI konuşma konusu içinde yönetildi. Çıktı yanıt akışları ve durum doğrudan ajan sohbet arayüzünde saklanır. Konuşmayı Görüntülemek için komut menüsünü (Cmd+K) kullanın.",
+        "ai_thread_desc": "Bu çalıştırma bir AI konuşma konusu içinde yönetildi. Çıktı yanıt akışları ve durum doğrudan ajan sohbet arayüzünde saklanır. Konuşmayı Görüntülemek için komut menüsünü ({shortcut}) kullanın.",
         "failed": "Çalıştırma Başarısız",
         "failed_desc": "Çalıştırma başarısız oldu veya bir hata döndürdü:",
         "exit_nonzero": "Betik sıfır olmayan bir çıkış koduyla sonlandı.",

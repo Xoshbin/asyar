@@ -221,6 +221,18 @@ export function toDisplayKeys(s: string, platform: HostPlatform = getHostPlatfor
   return s.split('+').map((part) => MODIFIER_SYMBOL[part] ?? KEY_SYMBOL[part] ?? part);
 }
 
+/**
+ * Formats an action shortcut chord as inline text for the current platform:
+ * e.g. `⌘K` / `⌘⇧D` on macOS, `Ctrl+K` / `Ctrl+Shift+D` on Windows and Linux.
+ */
+export function formatActionShortcutText(
+  s: string,
+  platform: HostPlatform = getHostPlatform(),
+): string {
+  const keys = toDisplayKeys(s, platform);
+  return platform === 'macos' ? keys.join('') : keys.join('+');
+}
+
 /** The physical key of a keydown event, unaffected by Shift/Alt. */
 export function keyFromEvent(e: KeyboardEvent): string {
   // Use event.code for physical key mapping (unaffected by Shift)

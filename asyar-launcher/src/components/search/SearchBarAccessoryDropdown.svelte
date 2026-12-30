@@ -3,6 +3,7 @@
   import EmptyState from '../feedback/EmptyState.svelte';
   import { tick } from 'svelte';
   import KeyboardHint from '../base/KeyboardHint.svelte';
+  import { toDisplayKeys } from '../../built-in-features/shortcuts/shortcutFormatter';
   import { searchBarAccessoryService } from '../../services/search/searchBarAccessoryService.svelte';
   import { t } from '../../services/i18n';
   import type { SearchBarAccessoryDropdownOption } from 'asyar-sdk/contracts';
@@ -311,7 +312,7 @@
       <polyline points="2,3.5 5,6.5 8,3.5" />
     </svg>
   </button>
-  <KeyboardHint keys={['⌘', 'P']} />
+  <KeyboardHint keys={toDisplayKeys('Mod+P')} />
 
   {#if open}
     <div
