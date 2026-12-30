@@ -387,6 +387,13 @@
           </div>
         {/if}
 
+        {#if extension.permissions?.includes('network:loopback')}
+          <div class="panel-section">
+            <div class="section-header">{t('settings.extensions.loopback_hosts')}</div>
+            <LanHostList extensionId={extension.id!} scope="loopback" />
+          </div>
+        {/if}
+
         {#if extension.preferences && extension.preferences.length > 0}
           <div class="panel-section">
             <div class="section-header flex-header">

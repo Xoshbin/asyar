@@ -392,6 +392,8 @@ pub async fn ws_connect(
 ) -> Result<(), AppError> {
     registry.check(&request.caller_extension_id, "network")?;
     let lan_policy = build_lan_policy(&registry, &store, request.caller_extension_id.as_deref())?;
+    let loopback_policy =
+        build_loopback_policy(&registry, &store, request.caller_extension_id.as_deref())?;
     let ext_id = request
         .caller_extension_id
         .unwrap_or_else(|| "system".to_string());
@@ -412,6 +414,7 @@ pub async fn ws_connect(
             origin_role,
             app,
             lan_policy.as_ref(),
+            loopback_policy.as_ref(),
         )
         .await
 }

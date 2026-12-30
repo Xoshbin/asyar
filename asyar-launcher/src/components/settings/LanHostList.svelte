@@ -1,15 +1,30 @@
 <script lang="ts">
   import Icon from '../base/Icon.svelte';
-  import { lanHostsList, lanHostsAdd, lanHostsRemove } from '../../lib/ipc/lanCommands';
+  import {
+    lanHostsList,
+    lanHostsAdd,
+    lanHostsRemove,
+    loopbackHostsList,
+    loopbackHostsAdd,
+    loopbackHostsRemove,
+  } from '../../lib/ipc/lanCommands';
   import type { LanAllowedHost } from '../../lib/ipc/lanCommands';
   import { t } from '../../services/i18n';
 
   interface Props {
     extensionId: string;
-    onOpenScan: () => void;
+    scope?: 'lan' | 'loopback';
+    onOpenScan?: () => void;
   }
 
-  let { extensionId, onOpenScan }: Props = $props();
+  let { extensionId, scope = 'lan', onOpenScan }: Props = $props();
+
+  const isLoopback = $derived(scope === 'loopback');
+  const listHosts = (id: string) => (isLoopback ? loopbackHostsList(id) : lanHostsList(id));
+  const addHost = (id: string, host: string, port: number, label: string) =>
+    isLoopback ? loopbackHostsAdd(id, host, port, label) : lanHostsAdd(id, host, port, label);
+  const removeHost = (id: string, host: string, port: number) =>
+    isLoopback ? loopbackHostsRemove(id, host, port) : lanHostsRemove(id, host, port);
 
   let hosts = $state<LanAllowedHost[]>([]);
   let isAdding = $state(false);
@@ -18,13 +33,13 @@
   let addError = $state('');
 
   $effect(() => {
-    lanHostsList(extensionId).then((list) => {
+    listHosts(extensionId).then((list) => {
       hosts = list;
     });
   });
 
   export function refresh() {
-    lanHostsList(extensionId).then((list) => {
+    listHosts(extensionId).then((list) => {
       hosts = list;
     });
   }
@@ -37,28 +52,36 @@
     }
     addError = '';
     try {
-      const added = await lanHostsAdd(extensionId, newHost.trim(), portNum, '');
+      const added = await addHost(extensionId, newHost.trim(), portNum, '');
       hosts = [...hosts, added];
       newHost = '';
       newPort = '';
       isAdding = false;
     } catch (e: any) {
-      addError = e?.message ?? t('settings.extensions.lan_add_error');
+      addError =
+        e?.message ??
+        t(
+          isLoopback
+            ? 'settings.extensions.loopback_add_error'
+            : 'settings.extensions.lan_add_error',
+        );
     }
   }
 
   async function handleRemove(host: string, port: number) {
-    await lanHostsRemove(extensionId, host, port);
+    await removeHost(extensionId, host, port);
     hosts = hosts.filter((h) => !(h.host === host && h.port === port));
   }
 </script>
 
 <div class="lan-host-list">
-  <div class="lan-header">
-    <button class="scan-btn" onclick={onOpenScan}
-      >{t('settings.extensions.lan_scan_for_devices')}</button
-    >
-  </div>
+  {#if !isLoopback && onOpenScan}
+    <div class="lan-header">
+      <button class="scan-btn" onclick={onOpenScan}
+        >{t('settings.extensions.lan_scan_for_devices')}</button
+      >
+    </div>
+  {/if}
 
   {#each hosts as h (h.id)}
     <div class="lan-row">
@@ -80,7 +103,11 @@
     <div class="add-row">
       <input
         class="host-input"
-        placeholder={t('settings.extensions.lan_host_placeholder')}
+        placeholder={t(
+          isLoopback
+            ? 'settings.extensions.loopback_host_placeholder'
+            : 'settings.extensions.lan_host_placeholder',
+        )}
         bind:value={newHost}
         onkeydown={(e) => e.key === 'Enter' && handleAdd()}
       />
@@ -104,7 +131,9 @@
     {/if}
   {:else}
     <button class="add-device-btn" onclick={() => (isAdding = true)}
-      >{t('settings.extensions.lan_add_device')}</button
+      >{t(
+        isLoopback ? 'settings.extensions.loopback_add_host' : 'settings.extensions.lan_add_device',
+      )}</button
     >
   {/if}
 </div>
