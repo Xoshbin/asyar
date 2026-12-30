@@ -1035,7 +1035,8 @@
     "no_ipc": "暂无 IPC 通信。",
     "no_rpc": "暂无 RPC 活动。请确认开发标志已启用（重新加载扩展）。",
     "no_state_rows": "该扩展没有状态数据行。",
-    "no_subscriptions": "没有活跃的订阅。"
+    "no_subscriptions": "没有活跃的订阅。",
+    "devtools_shortcut_instruction": "在启动器窗口按 {shortcut} 打开开发者工具。"
   },
   "features": {
     "aliases": {

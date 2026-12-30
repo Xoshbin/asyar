@@ -1035,7 +1035,8 @@
     "no_ipc": "Nenhum tráfego IPC ainda.",
     "no_rpc": "Nenhuma atividade RPC. Verifique se o modo de desenvolvimento está ativo (recarregue a extensão).",
     "no_state_rows": "Nenhuma linha de estado para esta extensão.",
-    "no_subscriptions": "Nenhuma inscrição ativa."
+    "no_subscriptions": "Nenhuma inscrição ativa.",
+    "devtools_shortcut_instruction": "Pressione {shortcut} na janela do iniciador para abrir o DevTools."
   },
   "features": {
     "aliases": {

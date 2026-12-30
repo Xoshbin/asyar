@@ -1035,7 +1035,8 @@
     "no_ipc": "Aucun trafic IPC pour l'instant.",
     "no_rpc": "Aucune activité RPC. Vérifiez que le mode développeur est actif (rechargez l'extension).",
     "no_state_rows": "Aucune ligne d'état pour cette extension.",
-    "no_subscriptions": "Aucun abonnement actif."
+    "no_subscriptions": "Aucun abonnement actif.",
+    "devtools_shortcut_instruction": "Appuyez sur {shortcut} dans la fenêtre du lanceur pour ouvrir les DevTools."
   },
   "features": {
     "aliases": {

@@ -1035,7 +1035,8 @@
     "no_ipc": "No IPC traffic yet.",
     "no_rpc": "No RPC activity. Make sure the dev flag is active (reload extension).",
     "no_state_rows": "No state rows for this extension.",
-    "no_subscriptions": "No active subscriptions."
+    "no_subscriptions": "No active subscriptions.",
+    "devtools_shortcut_instruction": "Press {shortcut} on the launcher window to open DevTools."
   },
   "features": {
     "aliases": {

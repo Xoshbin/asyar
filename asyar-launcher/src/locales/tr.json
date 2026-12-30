@@ -1035,7 +1035,8 @@
     "no_ipc": "Henüz IPC trafiği yok.",
     "no_rpc": "RPC etkinliği yok. Geliştirici bayrağının etkin olduğundan emin olun (eklentiyi yeniden yükleyin).",
     "no_state_rows": "Bu eklenti için durum satırı yok.",
-    "no_subscriptions": "Etkin abonelik yok."
+    "no_subscriptions": "Etkin abonelik yok.",
+    "devtools_shortcut_instruction": "DevTools'u açmak için başlatıcı penceresinde {shortcut} tuşlarına basın."
   },
   "features": {
     "aliases": {

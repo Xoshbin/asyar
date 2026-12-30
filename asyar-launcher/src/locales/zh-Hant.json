@@ -1035,7 +1035,8 @@
     "no_ipc": "暫無 IPC 通訊。",
     "no_rpc": "暫無 RPC 活動。請確認開發標誌已啟用（重新載入擴充套件）。",
     "no_state_rows": "該擴充套件沒有狀態資料行。",
-    "no_subscriptions": "沒有活躍的訂閱。"
+    "no_subscriptions": "沒有活躍的訂閱。",
+    "devtools_shortcut_instruction": "在啟動器視窗按 {shortcut} 開啟開發者工具。"
   },
   "features": {
     "aliases": {

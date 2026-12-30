@@ -1035,7 +1035,8 @@
     "no_ipc": "لا توجد حركة IPC بعد.",
     "no_rpc": "لا يوجد نشاط RPC. تأكد من تفعيل علامة التطوير (أعد تحميل الإضافة).",
     "no_state_rows": "لا توجد صفوف حالة لهذه الإضافة.",
-    "no_subscriptions": "لا توجد اشتراكات نشطة."
+    "no_subscriptions": "لا توجد اشتراكات نشطة.",
+    "devtools_shortcut_instruction": "اضغط {shortcut} على نافذة المشغّل لفتح أدوات المطور."
   },
   "features": {
     "aliases": {
