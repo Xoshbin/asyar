@@ -11,6 +11,9 @@
   import PanelIpc from './PanelIpc.svelte';
   import { inspectorStore } from '../../services/dev/inspectorStore.svelte';
   import { logService } from '../../services/log/logService';
+  import { formatActionShortcutText } from '../../built-in-features/shortcuts/shortcutFormatter';
+
+  const closeShortcut = formatActionShortcutText('Mod+Shift+D');
 
   // Dev-only side panel. Rendering of this component is gated in the route
   // by `{#if import.meta.env.DEV}` + dynamic import, so the module never
@@ -89,7 +92,7 @@
         type="button"
         class="close-btn"
         onclick={() => (inspectorStore.isOpen = false)}
-        title="Close (⌘⇧D)"
+        title="Close ({closeShortcut})"
       >
         ✕
       </button>

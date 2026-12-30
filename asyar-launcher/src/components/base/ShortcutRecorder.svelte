@@ -6,8 +6,11 @@
     MODIFIER_ORDER,
     isHyperModifier,
     HYPER_SYMBOL,
+    toDisplayKeys,
   } from '../../built-in-features/shortcuts/shortcutFormatter';
   import { t } from '../../services/i18n';
+
+  const exampleModifiers = toDisplayKeys('Mod+Shift+B').slice(0, -1);
 
   let {
     modifier = $bindable(''),
@@ -209,8 +212,9 @@
           </div>
         {:else if capture.state.rejectedKeys.length > 0}
           <div class="key-chips">
-            <span class="chip example-chip">⇧</span>
-            <span class="chip example-chip">⌘</span>
+            {#each exampleModifiers as chip}
+              <span class="chip example-chip">{chip}</span>
+            {/each}
             <span class="chip-separator example-separator">+</span>
             {#each capture.state.rejectedKeys.filter((k) => !capture.state.invalidKeys.has(k)) as rk}
               <span class="chip recording-chip">{capture.displayKey(rk)}</span>
@@ -230,8 +234,9 @@
         {:else}
           <div class="key-chips">
             <span class="example-label">e.g.</span>
-            <span class="chip example-chip">⇧</span>
-            <span class="chip example-chip">⌘</span>
+            {#each exampleModifiers as chip}
+              <span class="chip example-chip">{chip}</span>
+            {/each}
             <span class="chip-separator example-separator">+</span>
             <span class="chip example-chip">B</span>
           </div>

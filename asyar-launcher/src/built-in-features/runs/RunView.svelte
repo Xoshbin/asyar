@@ -16,6 +16,7 @@
   import { scrollSelectedIntoView, resetListScroll } from '../../lib/listScroll';
   import type { Run } from 'asyar-sdk/contracts';
   import { t } from '../../services/i18n';
+  import { formatActionShortcutText } from '../shortcuts/shortcutFormatter';
 
   let combinedRuns = $derived(runService.combined);
   let selectedRun = $derived(combinedRuns.find((r) => r.id === runService.selectedRunId) ?? null);
@@ -165,7 +166,9 @@
             </div>
             <div class="run-status-content">
               <div class="text-caption">
-                {t('features.runs.ui.ai_thread_desc')}
+                {t('features.runs.ui.ai_thread_desc', {
+                  shortcut: formatActionShortcutText('Mod+K'),
+                })}
               </div>
             </div>
           </div>
