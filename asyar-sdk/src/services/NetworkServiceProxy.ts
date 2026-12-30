@@ -66,41 +66,40 @@ export class NetworkServiceProxy extends BaseServiceProxy implements INetworkSer
     const chunkListeners = new Set<(chunk: string) => void>();
     const errorListeners = new Set<(error: string) => void>();
     const closeListeners = new Set<() => void>();
+    const pendingChunks: string[] = [];
+    const pendingErrors: string[] = [];
     let closed = false;
 
     const fireCloseOnce = (): void => {
       if (closed) return;
       closed = true;
       this.broker.off('asyar:event:network:sse:push', listener);
-      closeListeners.forEach((cb) => cb());
+      closeListeners.forEach((cb) => {
+        try {
+          cb();
+        } catch {
+          // Keep notifying other listeners and never block native close.
+        }
+      });
     };
 
     const listener = (payload: unknown): void => {
-      const p = payload as {
-        stream_id?: string;
-        event_type?: string;
-        data?: string;
-      };
+      const p = payload as { stream_id?: string; event_type?: string; data?: string };
       if (p?.stream_id !== streamId) return;
-      switch (p.event_type) {
-        case 'chunk':
-          if (p.data !== undefined) {
-            chunkListeners.forEach((cb) => cb(p.data!));
-          }
-          break;
-        case 'error':
-          if (p.data !== undefined) {
-            errorListeners.forEach((cb) => cb(p.data!));
-          }
-          break;
-        case 'close':
-          fireCloseOnce();
-          break;
+      if (p.event_type === 'chunk' && p.data !== undefined) {
+        if (chunkListeners.size) chunkListeners.forEach((cb) => cb(p.data!));
+        else pendingChunks.push(p.data);
+      } else if (p.event_type === 'error' && p.data !== undefined) {
+        if (errorListeners.size) errorListeners.forEach((cb) => cb(p.data!));
+        else pendingErrors.push(p.data);
+      } else if (p.event_type === 'close') {
+        fireCloseOnce();
       }
     };
 
     this.broker.on('asyar:event:network:sse:push', listener);
 
+    const ipcTimeout = (options?.timeout ?? 20000) + 15000;
     let opened: {
       streamId: string;
       status: number;
@@ -109,13 +108,14 @@ export class NetworkServiceProxy extends BaseServiceProxy implements INetworkSer
       ok: boolean;
     };
     try {
-      opened = (await this.broker.invoke('network:sseOpen', {
-        streamId,
-        url,
-        options: options ?? {},
-      })) as typeof opened;
+      opened = await this.invoke<typeof opened>(
+        'network:sseOpen',
+        { streamId, url, options: options ?? {} },
+        ipcTimeout,
+      );
     } catch (err) {
       this.broker.off('asyar:event:network:sse:push', listener);
+      void this.invoke('network:sseClose', { streamId }).catch(() => {});
       throw err;
     }
 
@@ -127,15 +127,20 @@ export class NetworkServiceProxy extends BaseServiceProxy implements INetworkSer
       headers: opened.headers,
       ok: opened.ok,
       async close(): Promise<void> {
-        fireCloseOnce();
-        await broker.invoke('network:sseClose', { streamId });
+        try {
+          fireCloseOnce();
+        } finally {
+          await broker.invoke('network:sseClose', { streamId });
+        }
       },
       onChunk(callback: (chunk: string) => void): () => void {
         chunkListeners.add(callback);
+        if (pendingChunks.length) pendingChunks.splice(0).forEach(callback);
         return () => chunkListeners.delete(callback);
       },
       onError(callback: (error: string) => void): () => void {
         errorListeners.add(callback);
+        if (pendingErrors.length) pendingErrors.splice(0).forEach(callback);
         return () => errorListeners.delete(callback);
       },
       onClose(callback: () => void): () => void {

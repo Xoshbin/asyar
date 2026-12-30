@@ -790,6 +790,11 @@ export class ExtensionIpcRouter {
       ]).has(methodName) &&
       originRole
     ) {
+      if (methodName === 'sseOpen') {
+        const lead = extensionId ? 1 : 0;
+        const slots = lead + METHOD_PARAM_SCHEMAS['network:sseOpen'].length;
+        while (args.length < slots) args.push(undefined);
+      }
       args = [...args, originRole];
     }
     return await (method as (...a: unknown[]) => unknown).apply(service, args);

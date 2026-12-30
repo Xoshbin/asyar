@@ -436,6 +436,11 @@ pub(crate) async fn uninstall(
 
     run_http_client_cleanup(app_handle, extension_id, "uninstalled");
 
+    // Close all active SSE streams owned by this extension.
+    if let Some(sse_registry) = app_handle.try_state::<crate::network::sse::SseStreamRegistry>() {
+        sse_registry.close_for_extension(extension_id);
+    }
+
     // Close all active WebSockets owned by this extension.
     if let Some(ws_manager) = app_handle.try_state::<crate::network::websocket::WebSocketManager>()
     {
@@ -1384,6 +1389,12 @@ pub(crate) async fn set_enabled(
         }
 
         run_http_client_cleanup(app_handle, extension_id, "disabled");
+
+        // Close active SSE streams. Disabled extensions have no target.
+        if let Some(sse_registry) = app_handle.try_state::<crate::network::sse::SseStreamRegistry>()
+        {
+            sse_registry.close_for_extension(extension_id);
+        }
 
         // Close WebSocket connections. Disabled extensions have no iframe.
         if let Some(ws_manager) =

@@ -205,6 +205,7 @@ pub async fn fetch_scoped(
     let response = send_scoped(
         req,
         false,
+        false,
         lan_policy,
         loopback_policy,
         caller_extension_id,
@@ -230,6 +231,7 @@ pub async fn fetch_scoped_bytes(
     let response = send_scoped(
         req,
         require_https,
+        false,
         lan_policy,
         None,
         caller_extension_id,
@@ -257,6 +259,7 @@ pub async fn fetch_scoped_bytes(
 pub(crate) async fn send_scoped(
     req: FetchRequest,
     require_https: bool,
+    headers_only_timeout: bool,
     lan_policy: Option<&crate::network::lan_policy::LanPolicy>,
     loopback_policy: Option<&crate::network::loopback_policy::LoopbackPolicy>,
     caller_extension_id: Option<&str>,
@@ -310,7 +313,10 @@ pub(crate) async fn send_scoped(
         let timeout = std::time::Duration::from_millis(req.timeout_ms.unwrap_or(20000));
         let client =
             client_pool.acquire(scope.clone(), route, url.scheme(), &host, port, &addresses)?;
-        let mut request = client.request(method.clone(), url.clone()).timeout(timeout);
+        let mut request = client.request(method.clone(), url.clone());
+        if !headers_only_timeout {
+            request = request.timeout(timeout);
+        }
         for (key, value) in &headers {
             request = request.header(key, value);
         }
@@ -319,7 +325,13 @@ pub(crate) async fn send_scoped(
                 request = request.body(body.clone());
             }
         }
-        let response = request.send().await?;
+        let response = if headers_only_timeout {
+            tokio::time::timeout(timeout, request.send())
+                .await
+                .map_err(|_| AppError::Other(format!("Stream open timed out for '{host}'")))??
+        } else {
+            request.send().await?
+        };
 
         if response.status().is_redirection() {
             if redirect_count == 10 {
@@ -414,10 +426,11 @@ fn request_method(method: Option<&str>) -> reqwest::Method {
 }
 
 async fn resolve_target(host: &str, port: u16) -> Result<Vec<std::net::SocketAddr>, AppError> {
-    if let Ok(ip) = host.parse::<IpAddr>() {
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(ip) = bare.parse::<IpAddr>() {
         return Ok(vec![std::net::SocketAddr::new(ip, port)]);
     }
-    let addresses: Vec<_> = tokio::net::lookup_host((host, port))
+    let addresses: Vec<_> = tokio::net::lookup_host((bare, port))
         .await
         .map_err(|_| AppError::Other(format!("DNS resolution failed for '{host}'")))?
         .collect();
@@ -781,6 +794,12 @@ mod tests {
             Some(&lb_policy)
         )
         .is_err());
+    }
+
+    #[tokio::test]
+    async fn resolve_target_accepts_bracketed_ipv6_loopback() {
+        let addrs = resolve_target("[::1]", 8642).await.expect("[::1] resolves");
+        assert_eq!(addrs, vec!["[::1]:8642".parse().unwrap()]);
     }
 
     #[test]
