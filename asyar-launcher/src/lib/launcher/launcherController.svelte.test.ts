@@ -427,9 +427,18 @@ describe('LauncherController.refreshOnReveal', () => {
   it('tells the active view it is shown instead of refreshing root search', () => {
     viewManager.activeView = 'ext/View';
     const viewController = new LauncherController();
+    viewController.noteHidden();
     viewController.refreshOnReveal();
     expect(searchOrchestrator.handleSearch).not.toHaveBeenCalled();
     expect(extensionIframeManager.notifyActiveViewShown).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not notify a view that was opened while the launcher was hidden', () => {
+    viewManager.activeView = 'ext/View';
+    const controller = new LauncherController();
+    controller.refreshOnReveal();
+    expect(searchOrchestrator.handleSearch).not.toHaveBeenCalled();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
   });
 
   it('does not notify a view when at root search', () => {

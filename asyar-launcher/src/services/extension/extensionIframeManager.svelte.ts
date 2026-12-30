@@ -77,7 +77,7 @@ export class ExtensionIframeManager {
     const iframe = pickExtensionIframe(extensionId, 'view');
     if (!iframe?.contentWindow) return;
 
-    const now = Date.now();
+    const now = performance.now();
     const last = this.lastViewShown;
     if (last && last.view === currentView && now - last.at < VIEW_SHOWN_COALESCE_MS) return;
     this.lastViewShown = { view: currentView, at: now };

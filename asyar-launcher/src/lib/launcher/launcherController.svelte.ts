@@ -156,10 +156,20 @@ export class LauncherController {
     });
   }
 
+  // The view that was open when the launcher last lost focus. A view opened
+  // while the launcher was hidden (by a hotkey) is mounting, not coming back.
+  private viewAtHide: string | null = null;
+
+  noteHidden(): void {
+    this.viewAtHide = this.state.activeViewVal ?? null;
+  }
+
   refreshOnReveal(): void {
     if (preferencesPromptStore.active) return;
     if (this.state.activeViewVal) {
-      extensionIframeManager.notifyActiveViewShown();
+      if (this.state.activeViewVal === this.viewAtHide) {
+        extensionIframeManager.notifyActiveViewShown();
+      }
       return;
     }
     const query = this.state.activeContext
