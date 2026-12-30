@@ -169,10 +169,10 @@ Inside the view component, call worker handlers with `context.request`:
 
 ### Dismiss the launcher — `context.hideLauncher()`
 
-From a **view**, `context.hideLauncher()` hides the launcher window — the same
+From a **view or worker**, `context.hideLauncher()` hides the launcher window — the same
 effect as the user pressing the global toggle. Use it after an action that
 should return the user to whatever they were doing (a kill confirmed, a file
-opened, a command fired) rather than leaving the launcher floating.
+opened, a command fired, an item copied) rather than leaving the launcher floating.
 
 ```svelte
 <script lang="ts">
@@ -187,8 +187,9 @@ opened, a command fired) rather than leaving the launcher floating.
 ```
 
 It is **synchronous, fire-and-forget, and ungated** — no permission, no
-return value. Under the hood it posts `asyar:window:hide` to the host frame;
-calling it outside a view iframe is a no-op.
+return value. Under the hood it posts `asyar:window:hide` to the host
+(`window.parent.postMessage` in a view iframe, or `self.postMessage` in a
+worker). Calling it in a top-level non-iframe window is a no-op.
 
 ## Searchable extensions
 

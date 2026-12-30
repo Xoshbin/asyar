@@ -43,6 +43,7 @@ interface IClipboardHistoryService {
   normalizeImageData(content: string): string;
   isValidImageData(content: string): boolean;
   initialize(): Promise<void>;
+  /** @deprecated Use `context.hideLauncher()` instead. Remove in 0.2.0. */
   hideWindow(): Promise<void>;
 
   // Markup stripping — no permission required (see note below)
@@ -175,8 +176,8 @@ if (current.type === 'rtf') {
 ```
 
 **`copyMerged(ids)`** only writes to the clipboard. It does not check Accessibility
-permission, hide the launcher window, or simulate a paste, so call `hideWindow()`
-yourself if the launcher should close afterwards. With fewer than two ids it returns
+permission, hide the launcher window, or simulate a paste, so call
+`context.hideLauncher()` yourself if the launcher should close afterwards. With fewer than two ids it returns
 `{ copied: false, skippedCount: 0 }`; when the merged text is empty or whitespace-only
 it returns `copied: false` with the `skippedCount` preserved. In both cases nothing is
 written. Requires `asyar-sdk` 4.24.0 or later.

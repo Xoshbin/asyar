@@ -51,6 +51,7 @@ export class ClipboardHistoryServiceProxy
     return this.broker.invoke<void>('clipboard:pasteItem', { item });
   }
 
+  /** @deprecated Use `context.hideLauncher()` instead. Remove in 0.2.0. */
   hideWindow(): Promise<void> {
     return this.broker.invoke<void>('clipboard:hideWindow');
   }

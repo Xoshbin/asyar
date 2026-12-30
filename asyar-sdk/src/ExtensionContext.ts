@@ -181,17 +181,6 @@ export class ExtensionContext extends ExtensionContextCore {
     extensionRpc.setExtensionId(id);
   }
 
-  /**
-   * Hide the Asyar launcher window. Self-scoped UI affordance (no permission
-   * required — same class as dismissing via Esc). Fire-and-forget; safe to
-   * call from a view after completing a user action.
-   */
-  hideLauncher(): void {
-    if (typeof window !== 'undefined' && window.parent !== window) {
-      window.parent.postMessage({ type: 'asyar:window:hide' }, '*');
-    }
-  }
-
   protected override notifyBridgeIfAvailable(id: string): void {
     try {
       extensionBridge.registerActiveContext(id, this as any);
