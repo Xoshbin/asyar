@@ -156,8 +156,9 @@ export class LauncherController {
     });
   }
 
-  // The view that was open when the launcher last lost focus. A view opened
-  // while the launcher was hidden (by a hotkey) is mounting, not coming back.
+  // The view that was open when the launcher was last hidden, until the next
+  // reveal uses it. A view opened while the launcher was hidden (by a hotkey)
+  // is mounting, not coming back, and a reveal is reported more than once.
   private viewAtHide: string | null = null;
 
   noteHidden(): void {
@@ -167,9 +168,9 @@ export class LauncherController {
   refreshOnReveal(): void {
     if (preferencesPromptStore.active) return;
     if (this.state.activeViewVal) {
-      if (this.state.activeViewVal === this.viewAtHide) {
-        extensionIframeManager.notifyActiveViewShown();
-      }
+      const wasOpenAtHide = this.state.activeViewVal === this.viewAtHide;
+      this.viewAtHide = null;
+      if (wasOpenAtHide) extensionIframeManager.notifyActiveViewShown();
       return;
     }
     const query = this.state.activeContext

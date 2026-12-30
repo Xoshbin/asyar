@@ -433,6 +433,15 @@ describe('LauncherController.refreshOnReveal', () => {
     expect(extensionIframeManager.notifyActiveViewShown).toHaveBeenCalledTimes(1);
   });
 
+  it('notifies once when one reveal is reported twice', () => {
+    viewManager.activeView = 'ext/View';
+    const controller = new LauncherController();
+    controller.noteHidden();
+    controller.refreshOnReveal();
+    controller.refreshOnReveal();
+    expect(extensionIframeManager.notifyActiveViewShown).toHaveBeenCalledTimes(1);
+  });
+
   it('does not notify a view that was opened while the launcher was hidden', () => {
     viewManager.activeView = 'ext/View';
     const controller = new LauncherController();

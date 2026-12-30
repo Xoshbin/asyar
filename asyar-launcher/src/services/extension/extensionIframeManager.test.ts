@@ -172,23 +172,6 @@ describe('ExtensionIframeManager', () => {
 
       expect(mockPostMessage).not.toHaveBeenCalled();
     });
-
-    it('posts once when one reveal is reported twice in a row', () => {
-      vi.useFakeTimers();
-      try {
-        manager.init({ getActiveView: () => 'org.asyar.tauri-docs/DefaultView' });
-
-        manager.notifyActiveViewShown();
-        manager.notifyActiveViewShown();
-        expect(mockPostMessage).toHaveBeenCalledTimes(1);
-
-        vi.advanceTimersByTime(1000);
-        manager.notifyActiveViewShown();
-        expect(mockPostMessage).toHaveBeenCalledTimes(2);
-      } finally {
-        vi.useRealTimers();
-      }
-    });
   });
 
   describe('handleExtensionSubmit', () => {
