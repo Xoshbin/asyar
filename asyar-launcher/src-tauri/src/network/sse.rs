@@ -1,6 +1,6 @@
 //! Scoped Server-Sent Events (SSE) / streaming HTTP transport for extensions.
 //!
-//! Reuses [`crate::network::service::send_scoped`] so every stream inherits
+//! Reuses `crate::network::service::send_scoped` so every stream inherits
 //! DNS pinning, redirect re-authorization, SSRF blocking, `network:lan`, and
 //! `network:loopback` enforcement automatically.
 
