@@ -128,6 +128,16 @@ See [Import from Raycast](./features/raycast-import.md) for the full picture of 
 - **Use the export password, not your Raycast account password.** This is the password you set (or left blank) in Raycast's **Export Settings & Data** dialog, specific to that one export file.
 - **Re-export if you're not sure.** If you no longer remember the export password, go back to Raycast and run **Export Settings & Data** again with a new password (or no password).
 
+## Launcher background is solid on Linux / Wayland
+
+Linux defaults to **100% Window opacity** (solid background) so the launcher stays readable on desktop environments that do not draw blur behind transparent windows.
+
+If your compositor supports window blur (for example **Hyprland**, **SwayFX**, **KDE Plasma**, or X11 with **Picom**):
+
+1. Open **Settings → Appearance**.
+2. Lower the **Window opacity** slider (for example, to `65%`).
+3. Make sure your compositor has blur rules enabled for the Asyar window if you want a frosted-glass look behind the text.
+
 ## Related
 
 - [Getting Started](./getting-started.md)
