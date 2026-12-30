@@ -120,19 +120,29 @@ export class ExtensionContextCore {
     // with no extensionId and are rejected by the launcher's IPC router.
   }
 
-  protected emitLoadedEvent(id: string): void {
-    try {
-      const role = this.resolveRuntimeRole();
+  private postHostEvent(message: unknown): void {
+    if (typeof window !== 'undefined') {
       if (
-        typeof window !== 'undefined' &&
         window.parent &&
         window.parent !== window &&
         typeof window.parent.postMessage === 'function'
       ) {
-        window.parent.postMessage({ type: 'asyar:extension:loaded', extensionId: id, role }, '*');
-      } else if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'function') {
-        (self as any).postMessage({ type: 'asyar:extension:loaded', extensionId: id, role });
+        window.parent.postMessage(message, '*');
       }
+      return;
+    }
+    if (typeof self !== 'undefined' && typeof (self as any).postMessage === 'function') {
+      (self as any).postMessage(message);
+    }
+  }
+
+  protected emitLoadedEvent(id: string): void {
+    try {
+      this.postHostEvent({
+        type: 'asyar:extension:loaded',
+        extensionId: id,
+        role: this.resolveRuntimeRole(),
+      });
     } catch {
       // best-effort — host will time out and strike if we can't signal.
     }
@@ -148,6 +158,11 @@ export class ExtensionContextCore {
     const injected = scope?.__ASYAR_ROLE__;
     if (injected === 'worker' || injected === 'view') return injected;
     return this.role;
+  }
+
+  /** Hide the launcher window (fire-and-forget, ungated; works in views and workers). */
+  hideLauncher(): void {
+    this.postHostEvent({ type: 'asyar:window:hide' });
   }
 
   registerAction(action: ExtensionActionInput): void {
