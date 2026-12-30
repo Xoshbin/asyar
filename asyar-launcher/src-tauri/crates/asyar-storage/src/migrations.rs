@@ -90,6 +90,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "search_selections",
         up: migration_13_search_selections,
     },
+    Migration {
+        version: 14,
+        name: "loopback_allowed_hosts",
+        up: |conn| super::loopback_allowed_hosts::init_table(conn),
+    },
 ];
 
 /// Bring `conn` up to the newest ledger version. Idempotent.
@@ -464,6 +469,7 @@ mod tests {
         "file_search_selections",
         "item_aliases",
         "lan_allowed_hosts",
+        "loopback_allowed_hosts",
         "mcp_audit",
         "mcp_permissions",
         "mcp_servers",

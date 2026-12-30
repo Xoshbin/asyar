@@ -167,27 +167,32 @@ fn denied(host: &str, port: u16) -> AppError {
 }
 
 pub fn is_never_allowed(ip: &IpAddr) -> bool {
+    crate::network::loopback_policy::is_loopback_ip(ip) || is_non_loopback_never_allowed(ip)
+}
+
+/// Addresses that are unconditionally forbidden for extensions even when
+/// `network:loopback` is granted: cloud metadata, link-local, unspecified,
+/// multicast, broadcast, and documentation ranges.
+pub fn is_non_loopback_never_allowed(ip: &IpAddr) -> bool {
     if is_cloud_metadata(ip) {
         return true;
     }
     match ip {
         IpAddr::V4(ip) => {
-            ip.is_loopback()
-                || ip.is_link_local()
+            ip.is_link_local()
                 || ip.is_multicast()
                 || ip.is_unspecified()
                 || ip.is_broadcast()
                 || ip.is_documentation()
         }
         IpAddr::V6(ip) => {
-            ip.is_loopback()
-                || ip.is_unspecified()
+            ip.is_unspecified()
                 || ip.is_multicast()
                 || (ip.segments()[0] & 0xffc0) == 0xfe80
                 || (ip.segments()[0] == 0x2001 && ip.segments()[1] == 0x0db8)
                 || ip
                     .to_ipv4_mapped()
-                    .is_some_and(|ip| is_never_allowed(&IpAddr::V4(ip)))
+                    .is_some_and(|ip| is_non_loopback_never_allowed(&IpAddr::V4(ip)))
         }
     }
 }

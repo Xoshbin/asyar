@@ -190,6 +190,25 @@ pub(crate) async fn uninstall(
                     ),
                 }
 
+                // A reinstall must ask the user again before reaching loopback services.
+                match crate::storage::loopback_allowed_hosts::clear_for_extension(
+                    &conn,
+                    extension_id,
+                ) {
+                    Ok(count) => {
+                        if count > 0 {
+                            info!(
+                                "Cleared {} approved loopback hosts for extension '{}'",
+                                count, extension_id
+                            );
+                        }
+                    }
+                    Err(e) => warn!(
+                        "Failed to clear approved loopback hosts for '{}': {}",
+                        extension_id, e
+                    ),
+                }
+
                 match crate::extensions::onboarding_state::clear(&conn, extension_id) {
                     Ok(_) => {
                         info!("Cleared onboarding state for extension '{}'", extension_id);
@@ -416,6 +435,11 @@ pub(crate) async fn uninstall(
     }
 
     run_http_client_cleanup(app_handle, extension_id, "uninstalled");
+
+    // Close all active SSE streams owned by this extension.
+    if let Some(sse_registry) = app_handle.try_state::<crate::network::sse::SseStreamRegistry>() {
+        sse_registry.close_for_extension(extension_id);
+    }
 
     // Close all active WebSockets owned by this extension.
     if let Some(ws_manager) = app_handle.try_state::<crate::network::websocket::WebSocketManager>()
@@ -1365,6 +1389,12 @@ pub(crate) async fn set_enabled(
         }
 
         run_http_client_cleanup(app_handle, extension_id, "disabled");
+
+        // Close active SSE streams. Disabled extensions have no target.
+        if let Some(sse_registry) = app_handle.try_state::<crate::network::sse::SseStreamRegistry>()
+        {
+            sse_registry.close_for_extension(extension_id);
+        }
 
         // Close WebSocket connections. Disabled extensions have no iframe.
         if let Some(ws_manager) =

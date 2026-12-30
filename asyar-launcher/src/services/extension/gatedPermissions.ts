@@ -40,6 +40,7 @@ export const GATED_PERMISSIONS = [
   "media:control",
   "network",
   "network:lan",
+  "network:loopback",
   "network:secrets",
   "notes:manage",
   "notes:read",

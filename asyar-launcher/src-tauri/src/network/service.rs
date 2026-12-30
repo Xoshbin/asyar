@@ -198,10 +198,20 @@ pub struct FetchedBytes {
 pub async fn fetch_scoped(
     req: FetchRequest,
     lan_policy: Option<&crate::network::lan_policy::LanPolicy>,
+    loopback_policy: Option<&crate::network::loopback_policy::LoopbackPolicy>,
     caller_extension_id: Option<&str>,
     client_pool: &ScopedHttpClientPool,
 ) -> Result<serde_json::Value, AppError> {
-    let response = send_scoped(req, false, lan_policy, caller_extension_id, client_pool).await?;
+    let response = send_scoped(
+        req,
+        false,
+        false,
+        lan_policy,
+        loopback_policy,
+        caller_extension_id,
+        client_pool,
+    )
+    .await?;
     response_envelope(response).await
 }
 
@@ -221,7 +231,9 @@ pub async fn fetch_scoped_bytes(
     let response = send_scoped(
         req,
         require_https,
+        false,
         lan_policy,
+        None,
         caller_extension_id,
         client_pool,
     )
@@ -244,10 +256,12 @@ pub async fn fetch_scoped_bytes(
 
 /// Performs the request, following redirects only after re-authorizing every
 /// destination. Returns the final non-redirect response.
-async fn send_scoped(
+pub(crate) async fn send_scoped(
     req: FetchRequest,
     require_https: bool,
+    headers_only_timeout: bool,
     lan_policy: Option<&crate::network::lan_policy::LanPolicy>,
+    loopback_policy: Option<&crate::network::loopback_policy::LoopbackPolicy>,
     caller_extension_id: Option<&str>,
     client_pool: &ScopedHttpClientPool,
 ) -> Result<reqwest::Response, AppError> {
@@ -260,7 +274,12 @@ async fn send_scoped(
 
     for redirect_count in 0..=10 {
         url = canonicalize_request_url(url)?;
-        validate_url_for_ssrf_scheme_and_host(&url)?;
+        if !matches!(url.scheme(), "http" | "https") {
+            return Err(AppError::Other(format!(
+                "URL scheme '{}' is not allowed. Only http and https are permitted.",
+                url.scheme()
+            )));
+        }
         if require_https && url.scheme() != "https" {
             return Err(AppError::Validation(
                 "This request must stay on https://".into(),
@@ -275,7 +294,14 @@ async fn send_scoped(
             .port_or_known_default()
             .ok_or_else(|| AppError::Other("URL has no port".to_string()))?;
         let addresses = resolve_target(&host, port).await?;
-        authorize_fetch_target(&host, port, &addresses, lan_policy, caller_extension_id)?;
+        authorize_fetch_target(
+            &host,
+            port,
+            &addresses,
+            lan_policy,
+            loopback_policy,
+            caller_extension_id,
+        )?;
 
         // Only public destinations may go through a configured proxy: a proxy
         // dials the target itself, so a LAN destination must stay pinned.
@@ -287,7 +313,10 @@ async fn send_scoped(
         let timeout = std::time::Duration::from_millis(req.timeout_ms.unwrap_or(20000));
         let client =
             client_pool.acquire(scope.clone(), route, url.scheme(), &host, port, &addresses)?;
-        let mut request = client.request(method.clone(), url.clone()).timeout(timeout);
+        let mut request = client.request(method.clone(), url.clone());
+        if !headers_only_timeout {
+            request = request.timeout(timeout);
+        }
         for (key, value) in &headers {
             request = request.header(key, value);
         }
@@ -296,7 +325,13 @@ async fn send_scoped(
                 request = request.body(body.clone());
             }
         }
-        let response = request.send().await?;
+        let response = if headers_only_timeout {
+            tokio::time::timeout(timeout, request.send())
+                .await
+                .map_err(|_| AppError::Other(format!("Stream open timed out for '{host}'")))??
+        } else {
+            request.send().await?
+        };
 
         if response.status().is_redirection() {
             if redirect_count == 10 {
@@ -390,30 +425,12 @@ fn request_method(method: Option<&str>) -> reqwest::Method {
     }
 }
 
-fn validate_url_for_ssrf_scheme_and_host(url: &Url) -> Result<(), AppError> {
-    if !matches!(url.scheme(), "http" | "https") {
-        return Err(AppError::Other(format!(
-            "URL scheme '{}' is not allowed. Only http and https are permitted.",
-            url.scheme()
-        )));
-    }
-    let host = url
-        .host_str()
-        .ok_or_else(|| AppError::Other("URL has no host".to_string()))?
-        .trim_end_matches('.');
-    if host.eq_ignore_ascii_case("localhost") {
-        return Err(AppError::Other(
-            "Requests to localhost are not allowed".to_string(),
-        ));
-    }
-    Ok(())
-}
-
 async fn resolve_target(host: &str, port: u16) -> Result<Vec<std::net::SocketAddr>, AppError> {
-    if let Ok(ip) = host.parse::<IpAddr>() {
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    if let Ok(ip) = bare.parse::<IpAddr>() {
         return Ok(vec![std::net::SocketAddr::new(ip, port)]);
     }
-    let addresses: Vec<_> = tokio::net::lookup_host((host, port))
+    let addresses: Vec<_> = tokio::net::lookup_host((bare, port))
         .await
         .map_err(|_| AppError::Other(format!("DNS resolution failed for '{host}'")))?
         .collect();
@@ -430,12 +447,29 @@ pub(crate) fn authorize_resolved_target(
     port: u16,
     addresses: &[std::net::SocketAddr],
     lan_policy: Option<&crate::network::lan_policy::LanPolicy>,
+    loopback_policy: Option<&crate::network::loopback_policy::LoopbackPolicy>,
 ) -> Result<(), AppError> {
     let ips: Vec<_> = addresses.iter().map(std::net::SocketAddr::ip).collect();
-    if ips.iter().any(crate::network::lan_policy::is_never_allowed) {
+    if ips
+        .iter()
+        .any(crate::network::lan_policy::is_non_loopback_never_allowed)
+    {
         return Err(AppError::Permission(format!(
-            "Requests to loopback, link-local, or metadata address '{host}' are not allowed"
+            "Requests to link-local, metadata, or reserved address '{host}' are not allowed"
         )));
+    }
+    let touches_loopback = ips
+        .iter()
+        .any(crate::network::loopback_policy::is_loopback_ip)
+        || crate::network::loopback_policy::is_loopback_host(host);
+    if touches_loopback {
+        return loopback_policy
+            .ok_or_else(|| {
+                AppError::Permission(format!(
+                    "Requests to loopback address '{host}:{port}' require network:loopback"
+                ))
+            })?
+            .authorize(host, port, &ips);
     }
     if ips.iter().any(is_restricted_ip) {
         return lan_policy
@@ -461,11 +495,13 @@ fn authorize_fetch_target(
     port: u16,
     addresses: &[std::net::SocketAddr],
     lan_policy: Option<&crate::network::lan_policy::LanPolicy>,
+    loopback_policy: Option<&crate::network::loopback_policy::LoopbackPolicy>,
     caller_extension_id: Option<&str>,
 ) -> Result<(), AppError> {
-    let result = authorize_resolved_target(host, port, addresses, lan_policy);
+    let result = authorize_resolved_target(host, port, addresses, lan_policy, loopback_policy);
     let legacy_hostname = caller_extension_id != Some("store")
         && lan_policy.is_none()
+        && !crate::network::loopback_policy::is_loopback_host(host)
         && host.parse::<IpAddr>().is_err()
         && !addresses
             .iter()
@@ -708,36 +744,84 @@ mod tests {
     #[test]
     fn resolved_target_requires_lan_scope_and_rejects_public_lan_mixes() {
         let private = ["192.168.1.20:1400".parse().unwrap()];
-        assert!(authorize_resolved_target("speaker.local", 1400, &private, None).is_err());
+        assert!(authorize_resolved_target("speaker.local", 1400, &private, None, None).is_err());
         let policy =
             crate::network::lan_policy::LanPolicy::from_manifest(Some(&serde_json::json!([
                 "speaker.local:1400"
             ])))
             .unwrap();
-        assert!(authorize_resolved_target("speaker.local", 1400, &private, Some(&policy)).is_ok());
+        assert!(
+            authorize_resolved_target("speaker.local", 1400, &private, Some(&policy), None).is_ok()
+        );
         let mixed = [
             "192.168.1.20:1400".parse().unwrap(),
             "8.8.8.8:1400".parse().unwrap(),
         ];
-        assert!(authorize_resolved_target("speaker.local", 1400, &mixed, Some(&policy)).is_err());
+        assert!(
+            authorize_resolved_target("speaker.local", 1400, &mixed, Some(&policy), None).is_err()
+        );
         let public = ["8.8.8.8:443".parse().unwrap()];
-        assert!(authorize_resolved_target("example.com", 443, &public, Some(&policy)).is_ok());
+        assert!(
+            authorize_resolved_target("example.com", 443, &public, Some(&policy), None).is_ok()
+        );
+    }
+
+    #[test]
+    fn resolved_target_allows_loopback_only_with_matching_loopback_policy() {
+        let loopback = ["127.0.0.1:8642".parse().unwrap()];
+        let lan_policy = crate::network::lan_policy::LanPolicy::from_manifest(None).unwrap();
+        assert!(
+            authorize_resolved_target("127.0.0.1", 8642, &loopback, Some(&lan_policy), None)
+                .is_err()
+        );
+        let lb_policy = crate::network::loopback_policy::LoopbackPolicy::from_manifest(Some(
+            &serde_json::json!(["127.0.0.1:8642"]),
+        ))
+        .unwrap();
+        assert!(
+            authorize_resolved_target("127.0.0.1", 8642, &loopback, None, Some(&lb_policy)).is_ok()
+        );
+        assert!(
+            authorize_resolved_target("127.0.0.1", 9000, &loopback, None, Some(&lb_policy))
+                .is_err()
+        );
+        let metadata = ["169.254.169.254:80".parse().unwrap()];
+        assert!(authorize_resolved_target(
+            "169.254.169.254",
+            80,
+            &metadata,
+            None,
+            Some(&lb_policy)
+        )
+        .is_err());
+    }
+
+    #[tokio::test]
+    async fn resolve_target_accepts_bracketed_ipv6_loopback() {
+        let addrs = resolve_target("[::1]", 8642).await.expect("[::1] resolves");
+        assert_eq!(addrs, vec!["[::1]:8642".parse().unwrap()]);
     }
 
     #[test]
     fn store_restricted_targets_require_explicit_lan_grants() {
         for address in ["192.168.1.20:443", "100.101.102.103:443"] {
             let addresses = [address.parse().unwrap()];
-            assert!(
-                authorize_fetch_target("icons.example", 443, &addresses, None, Some("store"))
-                    .is_err()
-            );
+            assert!(authorize_fetch_target(
+                "icons.example",
+                443,
+                &addresses,
+                None,
+                None,
+                Some("store")
+            )
+            .is_err());
             let empty = crate::network::lan_policy::LanPolicy::from_manifest(None).unwrap();
             assert!(authorize_fetch_target(
                 "icons.example",
                 443,
                 &addresses,
                 Some(&empty),
+                None,
                 Some("store")
             )
             .is_err());
@@ -751,6 +835,7 @@ mod tests {
                 443,
                 &addresses,
                 Some(&granted),
+                None,
                 Some("store")
             )
             .is_ok());
@@ -760,6 +845,7 @@ mod tests {
             443,
             &["8.8.8.8:443".parse().unwrap()],
             None,
+            None,
             Some("store")
         )
         .is_ok());
@@ -768,21 +854,30 @@ mod tests {
     #[test]
     fn legacy_extension_without_lan_keeps_reaching_private_hostnames() {
         let private = ["192.168.1.20:9000".parse().unwrap()];
-        assert!(authorize_fetch_target("mealie.home", 9000, &private, None, Some("org.x")).is_ok());
-        let tailscale = ["100.101.102.103:443".parse().unwrap()];
         assert!(
-            authorize_fetch_target("mealie.tail1234.ts.net", 443, &tailscale, None, None).is_ok()
+            authorize_fetch_target("mealie.home", 9000, &private, None, None, Some("org.x"))
+                .is_ok()
         );
+        let tailscale = ["100.101.102.103:443".parse().unwrap()];
+        assert!(authorize_fetch_target(
+            "mealie.tail1234.ts.net",
+            443,
+            &tailscale,
+            None,
+            None,
+            None
+        )
+        .is_ok());
     }
 
     #[test]
     fn legacy_compat_never_opens_literals_or_never_allowed_addresses() {
         let private = ["192.168.1.20:9000".parse().unwrap()];
-        assert!(authorize_fetch_target("192.168.1.20", 9000, &private, None, None).is_err());
+        assert!(authorize_fetch_target("192.168.1.20", 9000, &private, None, None, None).is_err());
         let loopback = ["127.0.0.1:80".parse().unwrap()];
-        assert!(authorize_fetch_target("evil.example", 80, &loopback, None, None).is_err());
+        assert!(authorize_fetch_target("evil.example", 80, &loopback, None, None, None).is_err());
         let metadata = ["169.254.169.254:80".parse().unwrap()];
-        assert!(authorize_fetch_target("evil.example", 80, &metadata, None, None).is_err());
+        assert!(authorize_fetch_target("evil.example", 80, &metadata, None, None, None).is_err());
     }
 
     #[test]
@@ -790,7 +885,8 @@ mod tests {
         let policy = crate::network::lan_policy::LanPolicy::from_manifest(None).unwrap();
         let private = ["192.168.1.20:9000".parse().unwrap()];
         assert!(
-            authorize_fetch_target("mealie.home", 9000, &private, Some(&policy), None).is_err()
+            authorize_fetch_target("mealie.home", 9000, &private, Some(&policy), None, None)
+                .is_err()
         );
     }
 

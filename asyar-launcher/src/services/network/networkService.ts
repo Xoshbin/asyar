@@ -1,5 +1,19 @@
-import { fetchUrl, fetchUrlWithSecrets, wsConnect, wsSend, wsClose } from '../../lib/ipc/commands';
-import { lanDevicesForCaller, lanHostValidate, type LanDevice } from '../../lib/ipc/lanCommands';
+import {
+  fetchUrl,
+  fetchUrlWithSecrets,
+  sseOpen,
+  sseClose,
+  wsConnect,
+  wsSend,
+  wsClose,
+} from '../../lib/ipc/commands';
+import {
+  lanDevicesForCaller,
+  lanHostValidate,
+  loopbackHostsForCaller,
+  loopbackHostValidate,
+  type LanDevice,
+} from '../../lib/ipc/lanCommands';
 import { lanDevicePickerService } from './lanDevicePickerService.svelte';
 import { resolveExtensionName } from '../extension/extensionDispatcher.svelte';
 
@@ -40,6 +54,28 @@ export class NetworkService {
       extensionId,
       extensionName: resolveExtensionName(extensionId),
       mode: 'direct',
+      scope: 'lan',
+      allowManualEntry: false,
+      target,
+    });
+  }
+
+  async listLoopbackHosts(callerExtensionId: string | null): Promise<LanDevice[]> {
+    return loopbackHostsForCaller(callerExtensionId);
+  }
+
+  async requestLoopbackHost(
+    callerExtensionId: string | null,
+    target: LanDevice,
+    originRole?: IframeRole,
+  ): Promise<LanDevice | null> {
+    const extensionId = this.requirePickerCaller(callerExtensionId, originRole);
+    await loopbackHostValidate(target.host, target.port);
+    return lanDevicePickerService.request({
+      extensionId,
+      extensionName: resolveExtensionName(extensionId),
+      mode: 'direct',
+      scope: 'loopback',
       allowManualEntry: false,
       target,
     });
@@ -97,6 +133,34 @@ export class NetworkService {
       callerExtensionId,
       secretRefs: options?.secretRefs,
     });
+  }
+
+  async sseOpen(
+    callerExtensionId: string | null,
+    streamId: string,
+    url: string,
+    options?: {
+      method?: string;
+      headers?: Record<string, string>;
+      body?: string;
+      timeout?: number;
+    },
+    originRole?: IframeRole,
+  ): ReturnType<typeof sseOpen> {
+    return sseOpen({
+      streamId,
+      url,
+      method: options?.method ?? 'GET',
+      headers: options?.headers,
+      body: options?.body,
+      timeoutMs: options?.timeout,
+      callerExtensionId,
+      originRole,
+    });
+  }
+
+  async sseClose(callerExtensionId: string | null, streamId: string): Promise<boolean> {
+    return sseClose(streamId, callerExtensionId);
   }
 
   async wsConnect(

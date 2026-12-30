@@ -234,6 +234,34 @@ export async function wsClose(
   return invokeSafeVoid('ws_close', { socketId, code, reason, callerExtensionId });
 }
 
+export interface SseOpenResponse {
+  streamId: string;
+  status: number;
+  statusText: string;
+  headers: Record<string, string>;
+  ok: boolean;
+}
+
+export async function sseOpen(params: {
+  streamId: string;
+  url: string;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;
+  callerExtensionId: string | null;
+  originRole?: 'view' | 'worker';
+}): Promise<SseOpenResponse> {
+  return invokeSafe<SseOpenResponse>('sse_open', params);
+}
+
+export async function sseClose(
+  streamId: string,
+  callerExtensionId: string | null,
+): Promise<boolean> {
+  return invokeSafe<boolean>('sse_close', { streamId, callerExtensionId });
+}
+
 export type { ScheduleTimerOptions, TimerDescriptor };
 
 export async function shortcutsList(extensionId: string | null): Promise<ShortcutInfo[]> {

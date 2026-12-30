@@ -24,6 +24,12 @@ export const PERMISSION_CATALOG: Record<string, PermissionInfo> = {
       'Connect to local-network devices you approve in Settings. ' +
       'Loopback, link-local, and cloud metadata addresses are always blocked.',
   },
+  'network:loopback': {
+    title: 'Localhost access',
+    description:
+      'Connect to local services running on this computer (localhost / 127.0.0.1 / ::1) ' +
+      'on the specific ports you approve.',
+  },
   'network:secrets': {
     title: 'Send secret references',
     description:

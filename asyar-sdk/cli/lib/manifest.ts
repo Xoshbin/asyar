@@ -298,6 +298,7 @@ export const VALID_PERMISSIONS = [
   'shell:open-path',
   'network',
   'network:lan',
+  'network:loopback',
   'network:secrets',
   'selection:read',
   'storage:read',
@@ -455,6 +456,25 @@ function unsafeOrNonLanIp(ip: { bits: 32 | 128; number: bigint }): boolean {
   return !uniqueLocal || unsafe;
 }
 
+function validateLoopbackEndpoint(endpoint: string): string | null {
+  const ipv6Match = /^\[([^\]]+)\]:(\d+)$/.exec(endpoint);
+  const hostPortMatch = ipv6Match ?? /^([^:]+):(\d+)$/.exec(endpoint);
+  if (!hostPortMatch) {
+    return 'must be localhost:port, 127.x.y.z:port, or [::1]:port';
+  }
+  const host = hostPortMatch[1].trim().replace(/\.$/, '').toLowerCase();
+  const port = Number(hostPortMatch[2]);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return 'port must be between 1 and 65535';
+  }
+  if (host === 'localhost' || host === '::1') return null;
+  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+  if (v4 && Number(v4[1]) === 127 && v4.slice(1).every((n) => Number(n) >= 0 && Number(n) <= 255)) {
+    return null;
+  }
+  return 'must be a loopback address (localhost, 127.0.0.0/8, or [::1])';
+}
+
 function validateLanEndpoint(endpoint: string): string | null {
   let target: string;
   let portText: string;
@@ -597,6 +617,41 @@ export function validateManifest(manifest: AsyarManifest, cwd: string): Validati
     errors.push({
       field: 'permissionArgs.network:lan',
       message: 'requires "network:lan" in permissions',
+    });
+  }
+
+  const loopbackArgs = manifest.permissionArgs?.['network:loopback'];
+  const declaresLoopback = manifest.permissions?.includes('network:loopback') ?? false;
+  if (declaresLoopback) {
+    if (!manifest.permissions?.includes('network')) {
+      errors.push({ field: 'permissions', message: '"network:loopback" requires "network"' });
+    }
+    if (loopbackArgs !== undefined) {
+      if (
+        !Array.isArray(loopbackArgs) ||
+        loopbackArgs.length === 0 ||
+        !loopbackArgs.every((entry): entry is string => typeof entry === 'string')
+      ) {
+        errors.push({
+          field: 'permissionArgs.network:loopback',
+          message: 'must be a non-empty array of loopback host:port strings',
+        });
+      } else {
+        for (const endpoint of loopbackArgs) {
+          const reason = validateLoopbackEndpoint(endpoint);
+          if (reason) {
+            errors.push({
+              field: 'permissionArgs.network:loopback',
+              message: `"${endpoint}" ${reason}`,
+            });
+          }
+        }
+      }
+    }
+  } else if (loopbackArgs !== undefined) {
+    errors.push({
+      field: 'permissionArgs.network:loopback',
+      message: 'requires "network:loopback" in permissions',
     });
   }
 

@@ -6,6 +6,7 @@ export interface LanPickerRequest {
   extensionId: string;
   extensionName: string;
   mode: LanPickerMode;
+  scope?: 'lan' | 'loopback';
   reason?: string;
   serviceTypes?: string[];
   allowManualEntry: boolean;

@@ -200,6 +200,24 @@ impl ExtensionPermissionRegistry {
         let value = self.args_for(extension_id, "network:lan");
         crate::network::lan_policy::LanPolicy::from_manifest(value.as_ref()).map(Some)
     }
+
+    pub fn loopback_policy_manifest(
+        &self,
+        extension_id: &str,
+    ) -> Result<Option<crate::network::loopback_policy::LoopbackPolicy>, AppError> {
+        let has_loopback = self
+            .inner
+            .lock()
+            .map_err(|_| AppError::Lock)?
+            .get(extension_id)
+            .is_some_and(|permissions| permissions.contains("network:loopback"));
+        if !has_loopback {
+            return Ok(None);
+        }
+        self.check(&Some(extension_id.into()), "network")?;
+        let value = self.args_for(extension_id, "network:loopback");
+        crate::network::loopback_policy::LoopbackPolicy::from_manifest(value.as_ref()).map(Some)
+    }
 }
 
 /// Maps an IPC call type string to the required permission.
@@ -239,12 +257,16 @@ fn get_required_permission(call_type: &str) -> Option<&'static str> {
         // Network
         "asyar:api:network:fetch" => Some("network"),
         "asyar:api:network:fetchWithSecrets" => Some("network:secrets"),
+        "asyar:api:network:sseOpen" => Some("network"),
+        "asyar:api:network:sseClose" => Some("network"),
         "asyar:api:network:wsConnect" => Some("network"),
         "asyar:api:network:wsSend" => Some("network"),
         "asyar:api:network:wsClose" => Some("network"),
         "asyar:api:network:listLanDevices" => Some("network:lan"),
         "asyar:api:network:requestLanDevice" => Some("network:lan"),
         "asyar:api:network:requestLanHost" => Some("network:lan"),
+        "asyar:api:network:listLoopbackHosts" => Some("network:loopback"),
+        "asyar:api:network:requestLoopbackHost" => Some("network:loopback"),
         // Web Preview
         "asyar:api:webPreview:createFromUrl" => Some("network"),
         // Opener
