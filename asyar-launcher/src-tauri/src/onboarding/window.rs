@@ -136,12 +136,19 @@ pub fn close_then_show_launcher(app: &AppHandle) -> Result<(), AppError> {
                 std::thread::sleep(std::time::Duration::from_millis(250));
                 // First time the launcher opens: celebrate. Confetti goes up first so the
                 // launcher, summoned after it, ends up key instead of resigning to it.
-                let inner = handle_for_confetti.clone();
-                let _ = handle_for_confetti.run_on_main_thread(move || {
-                    if let Err(e) = crate::confetti::show(&inner) {
-                        log::warn!("[onboarding] confetti failed: {e}");
-                    }
-                });
+                #[cfg(target_os = "macos")]
+                {
+                    let inner = handle_for_confetti.clone();
+                    let _ = handle_for_confetti.run_on_main_thread(move || {
+                        if let Err(e) = crate::confetti::show(&inner) {
+                            log::warn!("[onboarding] confetti failed: {e}");
+                        }
+                    });
+                }
+                #[cfg(not(target_os = "macos"))]
+                if let Err(e) = crate::confetti::show(&handle_for_confetti) {
+                    log::warn!("[onboarding] confetti failed: {e}");
+                }
                 summon();
             });
         }
