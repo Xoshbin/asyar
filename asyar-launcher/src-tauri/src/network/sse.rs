@@ -65,6 +65,7 @@ pub struct SseStreamRegistry {
 struct PendingGuard {
     state: Arc<Mutex<RegistryState>>,
     stream_id: String,
+    expected_gen: u64,
     disarmed: bool,
 }
 
@@ -126,11 +127,7 @@ impl SseStreamRegistry {
         }
     }
 
-    fn reserve(
-        &self,
-        stream_id: &str,
-        extension_id: &str,
-    ) -> Result<(u64, PendingGuard), AppError> {
+    fn reserve(&self, stream_id: &str, extension_id: &str) -> Result<PendingGuard, AppError> {
         let mut state = self.state.lock().map_err(|_| AppError::Lock)?;
         if state.streams.contains_key(stream_id) {
             return Err(AppError::Validation(format!(
@@ -147,21 +144,19 @@ impl SseStreamRegistry {
                 "Too many open streams (max {MAX_STREAMS_PER_EXTENSION})"
             )));
         }
-        let generation = *state.generations.get(extension_id).unwrap_or(&0);
+        let expected_gen = *state.generations.get(extension_id).unwrap_or(&0);
         state.streams.insert(
             stream_id.to_string(),
             StreamEntry::Pending {
                 extension_id: extension_id.to_string(),
             },
         );
-        Ok((
-            generation,
-            PendingGuard {
-                state: self.state.clone(),
-                stream_id: stream_id.to_string(),
-                disarmed: false,
-            },
-        ))
+        Ok(PendingGuard {
+            state: self.state.clone(),
+            stream_id: stream_id.to_string(),
+            expected_gen,
+            disarmed: false,
+        })
     }
 
     fn activate<R: Runtime>(
@@ -171,7 +166,6 @@ impl SseStreamRegistry {
         stream_id: String,
         extension_id: String,
         origin_role: String,
-        expected_gen: u64,
         guard: &mut PendingGuard,
     ) -> Result<(), AppError> {
         // Hold the lock across spawn + insert so a fast stream's cleanup cannot
@@ -182,7 +176,7 @@ impl SseStreamRegistry {
             state.streams.get(&stream_id),
             Some(StreamEntry::Pending { extension_id: owner }) if owner == &extension_id
         );
-        if current_gen != expected_gen || !still_pending {
+        if current_gen != guard.expected_gen || !still_pending {
             guard.disarmed = true;
             if still_pending {
                 state.streams.remove(&stream_id);
@@ -249,7 +243,7 @@ pub async fn open_stream<R: Runtime>(
         "view".to_string()
     };
 
-    let (expected_gen, mut pending_guard) = registry.reserve(&stream_id, caller_extension_id)?;
+    let mut pending_guard = registry.reserve(&stream_id, caller_extension_id)?;
 
     let response = send_scoped(
         req,
@@ -285,7 +279,6 @@ pub async fn open_stream<R: Runtime>(
         stream_id.clone(),
         caller_extension_id.to_string(),
         role,
-        expected_gen,
         &mut pending_guard,
     )?;
 
@@ -437,7 +430,7 @@ mod tests {
     #[test]
     fn registry_rejects_duplicate_ids_and_enforces_owner_on_close() {
         let registry = SseStreamRegistry::new();
-        let (_gen, guard) = registry.reserve("s1", "ext.a").unwrap();
+        let guard = registry.reserve("s1", "ext.a").unwrap();
         assert!(registry.reserve("s1", "ext.a").is_err());
         assert!(registry.reserve("s1", "ext.b").is_err());
         assert!(registry.close("s1", "ext.b").is_err());
@@ -449,11 +442,14 @@ mod tests {
     #[test]
     fn close_for_extension_invalidates_pending_open_and_clears_count() {
         let registry = SseStreamRegistry::new();
-        let (gen, guard) = registry.reserve("s1", "ext.a").unwrap();
+        let guard = registry.reserve("s1", "ext.a").unwrap();
         registry.close_for_extension("ext.a");
         let state = registry.state.lock().unwrap();
         assert!(state.streams.is_empty());
-        assert_ne!(*state.generations.get("ext.a").unwrap_or(&0), gen);
+        assert_ne!(
+            *state.generations.get("ext.a").unwrap_or(&0),
+            guard.expected_gen
+        );
         drop(state);
         drop(guard);
     }
@@ -463,7 +459,7 @@ mod tests {
         let registry = SseStreamRegistry::new();
         let mut guards = Vec::new();
         for i in 0..MAX_STREAMS_PER_EXTENSION {
-            guards.push(registry.reserve(&format!("s{i}"), "ext.a").unwrap().1);
+            guards.push(registry.reserve(&format!("s{i}"), "ext.a").unwrap());
         }
         assert!(registry.reserve("overflow", "ext.a").is_err());
         drop(guards.pop());
