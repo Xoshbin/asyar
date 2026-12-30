@@ -181,14 +181,22 @@ pub fn setup_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
                 app.exit(0);
             }
             "settings" => {
-                if let Err(e) = open_settings_window(app, None, None, false) {
-                    log::warn!("[tray] failed to open settings window: {e}");
-                }
+                // Spawn off the main UI thread: on Windows, building a WebView2 window
+                // directly inside the tray menu callback deadlocks the message loop.
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if let Err(e) = open_settings_window(&handle, None, None, false) {
+                        log::warn!("[tray] failed to open settings window: {e}");
+                    }
+                });
             }
             "check-updates" => {
-                if let Err(e) = open_settings_window(app, Some("about"), None, true) {
-                    log::warn!("[tray] failed to open settings window for updates: {e}");
-                }
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if let Err(e) = open_settings_window(&handle, Some("about"), None, true) {
+                        log::warn!("[tray] failed to open settings window for updates: {e}");
+                    }
+                });
             }
             // No catch-all: extension items live on their own trays and are
             // handled by `crate::extension_tray::backend`. Unknown ids here

@@ -96,8 +96,10 @@ pub fn dismiss_onboarding(app: AppHandle) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Must be `async` so Tauri runs it off the main UI thread: on Windows, calling
+/// `WebviewWindowBuilder::build()` synchronously on the main thread deadlocks WebView2.
 #[tauri::command]
-pub fn reset_onboarding(
+pub async fn reset_onboarding(
     app: AppHandle,
     cursor: State<'_, OnboardingCursor>,
 ) -> Result<(), AppError> {
