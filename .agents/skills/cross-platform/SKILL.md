@@ -110,7 +110,7 @@ Asyar has multiple independent webviews (`main`, `settings`, `onboarding`, `hud`
   html[data-platform='win32'] .foo,
   html[data-platform='windows'] .foo { ... }
   ```
-- **Never set an opaque root background**: Platform layers own window composition (`NSPanel` + `apply_vibrancy` on macOS, `apply_blur` + `--win-acrylic-tint` + `backdrop-filter: none` on Windows, opaque surfaces on Linux). See `.agents/skills/design-language/SKILL.md`.
+- **Never set an opaque root background**: Platform layers own window composition (`NSPanel` + `apply_vibrancy` on macOS, `apply_blur` + `--win-acrylic-tint` + `backdrop-filter: none` on Windows, `--surface-alpha` defaulting to `1` on Linux with `backdrop-filter: none`). See `.agents/skills/design-language/SKILL.md`.
 
 ### Window Show / Hide / Focus
 

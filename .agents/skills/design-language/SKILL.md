@@ -168,7 +168,7 @@ Light Mode) with `--radius-lg` (`10px`), over a soft neutral canvas
 inset `--separator` hairlines (`left: var(--space-5); right: var(--space-5)`).
 
 Never set an opaque background on the root container — platform overrides
-(macOS transparency, Windows Acrylic, opaque Linux) handle that automatically.
+(macOS transparency, Windows Acrylic, Linux solid-by-default `--surface-alpha`) handle that automatically.
 **Elevation is a scalar, not a stack:** a popup opened from a card is still
 one popup, not a card plus a popup. If you want a fourth level, what you
 actually want is `--scrim` to push the thing beneath it back.

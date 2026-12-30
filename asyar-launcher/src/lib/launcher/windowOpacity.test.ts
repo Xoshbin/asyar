@@ -5,6 +5,7 @@ describe('resolveWindowOpacity', () => {
   it('keeps each platform on its current look by default', () => {
     expect(resolveWindowOpacity({}, 'macos')).toBe(65);
     expect(resolveWindowOpacity({}, 'windows')).toBe(85);
+    expect(resolveWindowOpacity({}, 'other')).toBe(100);
   });
 
   it('snaps and clamps the stored value', () => {

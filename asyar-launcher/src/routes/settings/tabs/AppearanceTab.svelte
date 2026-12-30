@@ -215,25 +215,22 @@
         onchange={(value) => selectUiScale(Number(value))}
       />
     </SettingsRow>
-    <!-- Linux has no native blur to tune. -->
-    {#if platform !== 'other'}
-      <SettingsRow
+    <SettingsRow
+      label={t('settings.appearance.window_opacity')}
+      description={activeThemeId
+        ? t('settings.appearance.window_opacity_theme_hint')
+        : t('settings.appearance.window_opacity_description')}
+    >
+      <SettingsRangeSlider
+        {...WINDOW_OPACITY_RANGE}
+        value={windowOpacity}
+        suffix="%"
         label={t('settings.appearance.window_opacity')}
-        description={activeThemeId
-          ? t('settings.appearance.window_opacity_theme_hint')
-          : t('settings.appearance.window_opacity_description')}
-      >
-        <SettingsRangeSlider
-          {...WINDOW_OPACITY_RANGE}
-          value={windowOpacity}
-          suffix="%"
-          label={t('settings.appearance.window_opacity')}
-          disabled={!!activeThemeId}
-          onchange={previewWindowOpacity}
-          oncommit={commitWindowOpacity}
-        />
-      </SettingsRow>
-    {/if}
+        disabled={!!activeThemeId}
+        onchange={previewWindowOpacity}
+        oncommit={commitWindowOpacity}
+      />
+    </SettingsRow>
     <ListDensitySettings />
     {#if handler.selectedLaunchView === 'compact'}
       <SettingsRow

@@ -28,6 +28,7 @@ The Appearance tab gives you a larger visual picker for the same settings:
 
 - **App Theme** — Three large swatches for System, Light, and Dark. Click one to apply it.
 - **Launch View** — Visual preview cards for Default and Compact window modes. Click one to switch immediately.
+- **Window Opacity** — Controls how much of the desktop shows through the launcher window (`100%` is solid and disables native blur on macOS/Windows). Defaults to `65%` on macOS, `85%` on Windows, and `100%` on Linux so text stays readable on desktops without compositor blur. On Linux compositors that support blur (such as Hyprland, SwayFX, KDE Plasma, or Picom), lower this slider to enable transparency. Custom themes manage their own opacity.
 - **Custom Themes** — If you have installed custom themes from the store, they appear here as selectable tiles alongside the built-in Default theme.
 
 ## Shortcuts
