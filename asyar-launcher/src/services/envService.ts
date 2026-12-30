@@ -27,5 +27,5 @@ class EnvService {
   }
 }
 
-export const SUPPORTED_SDK_VERSION = '4.26.0';
+export const SUPPORTED_SDK_VERSION = '4.27.0';
 export const envService = new EnvService();
