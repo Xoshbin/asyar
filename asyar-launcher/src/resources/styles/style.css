@@ -453,10 +453,12 @@ body {
 
 /* macOS launcher: WKWebView is pinned at 480, NSWindow is cropped around it
    (platform/macos.rs). Freezing the height chain keeps the DOM static — using
-   100vh would force WebKit to re-lay out on every setFrame. */
-html[data-platform='macos'],
-html[data-platform='macos'] body,
-html[data-platform='macos'] .app-root {
+   100vh would force WebKit to re-lay out on every setFrame. Scoped to the
+   launcher window: any other window would be clipped to 480px by the
+   overflow: hidden on html and body. */
+html[data-platform='macos'][data-window='launcher'],
+html[data-platform='macos'][data-window='launcher'] body,
+html[data-platform='macos'][data-window='launcher'] .app-root {
   height: 480px;
 }
 
