@@ -64,3 +64,34 @@ export async function lanHostValidate(host: string, port: number): Promise<void>
 export async function lanDevicesForCaller(callerExtensionId: string | null): Promise<LanDevice[]> {
   return invokeRaw<LanDevice[]>('lan_devices_for_caller', { callerExtensionId });
 }
+
+export async function loopbackHostsList(extensionId: string): Promise<LanAllowedHost[]> {
+  return invokeRaw<LanAllowedHost[]>('loopback_hosts_list', { extensionId });
+}
+
+export async function loopbackHostsAdd(
+  extensionId: string,
+  host: string,
+  port: number,
+  label: string,
+): Promise<LanAllowedHost> {
+  return invokeRaw<LanAllowedHost>('loopback_hosts_add', { extensionId, host, port, label });
+}
+
+export async function loopbackHostsRemove(
+  extensionId: string,
+  host: string,
+  port: number,
+): Promise<boolean> {
+  return invokeRaw<boolean>('loopback_hosts_remove', { extensionId, host, port });
+}
+
+export async function loopbackHostValidate(host: string, port: number): Promise<void> {
+  return invokeRaw<void>('loopback_host_validate', { host, port });
+}
+
+export async function loopbackHostsForCaller(
+  callerExtensionId: string | null,
+): Promise<LanDevice[]> {
+  return invokeRaw<LanDevice[]>('loopback_hosts_for_caller', { callerExtensionId });
+}

@@ -132,6 +132,99 @@ pub async fn lan_host_validate(host: String, port: u16) -> Result<(), AppError> 
     Ok(())
 }
 
+#[tauri::command]
+pub async fn loopback_hosts_for_caller(
+    caller_extension_id: Option<String>,
+    registry: State<'_, ExtensionPermissionRegistry>,
+    store: State<'_, DataStore>,
+) -> Result<Vec<LanDeviceRef>, AppError> {
+    registry.check(&caller_extension_id, "network:loopback")?;
+    let Some(extension_id) = caller_extension_id else {
+        return Ok(Vec::new());
+    };
+    let conn = store.conn()?;
+    let rows = crate::storage::loopback_allowed_hosts::list(&conn, &extension_id)?;
+    Ok(rows
+        .iter()
+        .map(|row| LanDeviceRef {
+            host: row.host.clone(),
+            port: row.port,
+            label: row.label.clone(),
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn loopback_hosts_list(
+    extension_id: String,
+    store: State<'_, DataStore>,
+) -> Result<Vec<crate::storage::loopback_allowed_hosts::LoopbackAllowedHost>, AppError> {
+    let conn = store.conn()?;
+    Ok(crate::storage::loopback_allowed_hosts::list(
+        &conn,
+        &extension_id,
+    )?)
+}
+
+#[tauri::command]
+pub async fn loopback_hosts_add(
+    extension_id: String,
+    host: String,
+    port: u16,
+    label: String,
+    store: State<'_, DataStore>,
+) -> Result<crate::storage::loopback_allowed_hosts::LoopbackAllowedHost, AppError> {
+    let host = crate::network::loopback_policy::normalize_host(&host);
+    let formatted = if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    };
+    crate::network::loopback_policy::LoopbackPolicy::from_manifest(Some(&serde_json::json!([
+        formatted
+    ])))?;
+    let conn = store.conn()?;
+    Ok(crate::storage::loopback_allowed_hosts::add(
+        &conn,
+        &extension_id,
+        &host,
+        port,
+        &label,
+    )?)
+}
+
+#[tauri::command]
+pub async fn loopback_hosts_remove(
+    app_handle: AppHandle,
+    extension_id: String,
+    host: String,
+    port: u16,
+    store: State<'_, DataStore>,
+) -> Result<bool, AppError> {
+    let removed = {
+        let conn = store.conn()?;
+        crate::storage::loopback_allowed_hosts::remove(&conn, &extension_id, &host, port)?
+    };
+    if removed {
+        crate::network::client_pool::evict_managed_extension(&app_handle, &extension_id);
+    }
+    Ok(removed)
+}
+
+#[tauri::command]
+pub async fn loopback_host_validate(host: String, port: u16) -> Result<(), AppError> {
+    let normalized = crate::network::loopback_policy::normalize_host(&host);
+    let formatted = if normalized.contains(':') {
+        format!("[{normalized}]:{port}")
+    } else {
+        format!("{normalized}:{port}")
+    };
+    crate::network::loopback_policy::LoopbackPolicy::from_manifest(Some(&serde_json::json!([
+        formatted
+    ])))?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

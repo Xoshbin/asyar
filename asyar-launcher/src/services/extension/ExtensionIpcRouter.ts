@@ -347,9 +347,13 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   // network
   'network:fetch': ['url', 'options'],
   'network:fetchWithSecrets': ['url', 'options'],
+  'network:sseOpen': ['streamId', 'url', 'options'],
+  'network:sseClose': ['streamId'],
   'network:wsConnect': ['socketId', 'url', 'headers'],
   'network:requestLanDevice': ['options'],
   'network:requestLanHost': ['target'],
+  'network:listLoopbackHosts': [],
+  'network:requestLoopbackHost': ['target'],
   'network:wsSend': ['socketId', 'message'],
   'network:wsClose': ['socketId', 'code', 'reason'],
   'network:listLanDevices': [],
@@ -777,7 +781,13 @@ export class ExtensionIpcRouter {
     }
     if (
       ns === 'network' &&
-      new Set(['wsConnect', 'requestLanDevice', 'requestLanHost']).has(methodName) &&
+      new Set([
+        'sseOpen',
+        'wsConnect',
+        'requestLanDevice',
+        'requestLanHost',
+        'requestLoopbackHost',
+      ]).has(methodName) &&
       originRole
     ) {
       args = [...args, originRole];

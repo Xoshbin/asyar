@@ -138,7 +138,7 @@ async fn connect_ws_stream(
     // same authorizer guards the HTTP `fetch` path, so the LAN rules, the
     // never-allowed blocklist, and the all-addresses rebinding defense cannot
     // drift between the two transports.
-    crate::network::service::authorize_resolved_target(host, port, &addrs, lan_policy)?;
+    crate::network::service::authorize_resolved_target(host, port, &addrs, lan_policy, None)?;
 
     // Connect TcpStream directly to the pre-validated SocketAddr (DNS-rebinding safe)
     let tcp_stream = tokio::net::TcpStream::connect(addrs[0])

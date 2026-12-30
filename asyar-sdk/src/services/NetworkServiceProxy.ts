@@ -2,6 +2,8 @@ import type {
   INetworkService,
   RequestOptions,
   NetworkResponse,
+  StreamRequestOptions,
+  IStreamHandle,
   WebSocketOptions,
   IWebSocketHandle,
   LanDevice,
@@ -32,6 +34,18 @@ export class NetworkServiceProxy extends BaseServiceProxy implements INetworkSer
     );
   }
 
+  async listLoopbackHosts(): Promise<LanDevice[]> {
+    return this.broker.invoke('network:listLoopbackHosts', {}) as Promise<LanDevice[]>;
+  }
+
+  async requestLoopbackHost(target: RequestLanHostTarget): Promise<LanDevice | null> {
+    return this.invoke<LanDevice | null>(
+      'network:requestLoopbackHost',
+      { target },
+      NetworkServiceProxy.PICKER_TIMEOUT_MS,
+    );
+  }
+
   async fetch(url: string, options?: RequestOptions): Promise<NetworkResponse> {
     const { secretRefs: _secretRefs, ...plainOptions } = options ?? {};
     const invokePromise = options?.secretRefs?.length
@@ -45,6 +59,91 @@ export class NetworkServiceProxy extends BaseServiceProxy implements INetworkSer
       ),
     );
     return Promise.race([invokePromise, timeoutPromise]) as Promise<NetworkResponse>;
+  }
+
+  async fetchStream(url: string, options?: StreamRequestOptions): Promise<IStreamHandle> {
+    const streamId = `sse_${Math.random().toString(36).slice(2)}_${Date.now()}`;
+    const chunkListeners = new Set<(chunk: string) => void>();
+    const errorListeners = new Set<(error: string) => void>();
+    const closeListeners = new Set<() => void>();
+    let closed = false;
+
+    const fireCloseOnce = (): void => {
+      if (closed) return;
+      closed = true;
+      this.broker.off('asyar:event:network:sse:push', listener);
+      closeListeners.forEach((cb) => cb());
+    };
+
+    const listener = (payload: unknown): void => {
+      const p = payload as {
+        stream_id?: string;
+        event_type?: string;
+        data?: string;
+      };
+      if (p?.stream_id !== streamId) return;
+      switch (p.event_type) {
+        case 'chunk':
+          if (p.data !== undefined) {
+            chunkListeners.forEach((cb) => cb(p.data!));
+          }
+          break;
+        case 'error':
+          if (p.data !== undefined) {
+            errorListeners.forEach((cb) => cb(p.data!));
+          }
+          break;
+        case 'close':
+          fireCloseOnce();
+          break;
+      }
+    };
+
+    this.broker.on('asyar:event:network:sse:push', listener);
+
+    let opened: {
+      streamId: string;
+      status: number;
+      statusText: string;
+      headers: Record<string, string>;
+      ok: boolean;
+    };
+    try {
+      opened = (await this.broker.invoke('network:sseOpen', {
+        streamId,
+        url,
+        options: options ?? {},
+      })) as typeof opened;
+    } catch (err) {
+      this.broker.off('asyar:event:network:sse:push', listener);
+      throw err;
+    }
+
+    const broker = this.broker;
+    return {
+      streamId: opened.streamId,
+      status: opened.status,
+      statusText: opened.statusText,
+      headers: opened.headers,
+      ok: opened.ok,
+      async close(): Promise<void> {
+        fireCloseOnce();
+        await broker.invoke('network:sseClose', { streamId });
+      },
+      onChunk(callback: (chunk: string) => void): () => void {
+        chunkListeners.add(callback);
+        return () => chunkListeners.delete(callback);
+      },
+      onError(callback: (error: string) => void): () => void {
+        errorListeners.add(callback);
+        return () => errorListeners.delete(callback);
+      },
+      onClose(callback: () => void): () => void {
+        closeListeners.add(callback);
+        if (closed) callback();
+        return () => closeListeners.delete(callback);
+      },
+    };
   }
 
   async connectWebSocket(url: string, options?: WebSocketOptions): Promise<IWebSocketHandle> {

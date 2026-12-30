@@ -220,6 +220,23 @@ pub(crate) fn build_lan_policy(
     Ok(Some(policy))
 }
 
+pub(crate) fn build_loopback_policy(
+    registry: &crate::permissions::ExtensionPermissionRegistry,
+    store: &DataStore,
+    extension_id: Option<&str>,
+) -> Result<Option<crate::network::loopback_policy::LoopbackPolicy>, AppError> {
+    let Some(id) = extension_id else {
+        return Ok(None);
+    };
+    let Some(mut policy) = registry.loopback_policy_manifest(id)? else {
+        return Ok(None);
+    };
+    let conn = store.conn()?;
+    let user_hosts = crate::storage::loopback_allowed_hosts::list(&conn, id)?;
+    policy.merge_user_hosts(&user_hosts);
+    Ok(Some(policy))
+}
+
 /// Performs an outbound HTTP request and returns the JSON response body.
 /// Thin wrapper: enforces the per-extension `network` permission and the
 /// SSRF guard, then delegates to `network::service::fetch`.
@@ -238,6 +255,7 @@ pub async fn fetch_url(
 ) -> Result<serde_json::Value, AppError> {
     registry.check(&caller_extension_id, "network")?;
     let lan_policy = build_lan_policy(&registry, &store, caller_extension_id.as_deref())?;
+    let loopback_policy = build_loopback_policy(&registry, &store, caller_extension_id.as_deref())?;
 
     crate::network::service::fetch_scoped(
         crate::network::service::FetchRequest {
@@ -248,10 +266,71 @@ pub async fn fetch_url(
             timeout_ms,
         },
         lan_policy.as_ref(),
+        loopback_policy.as_ref(),
         caller_extension_id.as_deref(),
         client_pool.inner(),
     )
     .await
+}
+
+/// Opens a scoped Server-Sent Events (SSE) / streaming HTTP request.
+/// Returns headers immediately and pushes body chunks via `asyar:event:network:sse`.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn sse_open(
+    app: tauri::AppHandle,
+    stream_id: String,
+    url: String,
+    method: Option<String>,
+    headers: Option<HashMap<String, String>>,
+    body: Option<String>,
+    timeout_ms: Option<u64>,
+    caller_extension_id: Option<String>,
+    origin_role: Option<String>,
+    registry: tauri::State<'_, crate::permissions::ExtensionPermissionRegistry>,
+    store: tauri::State<'_, DataStore>,
+    client_pool: tauri::State<'_, crate::network::client_pool::ScopedHttpClientPool>,
+    sse_registry: tauri::State<'_, crate::network::sse::SseStreamRegistry>,
+) -> Result<crate::network::sse::SseOpenResponse, AppError> {
+    registry.check(&caller_extension_id, "network")?;
+    let extension_id = caller_extension_id
+        .clone()
+        .ok_or_else(|| AppError::Permission("SSE streaming requires an extension caller".into()))?;
+    let lan_policy = build_lan_policy(&registry, &store, Some(&extension_id))?;
+    let loopback_policy = build_loopback_policy(&registry, &store, Some(&extension_id))?;
+
+    crate::network::sse::open_stream(
+        app,
+        sse_registry.inner(),
+        stream_id,
+        crate::network::service::FetchRequest {
+            url,
+            method,
+            headers,
+            body,
+            timeout_ms,
+        },
+        lan_policy.as_ref(),
+        loopback_policy.as_ref(),
+        &extension_id,
+        origin_role.unwrap_or_else(|| "view".into()),
+        client_pool.inner(),
+    )
+    .await
+}
+
+/// Closes an active SSE stream owned by the calling extension.
+#[tauri::command]
+pub async fn sse_close(
+    stream_id: String,
+    caller_extension_id: Option<String>,
+    registry: tauri::State<'_, crate::permissions::ExtensionPermissionRegistry>,
+    sse_registry: tauri::State<'_, crate::network::sse::SseStreamRegistry>,
+) -> Result<bool, AppError> {
+    registry.check(&caller_extension_id, "network")?;
+    let extension_id = caller_extension_id
+        .ok_or_else(|| AppError::Permission("SSE close requires an extension caller".into()))?;
+    sse_registry.close(&stream_id, &extension_id)
 }
 
 /// Permission gate for remote extension icons. The owner must be a real

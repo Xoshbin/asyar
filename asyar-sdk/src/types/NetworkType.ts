@@ -44,6 +44,25 @@ export interface WebSocketOptions {
   headers?: Record<string, string>;
 }
 
+export interface StreamRequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  headers?: Record<string, string>;
+  body?: string;
+  timeout?: number; // ms, optional connect/request timeout
+}
+
+export interface IStreamHandle {
+  readonly streamId: string;
+  readonly status: number;
+  readonly statusText: string;
+  readonly headers: Record<string, string>;
+  readonly ok: boolean;
+  close(): Promise<void>;
+  onChunk(callback: (chunk: string) => void): () => void;
+  onError(callback: (error: string) => void): () => void;
+  onClose(callback: () => void): () => void;
+}
+
 export interface IWebSocketHandle {
   readonly socketId: string;
   send(data: string): Promise<void>;
@@ -58,6 +77,9 @@ export interface INetworkService {
   listLanDevices(): Promise<LanDevice[]>;
   requestLanDevice(options?: RequestLanDeviceOptions): Promise<LanDevice | null>;
   requestLanHost(target: RequestLanHostTarget): Promise<LanDevice | null>;
+  listLoopbackHosts(): Promise<LanDevice[]>;
+  requestLoopbackHost(target: RequestLanHostTarget): Promise<LanDevice | null>;
   fetch(url: string, options?: RequestOptions): Promise<NetworkResponse>;
+  fetchStream(url: string, options?: StreamRequestOptions): Promise<IStreamHandle>;
   connectWebSocket(url: string, options?: WebSocketOptions): Promise<IWebSocketHandle>;
 }

@@ -45,6 +45,7 @@ import { appEventsBridge } from './appEvents/appEventsBridge.svelte';
 import { indexEventsBridge } from './applicationIndex/indexEventsBridge.svelte';
 import { browserEventsBridge } from './browser/browserEventsBridge.svelte';
 import { fsWatcherBridge } from './fsWatcher/fsWatcherBridge.svelte';
+import { networkSsePushBridge } from './network/networkSsePushBridge.svelte';
 import { networkWsPushBridge } from './network/networkWsPushBridge.svelte';
 import { stateChangedBridge } from './extensionState/stateChangedBridge.svelte';
 import { rpcReplyBridge } from './extensionState/rpcReplyBridge.svelte';
@@ -231,6 +232,9 @@ export const appInitializer = {
       });
       fsWatcherBridge.init().catch((err: any) => {
         logService.warn(`fsWatcherBridge init failed: ${err}`);
+      });
+      networkSsePushBridge.init().catch((err: any) => {
+        logService.warn(`networkSsePushBridge init failed: ${err}`);
       });
       networkWsPushBridge.init().catch((err: any) => {
         logService.warn(`networkWsPushBridge init failed: ${err}`);

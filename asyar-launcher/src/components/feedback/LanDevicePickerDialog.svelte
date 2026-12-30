@@ -7,6 +7,7 @@
   import {
     lanHostValidate,
     lanHostsAdd,
+    loopbackHostsAdd,
     type DiscoveredDevice,
     type LanDevice,
   } from '../../lib/ipc/lanCommands';
@@ -111,7 +112,8 @@
     busy = true;
     generalError = '';
     try {
-      const added = await lanHostsAdd(
+      const addHost = request.scope === 'loopback' ? loopbackHostsAdd : lanHostsAdd;
+      const added = await addHost(
         request.extensionId,
         request.target.host,
         request.target.port,

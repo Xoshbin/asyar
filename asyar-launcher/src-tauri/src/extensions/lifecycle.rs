@@ -190,6 +190,25 @@ pub(crate) async fn uninstall(
                     ),
                 }
 
+                // A reinstall must ask the user again before reaching loopback services.
+                match crate::storage::loopback_allowed_hosts::clear_for_extension(
+                    &conn,
+                    extension_id,
+                ) {
+                    Ok(count) => {
+                        if count > 0 {
+                            info!(
+                                "Cleared {} approved loopback hosts for extension '{}'",
+                                count, extension_id
+                            );
+                        }
+                    }
+                    Err(e) => warn!(
+                        "Failed to clear approved loopback hosts for '{}': {}",
+                        extension_id, e
+                    ),
+                }
+
                 match crate::extensions::onboarding_state::clear(&conn, extension_id) {
                     Ok(_) => {
                         info!("Cleared onboarding state for extension '{}'", extension_id);

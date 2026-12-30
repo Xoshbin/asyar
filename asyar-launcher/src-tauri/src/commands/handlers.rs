@@ -470,6 +470,8 @@ macro_rules! system_commands {
                 $crate::commands::fetch_url_with_secrets,
                 $crate::commands::fetch_remote_icon,
                 $crate::commands::fetch_portal_favicon,
+                $crate::commands::sse_open,
+                $crate::commands::sse_close,
                 $crate::commands::ws_connect,
                 $crate::commands::ws_send,
                 $crate::commands::ws_close,
@@ -479,6 +481,11 @@ macro_rules! system_commands {
                 $crate::network::commands::scan_lan_devices,
                 $crate::network::commands::lan_host_validate,
                 $crate::network::commands::lan_devices_for_caller,
+                $crate::network::commands::loopback_hosts_list,
+                $crate::network::commands::loopback_hosts_add,
+                $crate::network::commands::loopback_hosts_remove,
+                $crate::network::commands::loopback_host_validate,
+                $crate::network::commands::loopback_hosts_for_caller,
             )
         )
     };
