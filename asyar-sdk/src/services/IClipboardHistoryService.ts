@@ -28,6 +28,7 @@ export interface IClipboardHistoryService {
   unsubscribeCapture(): Promise<void>;
   formatClipboardItem(item: ClipboardHistoryItem): string;
   pasteItem(item: ClipboardHistoryItem): Promise<void>;
+  /** @deprecated Use `context.hideLauncher()` instead. Remove in 0.2.0. */
   hideWindow(): Promise<void>;
   simulatePaste(): Promise<boolean>;
   writeToClipboard(item: ClipboardHistoryItem): Promise<void>;

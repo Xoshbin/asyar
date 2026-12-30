@@ -69,6 +69,8 @@ await clipboard.writeText(value);
 await feedback.showHUD('Copied');
 ```
 
+To close the launcher without showing a HUD (for example when a "show confirmation" setting is off), call `context.hideLauncher()` instead — it requires no permission and works from both views and workers.
+
 Use `confirmAlert()` for a blocking decision before a destructive or sensitive action. HUDs and confirmation dialogs are not replacements for Feedback Bar messages.
 
 ## Notifications

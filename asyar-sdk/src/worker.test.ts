@@ -170,6 +170,18 @@ describe('asyar-sdk/worker — entry surface', () => {
     expect(mod.ExtensionContext).toBeTypeOf('function');
     delete (self as any).__ASYAR_ROLE__;
   });
+
+  it('exposes hideLauncher and posts asyar:window:hide', async () => {
+    const parentPostMessage = vi.fn();
+    Object.defineProperty(window, 'parent', {
+      value: { postMessage: parentPostMessage },
+      configurable: true,
+    });
+    const { ExtensionContext } = await import('./worker');
+    const ctx = new ExtensionContext();
+    ctx.hideLauncher();
+    expect(parentPostMessage).toHaveBeenCalledWith({ type: 'asyar:window:hide' }, '*');
+  });
 });
 
 it('registers the worker context for initial and live preference delivery', async () => {
