@@ -67,6 +67,7 @@ import viteConfigTmpl from './template/vite.config.ts.tmpl?raw';
 import viteConfigLegacyTmpl from './template/vite.config.legacy.ts.tmpl?raw';
 import tsconfigTmpl from './template/tsconfig.json.tmpl?raw';
 import readmeTmpl from './template/README.md.tmpl?raw';
+import agentsMdTmpl from './template/AGENTS.md.tmpl?raw';
 import viewHtmlTmpl from './template/view.html.tmpl?raw';
 import workerHtmlTmpl from './template/worker.html.tmpl?raw';
 
@@ -159,6 +160,9 @@ export async function generateExtension(options: ScaffoldOptions): Promise<void>
   await writeTextFile(`${location}/tsconfig.json`, populate(tsconfigTmpl));
   await writeTextFile(`${location}/.gitignore`, 'node_modules\ndist\n.env\n*.zip\n');
   await writeTextFile(`${location}/README.md`, populate(readmeTmpl));
+  if (!(await exists(`${location}/AGENTS.md`))) {
+    await writeTextFile(`${location}/AGENTS.md`, populate(agentsMdTmpl));
+  }
 
   // ── src/ directory ────────────────────────────────────────────────────────
   if (!(await exists(`${location}/src`))) {

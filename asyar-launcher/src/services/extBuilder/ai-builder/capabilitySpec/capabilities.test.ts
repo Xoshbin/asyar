@@ -130,4 +130,36 @@ describe('capabilities.json sync guard', () => {
     expect(md).toContain('tools:register');
     expect(md.length).toBeGreaterThan(200);
   });
+
+  it('keeps the packaged asyar-sdk agent skill in sync with the canonical spec', () => {
+    const skillDir = resolve(__dirname, '../../../../../../asyar-sdk/skills/asyar-extension');
+    const skillMd = readFileSync(resolve(skillDir, 'SKILL.md'), 'utf-8');
+    expect(skillMd).toContain('name: asyar-extension');
+    expect(skillMd).toContain('asyar validate');
+    expect(skillMd).toContain('asyar dev');
+
+    for (const file of ['asyar-authoring.md', 'capabilities.json']) {
+      const canonical = readFileSync(resolve(__dirname, file), 'utf-8');
+      const synced = readFileSync(resolve(skillDir, 'references', file), 'utf-8');
+      expect(synced, `${file} drifted — run pnpm --filter asyar-sdk gen:agent-skill`).toBe(
+        canonical,
+      );
+    }
+
+    const manifestSource = readFileSync(
+      resolve(__dirname, '../../../../../../asyar-sdk/cli/lib/manifest.ts'),
+      'utf-8',
+    );
+    const match = manifestSource.match(
+      /export const VALID_PERMISSIONS\s*=\s*\[([\s\S]*?)\]\s*as const;/,
+    );
+    expect(match).not.toBeNull();
+    const expectedValidPermissions = [...match![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    const syncedValid = JSON.parse(
+      readFileSync(resolve(skillDir, 'references', 'valid-permissions.json'), 'utf-8'),
+    ) as { permissions: string[] };
+    expect(syncedValid.permissions).toEqual(expectedValidPermissions);
+    expect(syncedValid.permissions).toContain('shell:open-path');
+    expect(syncedValid.permissions).toContain('calculator:evaluate');
+  });
 });
