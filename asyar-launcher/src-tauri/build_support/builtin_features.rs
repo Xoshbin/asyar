@@ -58,6 +58,7 @@ pub fn stage_builtin_features(features_source_dir: &Path, staging_dir: &Path) {
 }
 
 fn sync_dir(src: &Path, dest: &Path) {
+    remove_if_wrong_type(dest, true);
     std::fs::create_dir_all(dest)
         .unwrap_or_else(|e| panic!("Failed to create asset staging dir {:?}: {}", dest, e));
 
@@ -92,6 +93,7 @@ fn sync_dir(src: &Path, dest: &Path) {
 }
 
 fn copy_if_changed(src: &Path, dest: &Path) {
+    remove_if_wrong_type(dest, false);
     let src_bytes =
         std::fs::read(src).unwrap_or_else(|e| panic!("Failed to read {:?}: {}", src, e));
     let unchanged = std::fs::read(dest)
@@ -100,5 +102,20 @@ fn copy_if_changed(src: &Path, dest: &Path) {
     if !unchanged {
         std::fs::write(dest, src_bytes)
             .unwrap_or_else(|e| panic!("Failed to write {:?} -> {:?}: {}", src, dest, e));
+    }
+}
+
+fn remove_if_wrong_type(path: &Path, expect_dir: bool) {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return;
+    };
+    if meta.is_dir() != expect_dir {
+        if meta.is_dir() {
+            std::fs::remove_dir_all(path)
+                .unwrap_or_else(|e| panic!("Failed to remove stale dir {:?}: {}", path, e));
+        } else {
+            std::fs::remove_file(path)
+                .unwrap_or_else(|e| panic!("Failed to remove stale file {:?}: {}", path, e));
+        }
     }
 }

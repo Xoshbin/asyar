@@ -45,3 +45,51 @@ fn stages_manifests_and_complete_asset_trees() {
 
     fs::remove_dir_all(temp_dir).unwrap();
 }
+
+#[test]
+fn handles_file_to_dir_and_dir_to_file_transitions() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "asyar-builtin-staging-transitions-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let source = temp_dir.join("source");
+    let staged = temp_dir.join("staged");
+    let feature = source.join("agents");
+    fs::create_dir_all(feature.join("assets")).unwrap();
+    fs::write(feature.join("manifest.json"), b"manifest").unwrap();
+
+    // Start with assets/node as a file.
+    fs::write(feature.join("assets/node"), b"file-v1").unwrap();
+    builtin_features::stage_builtin_features(&source, &staged);
+    assert_eq!(
+        fs::read(staged.join("agents/assets/node")).unwrap(),
+        b"file-v1"
+    );
+
+    // Replace file with a directory containing a child.
+    fs::remove_file(feature.join("assets/node")).unwrap();
+    fs::create_dir_all(feature.join("assets/node")).unwrap();
+    fs::write(feature.join("assets/node/child"), b"child-v1").unwrap();
+    builtin_features::stage_builtin_features(&source, &staged);
+    assert!(staged.join("agents/assets/node").is_dir());
+    assert_eq!(
+        fs::read(staged.join("agents/assets/node/child")).unwrap(),
+        b"child-v1"
+    );
+
+    // Replace directory back with a file.
+    fs::remove_dir_all(feature.join("assets/node")).unwrap();
+    fs::write(feature.join("assets/node"), b"file-v2").unwrap();
+    builtin_features::stage_builtin_features(&source, &staged);
+    assert!(staged.join("agents/assets/node").is_file());
+    assert_eq!(
+        fs::read(staged.join("agents/assets/node")).unwrap(),
+        b"file-v2"
+    );
+
+    fs::remove_dir_all(temp_dir).unwrap();
+}
