@@ -166,11 +166,13 @@ export class LauncherController {
   }
 
   refreshOnReveal(): void {
+    const viewAtHide = this.viewAtHide;
+    this.viewAtHide = null;
     if (preferencesPromptStore.active) return;
     if (this.state.activeViewVal) {
-      const wasOpenAtHide = this.state.activeViewVal === this.viewAtHide;
-      this.viewAtHide = null;
-      if (wasOpenAtHide) extensionIframeManager.notifyActiveViewShown();
+      if (this.state.activeViewVal === viewAtHide) {
+        extensionIframeManager.notifyActiveViewShown();
+      }
       return;
     }
     const query = this.state.activeContext

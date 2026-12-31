@@ -456,6 +456,39 @@ describe('LauncherController.refreshOnReveal', () => {
     expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
   });
 
+  it('clears the hidden view record when revealing at root search', () => {
+    viewManager.activeView = 'ext/View';
+    const controller = new LauncherController();
+    controller.noteHidden();
+
+    // Simulate pop-to-root resetting to root search before reveal
+    controller.state.activeViewVal = null;
+    controller.refreshOnReveal();
+
+    // Opening the same view later without hiding should not trigger onShown
+    controller.state.activeViewVal = 'ext/View';
+    controller.refreshOnReveal();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
+  });
+
+  it('clears the hidden view record when revealing behind a preferences prompt', () => {
+    viewManager.activeView = 'ext/View';
+    const promptController = new LauncherController();
+    promptController.noteHidden();
+
+    preferencesPromptStore.active = {
+      extensionId: 'ext',
+      commandId: 'cmd',
+      commandObjectId: 'cmd_ext_cmd',
+      missing: [],
+    } as never;
+    promptController.refreshOnReveal();
+
+    preferencesPromptStore.active = null;
+    promptController.refreshOnReveal();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
+  });
+
   it('does nothing when a preferences prompt is active', () => {
     viewManager.activeView = 'ext/View';
     preferencesPromptStore.active = {
