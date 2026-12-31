@@ -53,7 +53,9 @@
     addError = '';
     try {
       const added = await addHost(extensionId, newHost.trim(), portNum, '');
-      hosts = [...hosts, added];
+      if (!hosts.some((h) => h.id === added.id)) {
+        hosts = [...hosts, added];
+      }
       newHost = '';
       newPort = '';
       isAdding = false;

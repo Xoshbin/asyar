@@ -142,10 +142,9 @@ async fn connect_ws_stream(
         loopback_policy,
     )?;
 
-    // Connect TcpStream directly to the pre-validated SocketAddr (DNS-rebinding safe)
-    let tcp_stream = tokio::net::TcpStream::connect(addrs[0])
-        .await
-        .map_err(|e| AppError::Other(format!("WebSocket TCP connection failed: {e}")))?;
+    // Connect TcpStream directly to the pre-validated SocketAddrs (DNS-rebinding safe),
+    // falling back through the validated list if e.g. [::1] refuses and 127.0.0.1 is listening.
+    let tcp_stream = connect_validated_addrs(&addrs).await?;
 
     let mut req_builder = Request::builder().uri(url_str);
     req_builder = req_builder
@@ -499,6 +498,24 @@ impl WebSocketManager {
     }
 }
 
+async fn connect_validated_addrs(
+    addrs: &[std::net::SocketAddr],
+) -> Result<tokio::net::TcpStream, AppError> {
+    let mut last_err = None;
+    for addr in addrs {
+        match tokio::net::TcpStream::connect(*addr).await {
+            Ok(stream) => return Ok(stream),
+            Err(err) => last_err = Some(err),
+        }
+    }
+    Err(AppError::Other(format!(
+        "WebSocket TCP connection failed: {}",
+        last_err
+            .map(|e| e.to_string())
+            .unwrap_or_else(|| "no addresses available".to_string())
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -569,6 +586,22 @@ mod tests {
             rendered.contains("link-local") || rendered.contains("metadata"),
             "expected a never-allowed rejection, got: {rendered}"
         );
+    }
+
+    #[tokio::test]
+    async fn connect_validated_addrs_falls_back_to_next_address() {
+        // Reserve and immediately drop a listener to get an unused port that refuses connections.
+        let closed_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed_addr = closed_listener.local_addr().unwrap();
+        drop(closed_listener);
+
+        let open_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let open_addr = open_listener.local_addr().unwrap();
+
+        let stream = connect_validated_addrs(&[closed_addr, open_addr])
+            .await
+            .expect("should fall back to the second pre-validated address");
+        assert_eq!(stream.peer_addr().unwrap(), open_addr);
     }
 
     #[tokio::test]
