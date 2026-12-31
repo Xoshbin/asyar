@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v6
         with:
@@ -83,6 +84,24 @@ jobs:
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Checkout release-notes generator from workflow revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: .release-notes-helper
+          sparse-checkout: scripts/generate-sdk-release-notes.mjs
+          persist-credentials: false
+
+      - name: Generate SDK release notes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node .release-notes-helper/scripts/generate-sdk-release-notes.mjs \
+            --prev-tag "${{ steps.prev_tag.outputs.tag }}" \
+            --current-tag "${{ github.event.inputs.tag || github.ref_name }}" \
+            --repo "${{ github.repository }}" \
+            --output "$RUNNER_TEMP/sdk-release-notes.md"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2.6.1
         with:
@@ -93,9 +112,8 @@ jobs:
           # README's macOS download link points at launcher installers, not
           # SDK tarballs, so a stable SDK surfacing as latest breaks that link.
           make_latest: false
-          generate_release_notes: true
-          # GitHub's auto-notes otherwise diffs against the most recently
-          # published release repo-wide, which is usually a launcher `v*`
-          # tag (cut far more often than `sdk-v*`) — pin the base explicitly
-          # so notes only cover commits since the last SDK release.
-          previous_tag: ${{ steps.prev_tag.outputs.tag }}
+          # Generate notes scoped to PRs/commits touching `asyar-sdk/` instead of
+          # GitHub's repo-wide auto-notes (which only supports one `.github/release.yml`
+          # and would otherwise include launcher-only PRs).
+          generate_release_notes: false
+          body_path: ${{ runner.temp }}/sdk-release-notes.md
