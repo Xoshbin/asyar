@@ -17,6 +17,22 @@ instance defines `onViewSubmit`, `viewManager.handleViewSubmit` invokes that
 handler and the iframe does not receive `asyar:view:submit`. Submissions not
 handled by `onViewSubmit` are forwarded to the iframe as `asyar:view:submit`.
 
+**Refreshing when the launcher comes back.** A view stays mounted while the
+launcher is hidden, so `onMount` does not run again when the user reopens it
+on the same view. The launcher posts `asyar:view:shown` (no payload) to the
+active view each time it comes back in front of the user; this does not depend
+on `searchable`. Subscribe with `onShown` from `asyar-sdk/view` to reload data
+that may have changed in the meantime. It is not sent for the first mount, and
+hosts older than the one that introduced it never send it.
+
+```ts
+import { onShown } from 'asyar-sdk/view';
+
+const unsubscribe = onShown(() => {
+  void reloadItems();
+});
+```
+
 **Typed SDK helpers (`asyar-sdk/view`):**
 
 Use `onSearch` and `onKey` from `asyar-sdk/view` to subscribe to search queries and forwarded keydown events without manually parsing `window` `message` events. Both return an unsubscribe function and leave raw `window.addEventListener('message', ...)` listeners untouched:

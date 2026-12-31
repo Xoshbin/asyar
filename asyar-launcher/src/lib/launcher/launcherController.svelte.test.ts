@@ -61,6 +61,10 @@ vi.mock('../../built-in-features/shortcuts/shortcutStore.svelte', () => ({
   shortcutStore: { shortcuts: [] },
 }));
 
+vi.mock('../../services/extension/extensionIframeManager.svelte', () => ({
+  extensionIframeManager: { notifyActiveViewShown: vi.fn() },
+}));
+
 vi.mock('../../services/extension/preferencesPromptStore.svelte', () => ({
   preferencesPromptStore: { active: null },
 }));
@@ -104,6 +108,7 @@ import { LauncherController } from './launcherController.svelte';
 import { searchStores } from '../../services/search/stores/search.svelte';
 import { searchOrchestrator } from '../../services/search/searchOrchestrator.svelte';
 import { viewManager } from '../../services/extension/viewManager.svelte';
+import { extensionIframeManager } from '../../services/extension/extensionIframeManager.svelte';
 import { contextModeService } from '../../services/context/contextModeService.svelte';
 import { preferencesPromptStore } from '../../services/extension/preferencesPromptStore.svelte';
 import { feedbackService } from '../../services/feedback/feedbackService.svelte';
@@ -419,13 +424,73 @@ describe('LauncherController.refreshOnReveal', () => {
     expect(searchOrchestrator.handleSearch).toHaveBeenCalledWith('rust', { silent: true });
   });
 
-  it('does nothing when an extension view or preferences prompt is active', () => {
+  it('tells the active view it is shown instead of refreshing root search', () => {
     viewManager.activeView = 'ext/View';
     const viewController = new LauncherController();
+    viewController.noteHidden();
     viewController.refreshOnReveal();
     expect(searchOrchestrator.handleSearch).not.toHaveBeenCalled();
+    expect(extensionIframeManager.notifyActiveViewShown).toHaveBeenCalledTimes(1);
+  });
 
-    viewManager.activeView = null;
+  it('notifies once when one reveal is reported twice', () => {
+    viewManager.activeView = 'ext/View';
+    const controller = new LauncherController();
+    controller.noteHidden();
+    controller.refreshOnReveal();
+    controller.refreshOnReveal();
+    expect(extensionIframeManager.notifyActiveViewShown).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not notify a view that was opened while the launcher was hidden', () => {
+    viewManager.activeView = 'ext/View';
+    const controller = new LauncherController();
+    controller.refreshOnReveal();
+    expect(searchOrchestrator.handleSearch).not.toHaveBeenCalled();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
+  });
+
+  it('does not notify a view when at root search', () => {
+    const controller = new LauncherController();
+    controller.refreshOnReveal();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
+  });
+
+  it('clears the hidden view record when revealing at root search', () => {
+    viewManager.activeView = 'ext/View';
+    const controller = new LauncherController();
+    controller.noteHidden();
+
+    // Simulate pop-to-root resetting to root search before reveal
+    controller.state.activeViewVal = null;
+    controller.refreshOnReveal();
+
+    // Opening the same view later without hiding should not trigger onShown
+    controller.state.activeViewVal = 'ext/View';
+    controller.refreshOnReveal();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
+  });
+
+  it('clears the hidden view record when revealing behind a preferences prompt', () => {
+    viewManager.activeView = 'ext/View';
+    const promptController = new LauncherController();
+    promptController.noteHidden();
+
+    preferencesPromptStore.active = {
+      extensionId: 'ext',
+      commandId: 'cmd',
+      commandObjectId: 'cmd_ext_cmd',
+      missing: [],
+    } as never;
+    promptController.refreshOnReveal();
+
+    preferencesPromptStore.active = null;
+    promptController.refreshOnReveal();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when a preferences prompt is active', () => {
+    viewManager.activeView = 'ext/View';
     preferencesPromptStore.active = {
       extensionId: 'ext',
       commandId: 'cmd',
@@ -435,5 +500,6 @@ describe('LauncherController.refreshOnReveal', () => {
     const promptController = new LauncherController();
     promptController.refreshOnReveal();
     expect(searchOrchestrator.handleSearch).not.toHaveBeenCalled();
+    expect(extensionIframeManager.notifyActiveViewShown).not.toHaveBeenCalled();
   });
 });

@@ -142,6 +142,38 @@ describe('ExtensionIframeManager', () => {
     });
   });
 
+  describe('notifyActiveViewShown', () => {
+    it('posts asyar:view:shown to the active view iframe', () => {
+      manager.init({ getActiveView: () => 'org.asyar.tauri-docs/DefaultView' });
+
+      manager.notifyActiveViewShown();
+
+      expect(document.querySelector).toHaveBeenCalledWith(
+        'iframe[data-extension-id="org.asyar.tauri-docs"][data-role="view"]',
+      );
+      expect(mockPostMessage).toHaveBeenCalledWith(
+        { type: 'asyar:view:shown' },
+        'asyar-extension://org.asyar.tauri-docs',
+      );
+    });
+
+    it('does nothing when no view is active', () => {
+      manager.init({ getActiveView: () => null });
+
+      manager.notifyActiveViewShown();
+
+      expect(mockPostMessage).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when the active view has no iframe', () => {
+      manager.init({ getActiveView: () => 'clipboard-history/DefaultView' });
+
+      manager.notifyActiveViewShown();
+
+      expect(mockPostMessage).not.toHaveBeenCalled();
+    });
+  });
+
   describe('handleExtensionSubmit', () => {
     it('sends asyar:view:submit message to the correct iframe', () => {
       manager.handleExtensionSubmit('org.asyar.tauri-docs', 'submit value');

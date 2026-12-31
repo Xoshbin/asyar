@@ -4,6 +4,7 @@ import { logService } from '../../services/log/logService';
 import { searchOrchestrator } from '../../services/search/searchOrchestrator.svelte';
 import { appInitializer } from '../../services/appInitializer';
 import { viewManager } from '../../services/extension/viewManager.svelte';
+import { extensionIframeManager } from '../../services/extension/extensionIframeManager.svelte';
 import { preferencesPromptStore } from '../../services/extension/preferencesPromptStore.svelte';
 import { LauncherState } from './launcherState.svelte';
 import { setupSearchEffects, createSearchHandlers } from './searchController.svelte';
@@ -155,8 +156,25 @@ export class LauncherController {
     });
   }
 
+  // The view that was open when the launcher was last hidden, until the next
+  // reveal uses it. A view opened while the launcher was hidden (by a hotkey)
+  // is mounting, not coming back, and a reveal is reported more than once.
+  private viewAtHide: string | null = null;
+
+  noteHidden(): void {
+    this.viewAtHide = this.state.activeViewVal ?? null;
+  }
+
   refreshOnReveal(): void {
-    if (this.state.activeViewVal || preferencesPromptStore.active) return;
+    const viewAtHide = this.viewAtHide;
+    this.viewAtHide = null;
+    if (preferencesPromptStore.active) return;
+    if (this.state.activeViewVal) {
+      if (this.state.activeViewVal === viewAtHide) {
+        extensionIframeManager.notifyActiveViewShown();
+      }
+      return;
+    }
     const query = this.state.activeContext
       ? this.state.contextQuery || this.state.activeContext.provider.display.name
       : this.state.localSearchValue;

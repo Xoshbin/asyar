@@ -84,4 +84,22 @@ export function onKey(cb: (event: ViewKeyEvent) => void): () => void {
   return () => window.removeEventListener('message', listener);
 }
 
+/**
+ * Subscribe to the launcher coming back in front of the user while this view
+ * is the active one (`asyar:view:shown`). A view stays mounted while the
+ * launcher is hidden, so nothing else tells it to reload data that may have
+ * changed in the meantime. Not sent for the first mount; load there as usual.
+ * Returns an unsubscribe function.
+ */
+export function onShown(cb: () => void): () => void {
+  const listener = (event: MessageEvent) => {
+    if (event.source && event.source !== window.parent) return;
+    const data = event.data as { type?: unknown } | null;
+    if (!data || data.type !== 'asyar:view:shown') return;
+    cb();
+  };
+  window.addEventListener('message', listener);
+  return () => window.removeEventListener('message', listener);
+}
+
 export * from './contracts';

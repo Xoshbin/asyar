@@ -60,6 +60,25 @@ export class ExtensionIframeManager {
   }
 
   /**
+   * Tell the active view's iframe that the launcher is in front of the user
+   * again. A view stays mounted while the launcher is hidden, so this is its
+   * only cue to refresh what it loaded when it mounted.
+   */
+  notifyActiveViewShown(): void {
+    if (!this.viewManagerInstance) return;
+    const currentView = this.viewManagerInstance.getActiveView();
+    if (!currentView) return;
+    const extensionId = currentView.split('/')[0];
+    const iframe = pickExtensionIframe(extensionId, 'view');
+    if (!iframe?.contentWindow) return;
+
+    iframe.contentWindow.postMessage(
+      { type: 'asyar:view:shown' },
+      getExtensionFrameOrigin(extensionId),
+    );
+  }
+
+  /**
    * Announce the physical chords of the action shortcuts live in the extension's
    * view iframe, so the SDK forwarder knows which key presses to hand to the
    * launcher. Uses the `asyar:event:*` namespace the iframe's MessageBroker

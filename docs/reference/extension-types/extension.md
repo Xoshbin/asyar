@@ -123,7 +123,7 @@ context.onRequest<{}, { rounds: number }>('getStats', async () => {
 
 The view bundle imports from `asyar-sdk/view`, which asserts
 `window.__ASYAR_ROLE__ === "view"` and exposes the full proxy bag plus DOM
-helpers (icon custom element, theme injector, `onSearch`, `onKey`). Both
+helpers (icon custom element, theme injector, `onSearch`, `onKey`, `onShown`). Both
 `view.html` and `worker.html` are optional — `defineExtensionConfig`
 auto-detects `src/view.ts` and generates `view.html` automatically.
 

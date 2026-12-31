@@ -226,6 +226,7 @@
     let unlistenResignKey: UnlistenFn | null = null;
     let unlistenBecomeKey: UnlistenFn | null = null;
     let unlistenPopToRoot: UnlistenFn | null = null;
+    let unlistenDidHide: UnlistenFn | null = null;
     appListen('main_panel_did_resign_key', () => {
       // The macOS panel delegate fires this even when focus_locked keeps the
       // launcher visible behind a modal — that is not a hide.
@@ -238,6 +239,14 @@
         unlistenResignKey = fn;
       })
       .catch((e) => logService.debug(`[+page] listen resign-key failed: ${e}`));
+
+    appListen('asyar:launcher-did-hide', () => {
+      controller.noteHidden();
+    })
+      .then((fn) => {
+        unlistenDidHide = fn;
+      })
+      .catch((e) => logService.debug(`[+page] listen did-hide failed: ${e}`));
 
     // Rust owns the elapsed-time policy and emits this instruction while the
     // launcher is parked, or immediately before a native reveal as a backstop.
@@ -272,6 +281,7 @@
       unlistenResignKey?.();
       unlistenBecomeKey?.();
       unlistenPopToRoot?.();
+      unlistenDidHide?.();
     };
   });
 

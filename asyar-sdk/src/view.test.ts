@@ -278,3 +278,56 @@ describe('asyar-sdk/view — onSearch and onKey helpers', () => {
     window.removeEventListener('message', rawListener);
   });
 });
+
+describe('asyar-sdk/view — onShown helper', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    setRole('view');
+  });
+
+  afterEach(() => {
+    setRole(undefined);
+  });
+
+  it('calls back on asyar:view:shown only, and stops after unsubscribe', async () => {
+    const { onShown } = await import('./view');
+    let calls = 0;
+
+    const unsubscribe = onShown(() => {
+      calls += 1;
+    });
+
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'asyar:view:shown' } }));
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'asyar:view:search', payload: { query: 'not-shown' } },
+      }),
+    );
+    window.dispatchEvent(new MessageEvent('message', { data: null }));
+
+    expect(calls).toBe(1);
+
+    unsubscribe();
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'asyar:view:shown' } }));
+
+    expect(calls).toBe(1);
+  });
+
+  it('ignores asyar:view:shown from a source other than the parent window', async () => {
+    const { onShown } = await import('./view');
+    let calls = 0;
+    const unsubscribe = onShown(() => {
+      calls += 1;
+    });
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'asyar:view:shown' },
+        source: { postMessage: () => {} } as unknown as MessageEventSource,
+      }),
+    );
+
+    expect(calls).toBe(0);
+    unsubscribe();
+  });
+});
