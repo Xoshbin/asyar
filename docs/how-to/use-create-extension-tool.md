@@ -93,6 +93,12 @@ Open Asyar → type **"My Extensions"** → browse everything in `~/AsyarExtensi
 - **Enter** opens the selected extension in your editor.
 - **⌘K** (the action panel) offers **Open in editor** and **Publish to Asyar Store**.
 
+### Continue with an external AI coding agent
+
+Newly scaffolded (non-theme) and AI-built extensions include a short `AGENTS.md` file at the root of the extension folder. If you already have an `AGENTS.md`, Asyar leaves it untouched.
+
+Open the folder in your preferred editor or coding agent (Claude Code, Codex, Antigravity, Cursor, OpenCode, etc.) to keep iterating on the extension. `AGENTS.md` summarizes the `asyar` CLI commands, manifest rules, and security guidelines, and points agents to the full `asyar-extension` Agent Skill bundled inside `node_modules/asyar-sdk/skills/asyar-extension/`. Asyar never modifies your external CLI configs (`~/.claude.json`, `~/.codex/config.toml`, etc.).
+
 ### Publish to the Asyar Store
 
 From the AI builder's done screen _or_ from **My Extensions**, the action panel

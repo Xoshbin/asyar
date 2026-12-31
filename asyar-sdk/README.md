@@ -59,6 +59,18 @@ The `attach` and `detach` commands enable a fast developer loop:
 2. **Bulk Attach**: `asyar attach --all /path/to/extensions` — Scans for and attaches all extensions in a category/folder.
 3. **Detach**: `asyar detach` — Removes the dev registration.
 
+### Agent Skill
+
+`asyar-sdk` ships an installable `asyar-extension` Agent Skill at `skills/asyar-extension/SKILL.md` (inside `node_modules/asyar-sdk/skills/asyar-extension/` in extension projects) for external AI coding agents such as Claude Code, Codex, Antigravity, Cursor, and OpenCode.
+
+It includes synced reference files under `skills/asyar-extension/references/`:
+
+- `valid-permissions.json` — Complete list of permissions accepted by the `asyar` CLI validator.
+- `asyar-authoring.md` — Extension manifest and architecture rules.
+- `capabilities.json` — The narrower capability subset used by Asyar's in-app AI builder.
+
+Run `npm run gen:agent-skill` in `asyar-sdk` (also part of `gen:all`) to re-sync these files from their sources.
+
 Unlike `asyar link`, which uses symlinks/copying into a specialized system directory, `attach` allows the launcher to read your project in-place (respecting your development build outputs).
 
 ## For Core Developers
