@@ -40,32 +40,22 @@ fn main() {
     let sidecar_js_staging_dir = base_dir.join("resources/ext-builder");
     let sidecar_js_staging = sidecar_js_staging_dir.join("sidecar.js");
 
-    emit_rerun_if_changed_or_ancestor(&sidecar_js_source);
+    println!("cargo:rerun-if-changed=../../asyar-ext-builder/dist/sidecar.js");
 
+    if sidecar_js_staging_dir.exists() {
+        let _ = std::fs::remove_dir_all(&sidecar_js_staging_dir);
+    }
     std::fs::create_dir_all(&sidecar_js_staging_dir)
         .expect("Failed to create ext-builder resource staging directory");
 
     if sidecar_js_source.exists() {
-        let src_bytes = std::fs::read(&sidecar_js_source)
-            .expect("Failed to read sidecar.js from asyar-ext-builder/dist");
-        let needs_write = std::fs::read(&sidecar_js_staging)
-            .map(|existing| existing != src_bytes)
-            .unwrap_or(true);
-        if needs_write {
-            std::fs::write(&sidecar_js_staging, src_bytes)
-                .expect("Failed to copy sidecar.js to resource staging directory");
-        }
+        std::fs::copy(&sidecar_js_source, &sidecar_js_staging)
+            .expect("Failed to copy sidecar.js to resource staging directory");
         println!("Staged ext-builder/sidecar.js resource");
     } else {
         // Create an empty placeholder so tauri_build doesn't fail during
         // development before `pnpm build:js` has been run in asyar-ext-builder.
-        let needs_placeholder = std::fs::metadata(&sidecar_js_staging)
-            .map(|m| m.len() != 0)
-            .unwrap_or(true);
-        if needs_placeholder {
-            std::fs::write(&sidecar_js_staging, b"")
-                .expect("Failed to create placeholder sidecar.js");
-        }
+        std::fs::write(&sidecar_js_staging, b"").expect("Failed to create placeholder sidecar.js");
         println!("cargo:warning=ext-builder sidecar.js not built — staged an EMPTY placeholder. Run `bun run build:js` in asyar-ext-builder before `tauri build`, or the AI extension builder will be non-functional in this bundle.");
     }
 
@@ -78,6 +68,9 @@ fn main() {
 
     println!("cargo:rerun-if-changed=../src/services/extBuilder/ai-builder/capabilitySpec");
 
+    if cap_spec_staging_dir.exists() {
+        let _ = std::fs::remove_dir_all(&cap_spec_staging_dir);
+    }
     std::fs::create_dir_all(&cap_spec_staging_dir)
         .expect("Failed to create capabilitySpec staging directory");
     copy_capability_spec(&cap_spec_source_dir, &cap_spec_staging_dir);
@@ -157,7 +150,7 @@ fn omit_missing_linux_external_binary(base_dir: &std::path::Path) {
     let staged_helper = base_dir
         .join("binaries")
         .join(format!("asyar-summon-{target}"));
-    emit_rerun_if_changed_or_ancestor(&staged_helper);
+    println!("cargo:rerun-if-changed={}", staged_helper.display());
     if staged_helper.is_file() {
         return;
     }
@@ -185,10 +178,8 @@ fn omit_missing_linux_external_binary(base_dir: &std::path::Path) {
     );
 }
 
-/// Recursively sync the capability spec tree, skipping dev-only `*.test.ts`
-/// files which must not ship in the bundled resource. Only writes files when
-/// contents differ and removes stale entries so directory mtimes stay stable
-/// across back-to-back Cargo invocations.
+/// Recursively copy the capability spec tree, skipping dev-only `*.test.ts`
+/// files which must not ship in the bundled resource.
 fn copy_capability_spec(src: &std::path::Path, dest: &std::path::Path) {
     let entries = std::fs::read_dir(src).unwrap_or_else(|e| {
         panic!(
@@ -197,14 +188,12 @@ fn copy_capability_spec(src: &std::path::Path, dest: &std::path::Path) {
         )
     });
 
-    let mut active_names = std::collections::HashSet::new();
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name();
         let target = dest.join(&name);
 
         if path.is_dir() {
-            active_names.insert(name);
             std::fs::create_dir_all(&target)
                 .unwrap_or_else(|_| panic!("Failed to create staging dir {:?}", target));
             copy_capability_spec(&path, &target);
@@ -216,49 +205,13 @@ fn copy_capability_spec(src: &std::path::Path, dest: &std::path::Path) {
         {
             continue;
         } else {
-            active_names.insert(name);
-            let src_bytes = std::fs::read(&path)
-                .unwrap_or_else(|_| panic!("Failed to read capabilitySpec file {:?}", path));
-            let unchanged = std::fs::read(&target)
-                .map(|existing| existing == src_bytes)
-                .unwrap_or(false);
-            if !unchanged {
-                std::fs::write(&target, src_bytes).unwrap_or_else(|_| {
-                    panic!(
-                        "Failed to copy capabilitySpec file {:?} -> {:?}",
-                        path, target
-                    )
-                });
-            }
+            std::fs::copy(&path, &target).unwrap_or_else(|_| {
+                panic!(
+                    "Failed to copy capabilitySpec file {:?} -> {:?}",
+                    path, target
+                )
+            });
         }
-    }
-
-    if let Ok(entries) = std::fs::read_dir(dest) {
-        for entry in entries.flatten() {
-            if !active_names.contains(&entry.file_name()) {
-                let path = entry.path();
-                if path.is_dir() {
-                    let _ = std::fs::remove_dir_all(&path);
-                } else {
-                    let _ = std::fs::remove_file(&path);
-                }
-            }
-        }
-    }
-}
-
-/// Emit `cargo:rerun-if-changed` for `path` when it exists, or for its nearest
-/// existing ancestor directory otherwise. Cargo treats missing paths as
-/// permanently dirty and re-runs `build.rs` on every invocation, forcing full
-/// crate recompiles when `CARGO_INCREMENTAL=0` (as in CI).
-fn emit_rerun_if_changed_or_ancestor(path: &std::path::Path) {
-    let mut current = Some(path);
-    while let Some(candidate) = current {
-        if candidate.exists() {
-            println!("cargo:rerun-if-changed={}", candidate.display());
-            return;
-        }
-        current = candidate.parent();
     }
 }
 

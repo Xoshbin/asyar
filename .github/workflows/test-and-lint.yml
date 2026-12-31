@@ -76,24 +76,20 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # Reclaim disk space only when the runner is low on free space (< 50 GB).
-      # Modern GitHub Actions runners ship with ~145 GB root (>70 GB free), so
-      # unconditionally deleting pre-installed SDKs wastes ~77s of pure I/O.
+      # Reclaim disk space on the standard GitHub Actions runner before installing
+      # dependencies and restoring the Rust cache. Unused pre-installed SDKs
+      # (.NET, Android, Haskell) take up ~30 GB, leaving less than 15 GB free.
+      # Without this cleanup, the runner runs out of disk space when linking
+      # the test binaries and GNU ld aborts with SIGBUS (signal 7 [Bus error]).
       - name: Free runner disk space
         run: |
-          AVAIL_KB=$(df -Pk / | awk 'NR==2 {print $4}')
-          echo "Available disk space on /: $((AVAIL_KB / 1024 / 1024)) GB"
-          if [ "$AVAIL_KB" -lt 52428800 ]; then
-            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
-            df -h
-          else
-            echo "Sufficient disk space available; skipping cleanup."
-          fi
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h
 
       - name: Install system dependencies (Tauri / webkit2gtk)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev gnome-keyring libsecret-tools dbus
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v5
@@ -128,46 +124,24 @@ jobs:
         run: cargo test --workspace
         working-directory: asyar-launcher/src-tauri
 
-      # Regenerates launcher and SDK bindings (specta) from Rust types registered in
-      # search_engine/models.rs::export_bindings — normally run manually, so
-      # this is the only thing that catches "added/changed a #[derive(Type)]
-      # struct and forgot to regenerate."
-      # Runs BEFORE the keystore steps so it reuses the exact `asyar_lib` binary
-      # compiled by `cargo test --workspace` without toggling ASYAR_KEYCHAIN_SERVICE.
-      - name: Regenerate TypeScript bindings from Rust types
-        run: cargo test --lib export_bindings -- --ignored
-        working-directory: asyar-launcher/src-tauri
-
-      - name: Verify generated TypeScript bindings are up to date
-        run: git diff --exit-code -- asyar-launcher/src/bindings.ts asyar-sdk/src/generated/calculator.ts asyar-sdk/src/generated/files.ts
-
-      # Compile the keystore-test binary ONCE with ASYAR_KEYCHAIN_SERVICE set and
-      # invoke it directly for both the fallback and Secret Service tests so we
-      # don't pay for 5 separate full `asyar` recompiles.
-      - name: Build keystore test binary
-        working-directory: asyar-launcher/src-tauri
-        env:
-          ASYAR_KEYCHAIN_SERVICE: org.asyar.keystore-test
-        run: |
-          KEYSTORE_BIN=$(cargo test --lib --no-run --message-format=json \
-            | node -e "const fs=require('fs'); let p=''; for (const l of fs.readFileSync(0,'utf8').split('\n')) { if (!l.trim()) continue; const m=JSON.parse(l); if (m.reason==='compiler-artifact' && m.target?.name==='asyar_lib' && m.profile?.test && m.executable) p=m.executable; } if (!p) process.exit(1); console.log(p);")
-          echo "KEYSTORE_BIN=$KEYSTORE_BIN" >> "$GITHUB_ENV"
-
       # Proves select_keystore falls back to FileKeyStore when Secret Service is absent.
       - name: Test fallback keystore (no Secret Service)
         working-directory: asyar-launcher/src-tauri
         env:
+          ASYAR_KEYCHAIN_SERVICE: org.asyar.keystore-test
           ASYAR_EXPECT_KEYSTORE: file
         run: |
-          "$KEYSTORE_BIN" crypto::keystore::tests::select_keystore_matches_expected_backend --ignored
-          "$KEYSTORE_BIN" crypto::keystore::tests::file_keystore
+          cargo test --lib crypto::keystore::tests::select_keystore_matches_expected_backend -- --ignored
+          cargo test --lib crypto::keystore::tests::file_keystore
 
       # Proves select_keystore and OsKeyStore work when a real Secret Service daemon is running.
       - name: Test OS keychain integration (with Secret Service)
         working-directory: asyar-launcher/src-tauri
         env:
+          ASYAR_KEYCHAIN_SERVICE: org.asyar.keystore-test
           ASYAR_EXPECT_KEYSTORE: os
         run: |
+          sudo apt-get install -y gnome-keyring libsecret-tools dbus
           dbus-run-session -- bash -euo pipefail << 'EOF'
           KEYRING_DIR="$HOME/.local/share/keyrings"
           mkdir -p "$KEYRING_DIR"
@@ -182,10 +156,21 @@ jobs:
           test "$(secret-tool lookup service org.asyar.keystore-test account ci-probe)" = probe
           secret-tool clear service org.asyar.keystore-test account ci-probe
 
-          "$KEYSTORE_BIN" crypto::keystore --ignored --skip os_keystore_persist
-          "$KEYSTORE_BIN" crypto::keystore::tests::os_keystore_persist_write --ignored
-          "$KEYSTORE_BIN" crypto::keystore::tests::os_keystore_persist_read --ignored
+          cargo test --lib crypto::keystore -- --ignored --skip os_keystore_persist
+          cargo test --lib crypto::keystore::tests::os_keystore_persist_write -- --ignored
+          cargo test --lib crypto::keystore::tests::os_keystore_persist_read -- --ignored
           EOF
+
+      # Regenerates launcher and SDK bindings (specta) from Rust types registered in
+      # search_engine/models.rs::export_bindings — normally run manually, so
+      # this is the only thing that catches "added/changed a #[derive(Type)]
+      # struct and forgot to regenerate."
+      - name: Regenerate TypeScript bindings from Rust types
+        run: cargo test export_bindings -- --ignored
+        working-directory: asyar-launcher/src-tauri
+
+      - name: Verify generated TypeScript bindings are up to date
+        run: git diff --exit-code -- asyar-launcher/src/bindings.ts asyar-sdk/src/generated/calculator.ts asyar-sdk/src/generated/files.ts
 
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
@@ -280,18 +265,15 @@ jobs:
 
       - name: Test OS keychain integration
         working-directory: asyar-launcher/src-tauri
-        shell: pwsh
         env:
           ASYAR_KEYCHAIN_SERVICE: org.asyar.keystore-test
           ASYAR_EXPECT_KEYSTORE: os
         run: |
-          $keystoreBin = cargo test --lib --no-run --message-format=json | node -e "const fs=require('fs'); let p=''; for (const l of fs.readFileSync(0,'utf8').split('\n')) { if (!l.trim()) continue; const m=JSON.parse(l); if (m.reason==='compiler-artifact' && m.target?.name==='asyar_lib' && m.profile?.test && m.executable) p=m.executable; } if (!p) process.exit(1); console.log(p);"
+          cargo test --lib crypto::keystore -- --ignored --skip os_keystore_persist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $keystoreBin crypto::keystore --ignored --skip os_keystore_persist
+          cargo test --lib crypto::keystore::tests::os_keystore_persist_write -- --ignored
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $keystoreBin crypto::keystore::tests::os_keystore_persist_write --ignored
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $keystoreBin crypto::keystore::tests::os_keystore_persist_read --ignored
+          cargo test --lib crypto::keystore::tests::os_keystore_persist_read -- --ignored
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   # macOS-only Rust build/test/lint run. Deliberately lean — no frontend/
@@ -346,11 +328,9 @@ jobs:
           ASYAR_KEYCHAIN_SERVICE: org.asyar.keystore-test
           ASYAR_EXPECT_KEYSTORE: os
         run: |
-          KEYSTORE_BIN=$(cargo test --lib --no-run --message-format=json \
-            | node -e "const fs=require('fs'); let p=''; for (const l of fs.readFileSync(0,'utf8').split('\n')) { if (!l.trim()) continue; const m=JSON.parse(l); if (m.reason==='compiler-artifact' && m.target?.name==='asyar_lib' && m.profile?.test && m.executable) p=m.executable; } if (!p) process.exit(1); console.log(p);")
-          "$KEYSTORE_BIN" crypto::keystore --ignored --skip os_keystore_persist
-          "$KEYSTORE_BIN" crypto::keystore::tests::os_keystore_persist_write --ignored
-          "$KEYSTORE_BIN" crypto::keystore::tests::os_keystore_persist_read --ignored
+          cargo test --lib crypto::keystore -- --ignored --skip os_keystore_persist
+          cargo test --lib crypto::keystore::tests::os_keystore_persist_write -- --ignored
+          cargo test --lib crypto::keystore::tests::os_keystore_persist_read -- --ignored
 
       # `cargo clippy --all-targets -D warnings` on ubuntu never compiles
       # `#[cfg(target_os = "macos")]` code, so this is the only job that
