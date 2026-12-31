@@ -228,4 +228,15 @@ describe('scaffolded vite.config.ts', () => {
     expect(resultWorker).not.toContain('async deactivate()');
     expect(resultWorker).not.toContain('onUnload');
   });
+
+  it('writes AGENTS.md with extension identity and no unresolved placeholders', async () => {
+    const files = await scaffold('view', '/virtual/ext');
+    const agentsMd = files.get('AGENTS.md');
+    expect(agentsMd).toBeDefined();
+    expect(agentsMd).toContain('Probe');
+    expect(agentsMd).toContain('com.example.probe');
+    expect(agentsMd).toContain('asyar validate');
+    expect(agentsMd).toContain('asyar-extension');
+    expect(agentsMd).not.toContain('{{');
+  });
 });

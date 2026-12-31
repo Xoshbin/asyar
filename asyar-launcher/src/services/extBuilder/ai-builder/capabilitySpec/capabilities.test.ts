@@ -130,4 +130,20 @@ describe('capabilities.json sync guard', () => {
     expect(md).toContain('tools:register');
     expect(md.length).toBeGreaterThan(200);
   });
+
+  it('keeps the packaged asyar-sdk agent skill in sync with the canonical spec', () => {
+    const skillDir = resolve(__dirname, '../../../../../../asyar-sdk/skills/asyar-extension');
+    const skillMd = readFileSync(resolve(skillDir, 'SKILL.md'), 'utf-8');
+    expect(skillMd).toContain('name: asyar-extension');
+    expect(skillMd).toContain('asyar validate');
+    expect(skillMd).toContain('asyar dev');
+
+    for (const file of ['asyar-authoring.md', 'capabilities.json']) {
+      const canonical = readFileSync(resolve(__dirname, file), 'utf-8');
+      const synced = readFileSync(resolve(skillDir, 'references', file), 'utf-8');
+      expect(synced, `${file} drifted — run pnpm --filter asyar-sdk gen:agent-skill`).toBe(
+        canonical,
+      );
+    }
+  });
 });

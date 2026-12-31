@@ -1,0 +1,36 @@
+# {{EXTENSION_NAME}} (`{{EXTENSION_ID}}`)
+
+An [Asyar](https://github.com/Xoshbin/asyar) Tier-2 extension.
+
+## Commands
+
+Run from this directory:
+
+- `asyar validate` — validate `manifest.json` and project structure
+- `asyar build` — build production output into `dist/`
+- `asyar dev` — watch `src/`, rebuild, and link into Asyar (`--dev` for dev flavor)
+- `asyar attach .` — register this folder for local dev loading
+- `asyar doctor` — check your local extension setup
+- `asyar publish` — validate, build, and publish to the Asyar Store
+
+## Manifest & Security Rules
+
+- `id` uses dot notation (e.g. `com.author.tool`); `version` uses semver.
+- Every `mode: "view"` command MUST set a non-empty `component`.
+- Every `mode: "background"` command MUST NOT set `component`, and the manifest MUST set `background.main`.
+- Text input preferences use `"type": "textfield"` (NOT `"text"`). `dropdown` requires `data`.
+- Any extension declaring `tools[]` MUST also declare `tools:register` in `permissions[]`.
+- Use `storage:read` / `storage:write` (not legacy `store:read` / `store:write`).
+- Never hardcode secrets or API keys. Use `password` preferences or declared `network:secrets` references.
+- Do not modify external CLI configs (`~/.claude.json`, `~/.codex/config.toml`, etc.) or Asyar host files.
+
+## Full Spec & Skill
+
+If the `asyar-extension` skill is installed (shipped in `node_modules/asyar-sdk/skills/asyar-extension/`), read its `SKILL.md` and `references/` for the complete list of allowed permissions and authoring rules.
+
+## Verification
+
+Before finishing edits:
+
+1. Run `asyar validate`
+2. Run `asyar build` (or the project's `build` script)
