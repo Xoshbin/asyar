@@ -9,12 +9,16 @@ import { permissionConsentService } from '../../../services/extension/permission
 import agentsMdTmpl from '../template/AGENTS.md.tmpl?raw';
 
 async function ensureAgentsMd(extPath: string, extensionId: string): Promise<void> {
-  const target = `${extPath}/AGENTS.md`;
-  if (await checkPathExists(target)) return;
-  const content = agentsMdTmpl
-    .replaceAll('{{EXTENSION_NAME}}', extensionId)
-    .replaceAll('{{EXTENSION_ID}}', extensionId);
-  await writeTextFileAbsolute(target, content);
+  try {
+    const target = `${extPath}/AGENTS.md`;
+    if (await checkPathExists(target)) return;
+    const content = agentsMdTmpl
+      .replaceAll('{{EXTENSION_NAME}}', extensionId)
+      .replaceAll('{{EXTENSION_ID}}', extensionId);
+    await writeTextFileAbsolute(target, content);
+  } catch (err) {
+    console.warn(`[extBuilder] Could not write AGENTS.md for "${extensionId}":`, err);
+  }
 }
 
 export async function finalizeBuild(path: string, extensionId: string): Promise<SecretScanResult> {

@@ -160,7 +160,9 @@ export async function generateExtension(options: ScaffoldOptions): Promise<void>
   await writeTextFile(`${location}/tsconfig.json`, populate(tsconfigTmpl));
   await writeTextFile(`${location}/.gitignore`, 'node_modules\ndist\n.env\n*.zip\n');
   await writeTextFile(`${location}/README.md`, populate(readmeTmpl));
-  await writeTextFile(`${location}/AGENTS.md`, populate(agentsMdTmpl));
+  if (!(await exists(`${location}/AGENTS.md`))) {
+    await writeTextFile(`${location}/AGENTS.md`, populate(agentsMdTmpl));
+  }
 
   // ── src/ directory ────────────────────────────────────────────────────────
   if (!(await exists(`${location}/src`))) {

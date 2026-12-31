@@ -145,5 +145,21 @@ describe('capabilities.json sync guard', () => {
         canonical,
       );
     }
+
+    const manifestSource = readFileSync(
+      resolve(__dirname, '../../../../../../asyar-sdk/cli/lib/manifest.ts'),
+      'utf-8',
+    );
+    const match = manifestSource.match(
+      /export const VALID_PERMISSIONS\s*=\s*\[([\s\S]*?)\]\s*as const;/,
+    );
+    expect(match).not.toBeNull();
+    const expectedValidPermissions = [...match![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    const syncedValid = JSON.parse(
+      readFileSync(resolve(skillDir, 'references', 'valid-permissions.json'), 'utf-8'),
+    ) as { permissions: string[] };
+    expect(syncedValid.permissions).toEqual(expectedValidPermissions);
+    expect(syncedValid.permissions).toContain('shell:open-path');
+    expect(syncedValid.permissions).toContain('calculator:evaluate');
   });
 });

@@ -18,15 +18,18 @@ Run these from the extension root directory:
 - `asyar link` / `asyar unlink` — Link or unlink the extension in Asyar's extensions folder.
 - `asyar attach .` / `asyar detach` — Register or unregister a local extension directory for dev loading.
 - `asyar doctor` — Diagnose local extension setup and environment issues.
-- `asyar pack` — Package the extension into a `.zip` archive without publishing.
+- `asyar pack` — Package the extension into a `.asyar` archive without publishing.
 - `asyar publish` — Validate, build, and publish to the Asyar Store.
 
 ## Authoring Rules (Read Before Editing)
 
 Read the bundled reference files for the exact, current contract:
 
+- **Complete CLI-accepted permissions list:** [references/valid-permissions.json](references/valid-permissions.json)
 - **Manifest & architecture rules:** [references/asyar-authoring.md](references/asyar-authoring.md)
-- **Allowed permissions, preference types, and hard limits:** [references/capabilities.json](references/capabilities.json)
+- **AI-builder capability subset & hard limits:** [references/capabilities.json](references/capabilities.json)
+
+Note: `references/capabilities.json` and `references/asyar-authoring.md` are synced from the in-app AI builder, which uses a narrower permission subset. When developing externally, check `references/valid-permissions.json` for every permission the `asyar` CLI validator accepts — do **not** treat a permission as unsupported just because it is omitted from `capabilities.json` (for example `shell:open-path`, `calculator:evaluate`, `network:lan`, `network:loopback`).
 
 Key pitfalls to avoid:
 
@@ -36,7 +39,7 @@ Key pitfalls to avoid:
 - Any extension that declares `tools[]` MUST also declare the `tools:register` permission.
 - Use `storage:read` / `storage:write` (not legacy `store:read` / `store:write`).
 - Never hardcode API keys or secrets. Use a `password` preference or declared `network:secrets` references.
-- Only declare permissions listed in `references/capabilities.json`.
+- Only declare permissions listed in `references/valid-permissions.json`.
 - Do not modify external CLI configs (`~/.claude.json`, `~/.codex/config.toml`, etc.) or Asyar host internals.
 
 ## Verification Loop

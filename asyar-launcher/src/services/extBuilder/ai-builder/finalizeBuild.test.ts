@@ -91,6 +91,25 @@ describe('finalizeBuild', () => {
     expect(writeTextFileAbsolute).not.toHaveBeenCalled();
   });
 
+  it('completes reload and consent even when writing AGENTS.md fails', async () => {
+    buildJobStore.buildSecret = null;
+    checkPathExists.mockResolvedValueOnce(false);
+    writeTextFileAbsolute.mockRejectedValueOnce(new Error('disk full'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const result = await finalizeBuild('/home/me/AsyarExtensions/com.x', 'com.x');
+
+    expect(result).toEqual({ leaked: false });
+    expect(invoke).toHaveBeenCalledWith('register_dev_extension', {
+      extensionId: 'com.x',
+      path: '/home/me/AsyarExtensions/com.x',
+    });
+    expect(reloadExtensions).toHaveBeenCalledOnce();
+    expect(ensureConsent).toHaveBeenCalledWith('com.x', 'com.x', 'install');
+    expect(warnSpy).toHaveBeenCalledOnce();
+    warnSpy.mockRestore();
+  });
+
   it('fails closed — does not register or reload when the secret leaked', async () => {
     buildJobStore.buildSecret = 'secret-ABC-123';
     vi.mocked(scanForSecret).mockResolvedValueOnce({ leaked: true, path: '/ext/src/config.ts' });

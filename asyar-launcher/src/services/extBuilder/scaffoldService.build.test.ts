@@ -8,6 +8,7 @@ import { build, transformWithEsbuild } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const written = new Map<string, string>();
+const existingPaths = new Set<string>();
 let sdkExposesVite = true;
 
 vi.mock('@tauri-apps/plugin-shell', () => ({
@@ -32,7 +33,7 @@ vi.mock('../../services/log/logService', () => ({
 vi.mock('../../lib/ipc/commands', () => ({
   writeTextFileAbsolute: async (path: string, content: string) => void written.set(path, content),
   mkdirAbsolute: async () => {},
-  checkPathExists: async () => false,
+  checkPathExists: async (path: string) => existingPaths.has(path),
   registerDevExtension: async () => true,
 }));
 
@@ -230,6 +231,7 @@ describe('scaffolded vite.config.ts', () => {
   });
 
   it('writes AGENTS.md with extension identity and no unresolved placeholders', async () => {
+    existingPaths.clear();
     const files = await scaffold('view', '/virtual/ext');
     const agentsMd = files.get('AGENTS.md');
     expect(agentsMd).toBeDefined();
@@ -238,5 +240,16 @@ describe('scaffolded vite.config.ts', () => {
     expect(agentsMd).toContain('asyar validate');
     expect(agentsMd).toContain('asyar-extension');
     expect(agentsMd).not.toContain('{{');
+  });
+
+  it('does not overwrite an existing AGENTS.md when scaffolding', async () => {
+    existingPaths.clear();
+    existingPaths.add('/virtual/ext/AGENTS.md');
+    try {
+      const files = await scaffold('view', '/virtual/ext');
+      expect(files.has('AGENTS.md')).toBe(false);
+    } finally {
+      existingPaths.clear();
+    }
   });
 });
