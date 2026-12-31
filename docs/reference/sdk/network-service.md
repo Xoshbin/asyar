@@ -1,16 +1,38 @@
-### 8.4 `NetworkService` — Outbound HTTP requests & WebSocket streaming
+### 8.4 `NetworkService` — Outbound HTTP requests, SSE & WebSocket streaming
 
-**Runs in:** both worker and view (note: `requestLanDevice` and `requestLanHost` require user interaction and must be called from a view; calling them from a worker rejects with `LAN_PICKER_REQUIRES_VIEW`).
+**Runs in:** both worker and view (note: `requestLanDevice`, `requestLanHost`, and `requestLoopbackHost` require user interaction and must be called from a view; calling them from a worker rejects with `LAN_PICKER_REQUIRES_VIEW`).
 
-**Permission required:** `network` (`network:lan` for local network access and device discovery)
+**Permission required:** `network` (`network:lan` for local network access and device discovery; `network:loopback` for approved `localhost` / `127.0.0.0/8` / `[::1]` endpoints)
 
 ```typescript
 interface INetworkService {
   fetch(url: string, options?: RequestOptions): Promise<NetworkResponse>;
+  fetchStream(url: string, options?: StreamRequestOptions): Promise<IStreamHandle>;
   connectWebSocket(url: string, options?: WebSocketOptions): Promise<IWebSocketHandle>;
   listLanDevices(): Promise<LanDevice[]>;
   requestLanDevice(options?: RequestLanDeviceOptions): Promise<LanDevice | null>;
   requestLanHost(target: RequestLanHostTarget): Promise<LanDevice | null>;
+  listLoopbackHosts(): Promise<LanDevice[]>;
+  requestLoopbackHost(target: RequestLanHostTarget): Promise<LanDevice | null>;
+}
+
+interface StreamRequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  headers?: Record<string, string>;
+  body?: string;
+  timeout?: number; // milliseconds for connecting and receiving headers
+}
+
+interface IStreamHandle {
+  readonly streamId: string;
+  readonly status: number;
+  readonly statusText: string;
+  readonly headers: Record<string, string>;
+  readonly ok: boolean;
+  close(): Promise<void>;
+  onChunk(callback: (chunk: string) => void): () => void;
+  onError(callback: (error: string) => void): () => void;
+  onClose(callback: () => void): () => void;
 }
 
 interface LanDevice {
@@ -202,6 +224,67 @@ for (const device of devices) {
 `{ host, port, label }` endpoints the user approved via Settings or the in-flow
 picker. Manifest `permissionArgs` entries are not included, because the extension
 already owns its manifest. The method returns `[]` when nothing has been approved.
+
+### Loopback access (`network:loopback`)
+
+To talk to a local server running on the user's own computer (such as Hermes
+Agent, Ollama, or LM Studio) without spawning `curl`, declare both `network`
+and `network:loopback`:
+
+```json
+{
+  "permissions": ["network", "network:loopback"],
+  "permissionArgs": {
+    "network:loopback": ["127.0.0.1:8642", "localhost:11434", "[::1]:8080"]
+  }
+}
+```
+
+- Only `localhost`, `127.0.0.0/8`, and `[::1]` with an explicit port
+  (`1–65535`) are valid. Every DNS answer must resolve to a loopback IP
+  (preventing DNS rebinding).
+- `network:lan` still blocks loopback addresses. Link-local (`169.254.0.0/16`,
+  `fe80::/10`), cloud metadata (`169.254.169.254`, `100.100.100.200`,
+  `fd00:ec2::254`), unspecified (`0.0.0.0`, `::`), multicast, broadcast, and
+  documentation ranges remain unconditionally blocked.
+- Supported across `fetch()`, `fetchStream()`, and `connectWebSocket()`.
+- Users can also approve endpoints in-flow with `requestLoopbackHost(target)`,
+  list them with `listLoopbackHosts()`, and add or revoke individual endpoints
+  in **Settings → Extensions → Localhost services**. Approvals are cleared on
+  uninstall.
+
+```typescript
+const approved = await network.requestLoopbackHost({
+  host: '127.0.0.1',
+  port: 8642,
+  label: 'Hermes Agent',
+});
+
+if (approved) {
+  const stream = await network.fetchStream(
+    `http://${approved.host}:${approved.port}/v1/runs/123/events`,
+  );
+  stream.onChunk((chunk) => console.log(chunk));
+  stream.onError((err) => console.error(err));
+  stream.onClose(() => console.log('Stream ended'));
+}
+```
+
+### Server-Sent Events (SSE) / streaming HTTP (`fetchStream`)
+
+`fetchStream(url, options)` reuses the same scoped Rust transport as `fetch()`
+(DNS pinning, redirect re-authorization, `network:lan`, and `network:loopback`).
+
+- Returns `{ streamId, status, statusText, headers, ok }` immediately once
+  response headers arrive.
+- `options.timeout` applies only to connecting and receiving response headers,
+  not to the lifetime of the streaming body.
+- Body chunks are UTF-8-safe (split multi-byte characters are buffered until
+  complete) and delivered to both Web Workers and iframe views.
+- Chunks or errors emitted before `onChunk` / `onError` attach are buffered and
+  flushed to the first subscriber.
+- Active and pending streams are capped at 16 per extension and automatically
+  cancelled on extension disable or uninstall.
 
 ### Secret references
 

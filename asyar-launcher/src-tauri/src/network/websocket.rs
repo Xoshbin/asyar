@@ -92,6 +92,7 @@ async fn connect_ws_stream(
     url_str: &str,
     headers: Option<HashMap<String, String>>,
     lan_policy: Option<&crate::network::lan_policy::LanPolicy>,
+    loopback_policy: Option<&crate::network::loopback_policy::LoopbackPolicy>,
 ) -> Result<WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>, AppError> {
     let url = Url::parse(url_str)
         .map_err(|e| AppError::Other(format!("Invalid WebSocket URL '{url_str}': {e}")))?;
@@ -111,18 +112,14 @@ async fn connect_ws_stream(
         .ok_or_else(|| AppError::Other("URL missing host".to_string()))?
         .trim_end_matches('.');
 
-    if host.eq_ignore_ascii_case("localhost") {
-        return Err(AppError::Other(
-            "Requests to localhost are not allowed".to_string(),
-        ));
-    }
-
     let port = url
         .port_or_known_default()
         .ok_or_else(|| AppError::Other("Invalid port".to_string()))?;
 
-    // Perform DNS resolution and validate all dial targets against SSRF rules (including IPv4-mapped IPv6)
-    let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host, port))
+    // Perform DNS resolution and validate all dial targets against SSRF rules (including IPv4-mapped IPv6).
+    // Strip URL brackets so IPv6 literals like `[::1]` resolve cleanly.
+    let lookup_host = host.trim_start_matches('[').trim_end_matches(']');
+    let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((lookup_host, port))
         .await
         .map_err(|e| AppError::Other(format!("DNS lookup failed for '{host}': {e}")))?
         .collect();
@@ -133,17 +130,21 @@ async fn connect_ws_stream(
         )));
     }
 
-    // Public destinations keep the existing `network` behavior; restricted LAN
-    // destinations additionally require a matching `network:lan` endpoint. The
-    // same authorizer guards the HTTP `fetch` path, so the LAN rules, the
-    // never-allowed blocklist, and the all-addresses rebinding defense cannot
-    // drift between the two transports.
-    crate::network::service::authorize_resolved_target(host, port, &addrs, lan_policy, None)?;
+    // Public destinations keep the existing `network` behavior; loopback
+    // destinations require `network:loopback`; restricted LAN destinations
+    // require `network:lan`. The same authorizer guards HTTP `fetch` and SSE
+    // streams so the rules cannot drift across transports.
+    crate::network::service::authorize_resolved_target(
+        host,
+        port,
+        &addrs,
+        lan_policy,
+        loopback_policy,
+    )?;
 
-    // Connect TcpStream directly to the pre-validated SocketAddr (DNS-rebinding safe)
-    let tcp_stream = tokio::net::TcpStream::connect(addrs[0])
-        .await
-        .map_err(|e| AppError::Other(format!("WebSocket TCP connection failed: {e}")))?;
+    // Connect TcpStream directly to the pre-validated SocketAddrs (DNS-rebinding safe),
+    // falling back through the validated list if e.g. [::1] refuses and 127.0.0.1 is listening.
+    let tcp_stream = connect_validated_addrs(&addrs).await?;
 
     let mut req_builder = Request::builder().uri(url_str);
     req_builder = req_builder
@@ -195,8 +196,9 @@ impl WebSocketManager {
         origin_role: String,
         app: AppHandle<R>,
         lan_policy: Option<&crate::network::lan_policy::LanPolicy>,
+        loopback_policy: Option<&crate::network::loopback_policy::LoopbackPolicy>,
     ) -> Result<(), AppError> {
-        let ws_stream = connect_ws_stream(&url_str, headers, lan_policy).await?;
+        let ws_stream = connect_ws_stream(&url_str, headers, lan_policy, loopback_policy).await?;
         self.connect_stream(socket_id, ws_stream, caller_extension_id, origin_role, app)
     }
 
@@ -496,6 +498,24 @@ impl WebSocketManager {
     }
 }
 
+async fn connect_validated_addrs(
+    addrs: &[std::net::SocketAddr],
+) -> Result<tokio::net::TcpStream, AppError> {
+    let mut last_err = None;
+    for addr in addrs {
+        match tokio::net::TcpStream::connect(*addr).await {
+            Ok(stream) => return Ok(stream),
+            Err(err) => last_err = Some(err),
+        }
+    }
+    Err(AppError::Other(format!(
+        "WebSocket TCP connection failed: {}",
+        last_err
+            .map(|e| e.to_string())
+            .unwrap_or_else(|| "no addresses available".to_string())
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -504,28 +524,45 @@ mod tests {
 
     #[tokio::test]
     async fn ws_ssrf_validation_blocks_loopback_private_and_ipv4_mapped() {
-        assert!(connect_ws_stream("ws://localhost:8080", None, None)
+        assert!(connect_ws_stream("ws://localhost:8080", None, None, None)
             .await
             .is_err());
-        assert!(connect_ws_stream("ws://127.0.0.1:8080", None, None)
+        assert!(connect_ws_stream("ws://127.0.0.1:8080", None, None, None)
             .await
             .is_err());
-        assert!(connect_ws_stream("ws://192.168.1.1:8080", None, None)
+        assert!(connect_ws_stream("ws://192.168.1.1:8080", None, None, None)
             .await
             .is_err());
         assert!(
-            connect_ws_stream("ws://[::ffff:127.0.0.1]:8080", None, None)
+            connect_ws_stream("ws://[::ffff:127.0.0.1]:8080", None, None, None)
                 .await
                 .is_err()
         );
-        assert!(connect_ws_stream("http://example.com", None, None)
+        assert!(connect_ws_stream("http://example.com", None, None, None)
             .await
             .is_err());
     }
 
     #[tokio::test]
+    async fn ws_loopback_requires_matching_loopback_policy() {
+        let err = connect_ws_stream("ws://127.0.0.1:8642", None, None, None)
+            .await
+            .expect_err("loopback WS must be rejected without network:loopback");
+        assert!(format!("{err:?}").contains("network:loopback"));
+
+        let wrong_port = crate::network::loopback_policy::LoopbackPolicy::from_manifest(Some(
+            &serde_json::json!(["127.0.0.1:9999"]),
+        ))
+        .unwrap();
+        let err = connect_ws_stream("ws://127.0.0.1:8642", None, None, Some(&wrong_port))
+            .await
+            .expect_err("mismatched loopback port must be rejected");
+        assert!(format!("{err:?}").contains("network:loopback"));
+    }
+
+    #[tokio::test]
     async fn ws_private_target_without_lan_policy_requires_declaration() {
-        let err = connect_ws_stream("ws://192.168.1.50:1400", None, None)
+        let err = connect_ws_stream("ws://192.168.1.50:1400", None, None, None)
             .await
             .expect_err("a private LAN target must be rejected without network:lan");
         assert!(
@@ -541,7 +578,7 @@ mod tests {
                 "192.168.0.0/16:1400"
             ])))
             .expect("valid LAN policy");
-        let err = connect_ws_stream("ws://169.254.169.254:1400", None, Some(&policy))
+        let err = connect_ws_stream("ws://169.254.169.254:1400", None, Some(&policy), None)
             .await
             .expect_err("a metadata address must stay blocked even with a policy present");
         let rendered = format!("{err:?}");
@@ -549,6 +586,22 @@ mod tests {
             rendered.contains("link-local") || rendered.contains("metadata"),
             "expected a never-allowed rejection, got: {rendered}"
         );
+    }
+
+    #[tokio::test]
+    async fn connect_validated_addrs_falls_back_to_next_address() {
+        // Reserve and immediately drop a listener to get an unused port that refuses connections.
+        let closed_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed_addr = closed_listener.local_addr().unwrap();
+        drop(closed_listener);
+
+        let open_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let open_addr = open_listener.local_addr().unwrap();
+
+        let stream = connect_validated_addrs(&[closed_addr, open_addr])
+            .await
+            .expect("should fall back to the second pre-validated address");
+        assert_eq!(stream.peer_addr().unwrap(), open_addr);
     }
 
     #[tokio::test]
