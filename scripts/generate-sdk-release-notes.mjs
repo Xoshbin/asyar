@@ -174,6 +174,7 @@ export function parseGitLog(rawOutput) {
       prNumber,
       title,
       author: author.trim(),
+      authorLogin: null,
       labels: [],
     });
   }
@@ -190,9 +191,6 @@ export function classifyEntry(entry, config = DEFAULT_CONFIG) {
   if (prLabels.some((label) => excludeSet.has(label))) {
     return null;
   }
-  if (prefixLabel && excludeSet.has(prefixLabel)) {
-    return null;
-  }
 
   const labelSet = new Set(prLabels);
   let fallbackTitle = null;
@@ -206,6 +204,10 @@ export function classifyEntry(entry, config = DEFAULT_CONFIG) {
     if (normalized.some((label) => labelSet.has(label))) {
       return category.title;
     }
+  }
+
+  if (prefixLabel && excludeSet.has(prefixLabel)) {
+    return null;
   }
 
   if (prefixLabel) {
@@ -257,7 +259,11 @@ export function renderReleaseNotes({
     }
     lines.push(`### ${title}`);
     for (const item of items) {
-      const authorPart = item.author ? ` by @${item.author}` : '';
+      const authorPart = item.authorLogin
+        ? ` by @${item.authorLogin}`
+        : item.author
+          ? ` by ${item.author}`
+          : '';
       const refPart =
         item.prNumber !== null && repo
           ? ` in https://github.com/${repo}/pull/${item.prNumber}`
@@ -305,22 +311,32 @@ export async function enrichEntriesWithPrMetadata(
     }
 
     const url = `https://api.github.com/repos/${repo}/pulls/${entry.prNumber}`;
-    const response = await fetchImpl(url, { headers });
-    if (!response.ok) {
+    try {
+      const response = await fetchImpl(url, { headers });
+      if (!response.ok) {
+        console.warn(
+          `Warning: could not fetch PR #${entry.prNumber} metadata (${response.status}); using git commit metadata.`,
+        );
+        enriched.push(entry);
+        continue;
+      }
+
+      const pr = await response.json();
+      enriched.push({
+        ...entry,
+        title: pr.title || entry.title,
+        author: pr.user?.login || entry.author,
+        authorLogin: pr.user?.login || entry.authorLogin || null,
+        labels: Array.isArray(pr.labels)
+          ? pr.labels.map((label) => label.name).filter(Boolean)
+          : [],
+      });
+    } catch (error) {
       console.warn(
-        `Warning: could not fetch PR #${entry.prNumber} metadata (${response.status}); using git commit metadata.`,
+        `Warning: failed to fetch PR #${entry.prNumber} metadata (${error.message}); using git commit metadata.`,
       );
       enriched.push(entry);
-      continue;
     }
-
-    const pr = await response.json();
-    enriched.push({
-      ...entry,
-      title: pr.title || entry.title,
-      author: pr.user?.login || entry.author,
-      labels: Array.isArray(pr.labels) ? pr.labels.map((label) => label.name).filter(Boolean) : [],
-    });
   }
 
   return enriched;

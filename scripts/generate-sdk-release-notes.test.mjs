@@ -67,6 +67,7 @@ test('parseGitLog handles merge commits, squash commits, and direct commits', ()
     prNumber: null,
     title: 'chore(sdk): release 4.27.0',
     author: 'Xoshbin',
+    authorLogin: null,
     labels: [],
   });
   assert.deepEqual(parsed[1], {
@@ -74,6 +75,7 @@ test('parseGitLog handles merge commits, squash commits, and direct commits', ()
     prNumber: 1208,
     title: 'feat(network): add loopback permission',
     author: 'Xoshbin',
+    authorLogin: null,
     labels: [],
   });
   assert.deepEqual(parsed[2], {
@@ -81,6 +83,7 @@ test('parseGitLog handles merge commits, squash commits, and direct commits', ()
     prNumber: 1201,
     title: 'fix(sdk): preserve error code',
     author: 'Xoshbin',
+    authorLogin: null,
     labels: [],
   });
 });
@@ -91,6 +94,10 @@ test('classifyEntry excludes chore/ci PRs even when labels are missing', () => {
   assert.equal(classifyEntry({ title: 'chore(sdk): release 4.27.0', labels: [] }, config), null);
   assert.equal(classifyEntry({ title: 'ci(sdk): fix publish step', labels: [] }, config), null);
   assert.equal(classifyEntry({ title: 'feat(sdk): skip me', labels: ['chore'] }, config), null);
+  assert.equal(
+    classifyEntry({ title: 'chore(sdk): actually a fix', labels: ['bug'] }, config),
+    'Fixed',
+  );
   assert.equal(classifyEntry({ title: 'feat(sdk): add api', labels: [] }, config), 'New');
   assert.equal(classifyEntry({ title: 'fix(sdk): bug fix', labels: [] }, config), 'Fixed');
   assert.equal(classifyEntry({ title: 'docs(sdk): guide', labels: [] }, config), 'Improvements');
@@ -112,13 +119,15 @@ test('renderReleaseNotes groups entries and appends Full Changelog link', () => 
         prNumber: 1211,
         title: 'feat(sdk): expose hideLauncher in workers',
         author: 'Xoshbin',
+        authorLogin: 'Xoshbin',
         labels: ['enhancement'],
       },
       {
         sha: 'ccc',
         prNumber: 1208,
         title: 'feat(network): add opt-in network:loopback permission',
-        author: 'Xoshbin',
+        author: 'Khoshbin Ali Ahmed',
+        authorLogin: null,
         labels: [],
       },
       {
@@ -126,6 +135,7 @@ test('renderReleaseNotes groups entries and appends Full Changelog link', () => 
         prNumber: 1202,
         title: 'fix(sdk): handle empty payload',
         author: 'contrib',
+        authorLogin: 'contrib',
         labels: ['bug'],
       },
     ],
@@ -142,7 +152,7 @@ test('renderReleaseNotes groups entries and appends Full Changelog link', () => 
   );
   assert.match(
     markdown,
-    /\* feat\(network\): add opt-in network:loopback permission by @Xoshbin in https:\/\/github\.com\/Xoshbin\/asyar\/pull\/1208/,
+    /\* feat\(network\): add opt-in network:loopback permission by Khoshbin Ali Ahmed in https:\/\/github\.com\/Xoshbin\/asyar\/pull\/1208/,
   );
   assert.match(
     markdown,
@@ -202,7 +212,40 @@ test('enrichEntriesWithPrMetadata applies GitHub PR labels, login, and title', a
       prNumber: 1211,
       title: 'feat(sdk): expose hideLauncher in workers',
       author: 'Xoshbin',
+      authorLogin: 'Xoshbin',
       labels: ['enhancement'],
     },
   ]);
+});
+
+test('enrichEntriesWithPrMetadata falls back to git metadata when fetch or json parsing throws', async () => {
+  const originalEntry = {
+    sha: 'bbb',
+    prNumber: 1211,
+    title: 'git title',
+    author: 'Git Author',
+    authorLogin: null,
+    labels: [],
+  };
+
+  const afterNetworkError = await enrichEntriesWithPrMetadata([originalEntry], {
+    repo: 'Xoshbin/asyar',
+    token: 'test-token',
+    fetchImpl: async () => {
+      throw new Error('network down');
+    },
+  });
+  assert.deepEqual(afterNetworkError, [originalEntry]);
+
+  const afterJsonError = await enrichEntriesWithPrMetadata([originalEntry], {
+    repo: 'Xoshbin/asyar',
+    token: 'test-token',
+    fetchImpl: async () => ({
+      ok: true,
+      async json() {
+        throw new SyntaxError('Unexpected token');
+      },
+    }),
+  });
+  assert.deepEqual(afterJsonError, [originalEntry]);
 });

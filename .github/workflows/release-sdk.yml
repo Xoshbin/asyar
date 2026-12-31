@@ -84,11 +84,19 @@ jobs:
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Checkout release-notes generator from workflow revision
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          path: .release-notes-helper
+          sparse-checkout: scripts/generate-sdk-release-notes.mjs
+          persist-credentials: false
+
       - name: Generate SDK release notes
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          node scripts/generate-sdk-release-notes.mjs \
+          node .release-notes-helper/scripts/generate-sdk-release-notes.mjs \
             --prev-tag "${{ steps.prev_tag.outputs.tag }}" \
             --current-tag "${{ github.event.inputs.tag || github.ref_name }}" \
             --repo "${{ github.repository }}" \
