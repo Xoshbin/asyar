@@ -18,7 +18,7 @@ pub fn setup_spotlight_window<R: Runtime>(
         .to_panel()
         .map_err(|_| tauri::Error::FailedToReceiveMessage)?;
 
-    panel.set_level(tauri_nspanel::cocoa::appkit::NSMainMenuWindowLevel + 1);
+    set_window_level(window, LAUNCHER_WINDOW_LEVEL);
     let ns_window = window.ns_window().unwrap() as *mut AnyObject;
     // SAFETY: ns_window() returns a valid NSWindow pointer on success.
     unsafe { asyar_platform::macos::apply_spotlight_window_styling(ns_window) };
@@ -188,6 +188,23 @@ pub fn set_ignores_mouse_events<R: Runtime>(window: &WebviewWindow<R>, ignores: 
     }
 }
 
+pub fn set_window_level<R: Runtime>(window: &WebviewWindow<R>, level: i32) {
+    if let Ok(ptr) = window.ns_window() {
+        // SAFETY: ns_window() returns a valid NSWindow pointer on success.
+        unsafe { asyar_platform::macos::set_window_level(ptr as *mut AnyObject, level) };
+    }
+}
+
+/// Restores the launcher panel to its active window level and enables mouse
+/// events so it appears above normal and full-screen windows.
+///
+/// Shared by `reveal_launcher_panel` and the two-phase `prepare_show` path so
+/// neither can leave the panel stuck at `PARKED_WINDOW_LEVEL`.
+pub fn prepare_launcher_panel_reveal<R: Runtime>(window: &WebviewWindow<R>) {
+    set_window_level(window, LAUNCHER_WINDOW_LEVEL);
+    set_ignores_mouse_events(window, false);
+}
+
 pub fn is_key_window<R: Runtime>(window: &WebviewWindow<R>) -> bool {
     let ns_window = match window.ns_window() {
         Ok(ptr) => ptr as *mut AnyObject,
@@ -201,6 +218,7 @@ pub fn park_launcher_panel<R: Runtime>(window: &WebviewWindow<R>, panel: &Panel)
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         set_window_alpha(window, 0.0);
         set_ignores_mouse_events(window, true);
+        set_window_level(window, PARKED_WINDOW_LEVEL);
         // No caret while parked: macOS anchors its "Write with Siri" button to a
         // focused text field even in an invisible window. The frontend
         // refocuses search when the panel becomes key again.
@@ -218,7 +236,7 @@ pub fn park_launcher_panel<R: Runtime>(window: &WebviewWindow<R>, panel: &Panel)
 
 pub fn reveal_launcher_panel<R: Runtime>(window: &WebviewWindow<R>, panel: &Panel) {
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        set_ignores_mouse_events(window, false);
+        prepare_launcher_panel_reveal(window);
         if let Err(e) = position_launcher(window) {
             log::warn!(
                 "[launcher-reveal] position_launcher failed: {e}; revealing at previous position"
@@ -236,10 +254,13 @@ pub fn prewarm_launcher_panel<R: Runtime>(window: &WebviewWindow<R>, panel: &Pan
     let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         set_window_alpha(window, 0.0);
         set_ignores_mouse_events(window, true);
+        set_window_level(window, PARKED_WINDOW_LEVEL);
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             panel.order_front_regardless();
         }));
-        log::info!("[launcher-park] prewarmed at boot (ordered in, alpha 0, mouse-transparent)");
+        log::info!(
+            "[launcher-park] prewarmed at boot (ordered in, level {PARKED_WINDOW_LEVEL}, alpha 0, mouse-transparent)"
+        );
     }));
 }
 
