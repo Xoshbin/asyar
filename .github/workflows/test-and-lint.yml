@@ -128,22 +128,9 @@ jobs:
         run: cargo test --workspace
         working-directory: asyar-launcher/src-tauri
 
-      # Regenerates launcher and SDK bindings (specta) from Rust types registered in
-      # search_engine/models.rs::export_bindings — normally run manually, so
-      # this is the only thing that catches "added/changed a #[derive(Type)]
-      # struct and forgot to regenerate."
-      # Runs BEFORE the keystore steps so it reuses the exact `asyar_lib` binary
-      # compiled by `cargo test --workspace` without toggling ASYAR_KEYCHAIN_SERVICE.
-      - name: Regenerate TypeScript bindings from Rust types
-        run: cargo test --lib export_bindings -- --ignored
-        working-directory: asyar-launcher/src-tauri
-
-      - name: Verify generated TypeScript bindings are up to date
-        run: git diff --exit-code -- asyar-launcher/src/bindings.ts asyar-sdk/src/generated/calculator.ts asyar-sdk/src/generated/files.ts
-
       # Compile the keystore-test binary ONCE with ASYAR_KEYCHAIN_SERVICE set and
-      # invoke it directly for both the fallback and Secret Service tests so we
-      # don't pay for 5 separate full `asyar` recompiles.
+      # invoke it directly for the bindings check, fallback, and Secret Service
+      # tests so we don't pay for 6 separate full `asyar` recompiles.
       - name: Build keystore test binary
         working-directory: asyar-launcher/src-tauri
         env:
@@ -152,6 +139,17 @@ jobs:
           KEYSTORE_BIN=$(cargo test --lib --no-run --message-format=json \
             | node -e "const fs=require('fs'); let p=''; for (const l of fs.readFileSync(0,'utf8').split('\n')) { if (!l.trim()) continue; const m=JSON.parse(l); if (m.reason==='compiler-artifact' && m.target?.name==='asyar_lib' && m.profile?.test && m.executable) p=m.executable; } if (!p) process.exit(1); console.log(p);")
           echo "KEYSTORE_BIN=$KEYSTORE_BIN" >> "$GITHUB_ENV"
+
+      # Regenerates launcher and SDK bindings (specta) from Rust types registered in
+      # search_engine/models.rs::export_bindings — normally run manually, so
+      # this is the only thing that catches "added/changed a #[derive(Type)]
+      # struct and forgot to regenerate."
+      - name: Regenerate TypeScript bindings from Rust types
+        working-directory: asyar-launcher/src-tauri
+        run: '"$KEYSTORE_BIN" export_bindings --ignored'
+
+      - name: Verify generated TypeScript bindings are up to date
+        run: git diff --exit-code -- asyar-launcher/src/bindings.ts asyar-sdk/src/generated/calculator.ts asyar-sdk/src/generated/files.ts
 
       # Proves select_keystore falls back to FileKeyStore when Secret Service is absent.
       - name: Test fallback keystore (no Secret Service)

@@ -205,6 +205,7 @@ fn copy_capability_spec(src: &std::path::Path, dest: &std::path::Path) {
 
         if path.is_dir() {
             active_names.insert(name);
+            remove_if_wrong_type(&target, true);
             std::fs::create_dir_all(&target)
                 .unwrap_or_else(|_| panic!("Failed to create staging dir {:?}", target));
             copy_capability_spec(&path, &target);
@@ -217,6 +218,7 @@ fn copy_capability_spec(src: &std::path::Path, dest: &std::path::Path) {
             continue;
         } else {
             active_names.insert(name);
+            remove_if_wrong_type(&target, false);
             let src_bytes = std::fs::read(&path)
                 .unwrap_or_else(|_| panic!("Failed to read capabilitySpec file {:?}", path));
             let unchanged = std::fs::read(&target)
@@ -243,6 +245,21 @@ fn copy_capability_spec(src: &std::path::Path, dest: &std::path::Path) {
                     let _ = std::fs::remove_file(&path);
                 }
             }
+        }
+    }
+}
+
+fn remove_if_wrong_type(path: &std::path::Path, expect_dir: bool) {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return;
+    };
+    if meta.is_dir() != expect_dir {
+        if meta.is_dir() {
+            std::fs::remove_dir_all(path)
+                .unwrap_or_else(|e| panic!("Failed to remove stale dir {:?}: {}", path, e));
+        } else {
+            std::fs::remove_file(path)
+                .unwrap_or_else(|e| panic!("Failed to remove stale file {:?}: {}", path, e));
         }
     }
 }
