@@ -27,7 +27,7 @@ const CURRENCY_CODES: &[&str] = &[
 /// absent: it collides with the Peruvian sol and fend's Mars solar day.
 const CRYPTO_CODES: &[&str] = &[
     "BTC", "ETH", "BNB", "XRP", "ADA", "DOGE", "LTC", "DOT", "TRX", "LINK", "BCH", "XLM", "USDT",
-    "USDC",
+    "USDC", "XNO",
 ];
 
 /// ISO 4217 only — these are the codes fend knows natively.
@@ -309,6 +309,7 @@ mod tests {
         assert_eq!(normalize("5 btc in gbp"), "5 BTC in GBP");
         assert_eq!(normalize("0.5 eth to usd"), "0.5 ETH to USD");
         assert_eq!(normalize("100 doge in usd"), "100 DOGE in USD");
+        assert_eq!(normalize("20 xno to eur"), "20 XNO to EUR");
     }
 
     #[test]
