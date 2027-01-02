@@ -223,10 +223,13 @@ winget install Xoshbin.Asyar
 ```
 
 This targets the real community repo, not a personal fork like the Homebrew tap — there's
-no equivalent of "just push to your own repo" here. The first submission has to clear
-Microsoft's manifest validation + moderator review before this can be automated at all,
-and winget-pkgs won't accept a package whose **only** available version is a pre-release
-(see "Pre-release gating" below).
+no equivalent of "just push to your own repo" here. The initial submission
+([`microsoft/winget-pkgs#475303`](https://github.com/microsoft/winget-pkgs/pull/475303),
+`Xoshbin.Asyar` `0.1.1`) has been merged and published, so the package is now live on
+winget.
+
+> **Note:** winget-pkgs requires a package's default manifest to use schema `1.28.0` and
+> include `PrivacyUrl: https://asyar.org/privacy` (repository policy 1.5.1).
 
 > **The MSI installers are not code-signed.** `build-windows` in the workflow only applies
 > the Tauri updater signature (`TAURI_SIGNING_PRIVATE_KEY`) — that verifies auto-updates,
@@ -246,39 +249,21 @@ for any hyphenated tag. **The winget channel goes live automatically the first t
 `patch`/`minor`/`major` release ships** (a clean `vX.Y.Z` tag, no `beta` keyword) — no code
 change needed when that happens.
 
-### One-time setup (not done yet)
+### One-time setup
 
-1. **Wait for the first stable release.** `wingetcreate`/Komac need at least one version
-   merged into winget-pkgs to diff against for future updates, and winget-pkgs won't accept
-   a pre-release-only submission (see above) — so this whole channel is blocked until the
-   first non-hyphenated `vX.Y.Z` tag exists.
-2. Fork [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs) under the
-   `Xoshbin` account (`vedantmgoyal9/winget-releaser`'s default `fork-user` is the repo
-   owner, i.e. `Xoshbin`, so no extra config is needed once the fork exists).
-3. **Submit the first manifest manually** — this can't be automated, since the action only
-   updates an _existing_ package. `wingetcreate` is Windows-only (it needs native Windows
-   APIs to read the MSI, so it can't run on this Mac or in a Linux CI runner); either run it
-   on a Windows machine/VM:
-   ```powershell
-   wingetcreate new `
-     --urls "https://github.com/Xoshbin/asyar/releases/download/v<VERSION>/asyar_<VERSION>_x64_en-US.msi|x64" "https://github.com/Xoshbin/asyar/releases/download/v<VERSION>/asyar_<VERSION>_arm64_en-US.msi|arm64" `
-     --version <VERSION>
-   ```
-   (it will prompt for the remaining fields — Publisher `Xoshbin`, PackageIdentifier
-   `Xoshbin.Asyar`, License `AGPL-3.0`, Homepage `https://asyar.org`) — or open a manifest
-   PR by hand against `manifests/x/Xoshbin/Asyar/<VERSION>/` following an existing package's
-   layout as a template. Either way it goes through winget-pkgs' normal validation +
-   moderator review like any other new package, so budget for review turnaround time.
-4. Once that PR merges, generate a **classic** GitHub PAT (Settings → Developer settings →
-   Personal access tokens → **Tokens (classic)**) with the `public_repo` scope. Fine-grained
-   PATs aren't supported by `winget-releaser` (Komac can create the manifest/commit with one,
-   but can't open the PR).
+Steps 1–3 are **done**:
+
+1. ~~First stable release~~ — `v0.1.1` is published in winget-pkgs (merged via PR `#475303`).
+2. ~~Fork [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs) under `Xoshbin`~~ — done (`Xoshbin/winget-pkgs`).
+3. ~~Submit the first manifest manually~~ — done (`manifests/x/Xoshbin/Asyar/0.1.1/`).
+4. Generate a **classic** GitHub PAT (Settings → Developer settings → Personal access tokens →
+   **Tokens (classic)**) with the `public_repo` scope. Fine-grained PATs aren't supported by
+   `winget-releaser` (Komac can create the manifest/commit with one, but can't open the PR).
 5. Add it as a secret named `WINGET_TOKEN` on the `Xoshbin/asyar` repo
    (Settings → Secrets and variables → Actions).
 
-Once `WINGET_TOKEN` is set and a stable release exists in winget-pkgs, the `Update winget
-manifest` step fires on every future stable release automatically; it keeps skipping quietly
-on pre-releases and on any release before step 5 is done.
+Once `WINGET_TOKEN` is set, the `Update winget manifest` step fires on every future stable
+release automatically; it keeps skipping quietly on pre-releases.
 
 ### Notes
 

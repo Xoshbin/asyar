@@ -7,7 +7,7 @@
 # Install a specific version instead of the newest one:
 #   ASYAR_VERSION=0.1.1-38 curl -fsSL https://raw.githubusercontent.com/Xoshbin/asyar/main/install.sh | sh
 #
-# Windows: use `winget install Xoshbin.Asyar` (once a stable release ships) or
+# Windows: use `winget install Xoshbin.Asyar` or
 # grab the MSI directly from https://github.com/Xoshbin/asyar/releases.
 set -eu
 
@@ -28,7 +28,7 @@ case "$os" in
   Darwin) platform=macos ;;
   Linux) platform=linux ;;
   MINGW* | MSYS* | CYGWIN*)
-    err "Windows isn't supported by this script. Use 'winget install Xoshbin.Asyar' (once a stable release ships) or download the MSI from https://github.com/${REPO}/releases."
+    err "Windows isn't supported by this script. Use 'winget install Xoshbin.Asyar' or download the MSI from https://github.com/${REPO}/releases."
     ;;
   *)
     err "Unsupported OS: $os"

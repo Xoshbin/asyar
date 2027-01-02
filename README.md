@@ -102,7 +102,13 @@ curl -fsSL https://raw.githubusercontent.com/Xoshbin/asyar/main/install.sh | sh
 brew install --cask asyar
 ```
 
-**Windows, or a manual download for any OS:** grab the installer for your platform from
+**Windows, via winget:**
+
+```powershell
+winget install Xoshbin.Asyar
+```
+
+**Manual download for any OS:** grab the installer for your platform from
 [Releases](https://github.com/Xoshbin/asyar/releases).
 
 **Linux (Wayland) Shortcut Setup:**
