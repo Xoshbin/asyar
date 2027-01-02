@@ -251,19 +251,15 @@ change needed when that happens.
 
 ### One-time setup
 
-Steps 1–3 are **done**:
+All steps are **done**:
 
 1. ~~First stable release~~ — `v0.1.1` is published in winget-pkgs (merged via PR `#475303`).
 2. ~~Fork [`microsoft/winget-pkgs`](https://github.com/microsoft/winget-pkgs) under `Xoshbin`~~ — done (`Xoshbin/winget-pkgs`).
-3. ~~Submit the first manifest manually~~ — done (`manifests/x/Xoshbin/Asyar/0.1.1/`).
-4. Generate a **classic** GitHub PAT (Settings → Developer settings → Personal access tokens →
-   **Tokens (classic)**) with the `public_repo` scope. Fine-grained PATs aren't supported by
-   `winget-releaser` (Komac can create the manifest/commit with one, but can't open the PR).
-5. Add it as a secret named `WINGET_TOKEN` on the `Xoshbin/asyar` repo
-   (Settings → Secrets and variables → Actions).
+3. ~~Submit the first manifest manually~~ — done (`manifests/x/Xoshbin/Asyar/0.1.1/`; `0.1.2` submitted via PR `#525699`).
+4. ~~Generate a **classic** GitHub PAT~~ with the `public_repo` scope (fine-grained PATs can't open cross-repo PRs with `winget-releaser`).
+5. ~~Add it as a secret named `WINGET_TOKEN`~~ on `Xoshbin/asyar` (configured; double-check it's a classic PAT with `public_repo` and hasn't expired before the next stable release).
 
-Once `WINGET_TOKEN` is set, the `Update winget manifest` step fires on every future stable
-release automatically; it keeps skipping quietly on pre-releases.
+The `Update winget manifest` step now fires on every future stable release automatically; it keeps skipping quietly on pre-releases.
 
 ### Notes
 
