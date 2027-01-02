@@ -654,11 +654,15 @@ pub async fn agents_run_silent(
 
     let agent = {
         let conn = store.conn()?;
-        let (agent, healed) = crate::agents::lifecycle::resolve_runnable_agent(
+        let (agent, healed) = crate::agents::lifecycle::resolve_silent_run_agent(
             &conn,
             &master_key,
             &agent_id,
             config.default_agent_id.as_deref(),
+            (
+                config.provider_override_id.as_deref(),
+                config.model_override_id.as_deref(),
+            ),
             &config.providers,
             &config.configs,
         )?;
@@ -675,7 +679,6 @@ pub async fn agents_run_silent(
             }
         }
     }
-
     let cache_key = user_text.clone();
     // Resolve every fallible path before `begin_run`: a `?` after it would skip `finish_run`
     // and leak the run entry.

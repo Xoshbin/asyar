@@ -185,6 +185,7 @@ export const METHOD_PARAM_SCHEMAS: Record<string, string[]> = {
   'ai:complete': ['prompt', 'options'],
   'ai:streamChat': ['prompt', 'streamId', 'options'],
   'ai:openChat': ['prompt'],
+  'ai:listModels': [],
 
   // mcp
   'mcp:listServers': [],
