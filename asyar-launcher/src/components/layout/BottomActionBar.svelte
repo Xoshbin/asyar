@@ -18,7 +18,8 @@
   import { t } from '../../services/i18n';
   import { toDisplayKeys } from '../../built-in-features/shortcuts/shortcutFormatter';
   import { appUpdateState } from '../../services/update/appUpdateStore.svelte';
-  import { appRelaunch } from '../../lib/ipc/commands';
+  import { permissionConsentService } from '../../services/extension/permissionConsentService.svelte';
+  import { appRelaunch, showSettingsWindow } from '../../lib/ipc/commands';
 
   let {
     selectedItem = null,
@@ -94,6 +95,12 @@
 
   let isUpdateReady = $derived(appUpdateState.phase === 'ready');
   let readyVersion = $derived(appUpdateState.pendingVersion);
+  let permissionReviewId = $derived(permissionConsentService.needsReview[0] ?? null);
+  let permissionReviewName = $derived(
+    permissionReviewId
+      ? (extensionManager.getManifestById(permissionReviewId)?.name ?? permissionReviewId)
+      : '',
+  );
 
   let viewPrimaryAction = $derived<ApplicationAction | null>(
     actionService.activeViewPrimaryAction ?? null,
@@ -117,6 +124,12 @@
 
   async function handleRestart() {
     await appRelaunch();
+  }
+
+  function handlePermissionReview() {
+    if (permissionReviewId) {
+      void showSettingsWindow('extensions', permissionReviewId);
+    }
   }
 
   function handleActionClick() {
@@ -161,6 +174,22 @@
   </div>
 
   <div class="flex items-center gap-3 flex-shrink-0">
+    {#if permissionReviewId}
+      <button
+        type="button"
+        class="update-ready-pill"
+        onclick={handlePermissionReview}
+        title={t('settings.extensions.review_permissions')}
+        aria-label={`${permissionReviewName}: ${t('settings.extensions.review_permissions')}`}
+      >
+        <StatusDot color="danger" size={6} />
+        <span class="update-ready-text permission-review-text"
+          >{permissionReviewName}: {t('settings.extensions.permissions_need_review')}</span
+        >
+      </button>
+      <span aria-hidden="true" class="bottom-bar-separator"></span>
+    {/if}
+
     {#if isUpdateReady}
       <button
         type="button"
@@ -218,6 +247,22 @@
 >
   <ShowMoreBarHuds />
   <div class="flex items-center gap-3">
+    {#if permissionReviewId}
+      <button
+        type="button"
+        class="update-ready-pill"
+        onclick={handlePermissionReview}
+        title={t('settings.extensions.review_permissions')}
+        aria-label={`${permissionReviewName}: ${t('settings.extensions.review_permissions')}`}
+      >
+        <StatusDot color="danger" size={6} />
+        <span class="update-ready-text permission-review-text"
+          >{permissionReviewName}: {t('settings.extensions.permissions_need_review')}</span
+        >
+      </button>
+      <span aria-hidden="true" class="bottom-bar-separator"></span>
+    {/if}
+
     {#if isUpdateReady}
       <button
         type="button"
@@ -393,5 +438,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .permission-review-text {
+    max-width: 220px;
   }
 </style>
