@@ -44,7 +44,7 @@ async function getLatestSdkVersion(): Promise<string> {
       return `^${output.stdout.trim()}`;
     }
   } catch {}
-  return '^4.27.0'; // Offline fallback
+  return '^4.28.0'; // Offline fallback
 }
 
 /**
