@@ -51,7 +51,7 @@ pub fn prepare_show(
         // window land in the DOM. Mouse events come back on here, not at
         // commit.
         crate::platform::macos::set_window_alpha(&window, 0.0);
-        crate::platform::macos::set_ignores_mouse_events(&window, false);
+        crate::platform::macos::prepare_launcher_panel_reveal(&window);
         panel.show();
     }
     #[cfg(not(target_os = "macos"))]

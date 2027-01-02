@@ -9,6 +9,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::launcher_resize::{self, Crop, CroppedWindow, LauncherSurface, WindowBackend};
 
+pub const NS_MAIN_MENU_WINDOW_LEVEL: i32 = 24;
+pub const LAUNCHER_WINDOW_LEVEL: i32 = NS_MAIN_MENU_WINDOW_LEVEL + 1;
+pub const PARKED_WINDOW_LEVEL: i32 = -1;
+
 pub fn spotlight_collection_behavior_bits() -> u64 {
     // 1 << 0: NSWindowCollectionBehaviorCanJoinAllSpaces
     // 1 << 3: NSWindowCollectionBehaviorTransient
@@ -118,6 +122,15 @@ pub unsafe fn set_ignores_mouse_events(ns_window: *mut AnyObject, ignores: bool)
 
 /// # Safety
 /// `ns_window` must be either null or a valid pointer to an `NSWindow` instance.
+pub unsafe fn set_window_level(ns_window: *mut AnyObject, level: i32) {
+    if ns_window.is_null() {
+        return;
+    }
+    let _: () = msg_send![ns_window, setLevel: level as isize];
+}
+
+/// # Safety
+/// `ns_window` must be either null or a valid pointer to an `NSWindow` instance.
 pub unsafe fn is_key_window(ns_window: *mut AnyObject) -> bool {
     if ns_window.is_null() {
         return false;
@@ -134,6 +147,7 @@ pub unsafe fn park_launcher_window(ns_window: *mut AnyObject) {
     }
     set_window_alpha(ns_window, 0.0);
     set_ignores_mouse_events(ns_window, true);
+    set_window_level(ns_window, PARKED_WINDOW_LEVEL);
     if is_key_window(ns_window) {
         let _: () = msg_send![ns_window, orderOut: std::ptr::null::<AnyObject>()];
         let _: () = msg_send![ns_window, orderFrontRegardless];
@@ -146,6 +160,7 @@ pub unsafe fn reveal_launcher_window(ns_window: *mut AnyObject) {
     if ns_window.is_null() {
         return;
     }
+    set_window_level(ns_window, LAUNCHER_WINDOW_LEVEL);
     set_ignores_mouse_events(ns_window, false);
     let _: () = msg_send![ns_window, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
     set_window_alpha(ns_window, 1.0);
@@ -160,8 +175,11 @@ pub unsafe fn prewarm_launcher_window(ns_window: *mut AnyObject) {
     }
     set_window_alpha(ns_window, 0.0);
     set_ignores_mouse_events(ns_window, true);
+    set_window_level(ns_window, PARKED_WINDOW_LEVEL);
     let _: () = msg_send![ns_window, orderFrontRegardless];
-    log::info!("[launcher-park] prewarmed at boot (ordered in, alpha 0, mouse-transparent)");
+    log::info!(
+        "[launcher-park] prewarmed at boot (ordered in, level {PARKED_WINDOW_LEVEL}, alpha 0, mouse-transparent)"
+    );
 }
 
 unsafe fn responds_to(obj: *mut AnyObject, selector: objc2::runtime::Sel) -> bool {
@@ -910,6 +928,16 @@ mod tests {
         assert!(sticky_level > NS_NORMAL_WINDOW_LEVEL);
         assert!(sticky_level < launcher_level);
         assert!(sticky_level < hud_level);
+    }
+
+    #[test]
+    fn parked_launcher_level_sits_below_normal_windows() {
+        const NS_NORMAL_WINDOW_LEVEL: i32 = 0;
+
+        const {
+            assert!(PARKED_WINDOW_LEVEL < NS_NORMAL_WINDOW_LEVEL);
+            assert!(LAUNCHER_WINDOW_LEVEL == NS_MAIN_MENU_WINDOW_LEVEL + 1);
+        }
     }
 
     #[test]
