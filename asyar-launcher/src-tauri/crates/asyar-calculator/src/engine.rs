@@ -169,6 +169,7 @@ mod tests {
         m.insert("GBP".to_string(), 0.79);
         m.insert("IQD".to_string(), 1310.0);
         m.insert("BTC".to_string(), 1.0 / 80000.0);
+        m.insert("XNO".to_string(), 1.0 / 0.8);
         Some(Arc::new(m))
     }
 
@@ -249,6 +250,8 @@ mod tests {
         assert_eq!(r.kind, CalcKind::Currency);
         let r = evaluate_fend("1 BTC to USD", rates(), false).unwrap();
         assert_eq!(r.value, "80,000 USD");
+        let r = evaluate_fend("25 XNO to USD", rates(), false).unwrap();
+        assert_eq!(r.value, "20 USD");
     }
 
     #[test]

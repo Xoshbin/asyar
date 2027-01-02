@@ -125,6 +125,7 @@ const CRYPTO_IDS: &[(&str, &str)] = &[
     ("chainlink", "LINK"),
     ("bitcoin-cash", "BCH"),
     ("stellar", "XLM"),
+    ("nano", "XNO"),
     ("tether", "USDT"),
     ("usd-coin", "USDC"),
 ];
@@ -271,12 +272,13 @@ mod tests {
     fn crypto_rates_merge_as_units_per_usd() {
         let mut rates = sample_rates();
         let body: serde_json::Value = serde_json::from_str(
-            r#"{"bitcoin":{"usd":80000.0},"ethereum":{"usd":2500.0},"junk":{"usd":0.0}}"#,
+            r#"{"bitcoin":{"usd":80000.0},"ethereum":{"usd":2500.0},"nano":{"usd":0.8},"junk":{"usd":0.0}}"#,
         )
         .unwrap();
         merge_crypto_rates(&mut rates, &body);
         assert!((rates["BTC"] - 1.0 / 80000.0).abs() < 1e-12);
         assert!((rates["ETH"] - 1.0 / 2500.0).abs() < 1e-12);
+        assert!((rates["XNO"] - 1.0 / 0.8).abs() < 1e-12);
         // Fiat entries untouched, zero/unknown prices skipped.
         assert_eq!(rates["IQD"], 1310.0);
         assert!(!rates.contains_key("JUNK"));
